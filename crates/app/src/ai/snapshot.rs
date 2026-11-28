@@ -36,8 +36,8 @@ const SEE_TOL: f32 = 0.01;
 /// Highlight colour of 3D images; plans use the screen's selection look.
 pub const HIGHLIGHT_RGBA: [u8; 4] = [230, 90, 20, 255];
 const WINDOW_WAIT: Duration = Duration::from_secs(5);
-/// Each retry draws at this share of the previous size.
-const SHRINK: [f64; 6] = [1.0, 0.8, 0.64, 0.5, 0.4, 0.32];
+/// Each retry draws smaller until the PNG fits the byte limit, so even its minimum gives a picture.
+const SHRINK: [f64; 14] = [1.0, 0.8, 0.64, 0.5, 0.4, 0.32, 0.25, 0.2, 0.16, 0.125, 0.1, 0.08, 0.06, 0.04];
 
 thread_local! {
     // a window that did not answer once is not waited for again in this session
@@ -444,6 +444,10 @@ fn reply(c: &Core, shot: &Shot, highlight: &[ElRef]) -> super::fmt::Reply {
     let mut o = Out::new(c.max_chars);
     o.put("width", &json!(shot.rendered.image.width));
     o.put("height", &json!(shot.rendered.image.height));
+    // before the long fields: a character budget must never drop it
+    if shot.shrunk < 1.0 {
+        o.put("drawn_at", &json!(shot.shrunk));
+    }
     o.put("pose", &shot.resolved.to_json());
     o.put(
         "labels",
@@ -460,9 +464,6 @@ fn reply(c: &Core, shot: &Shot, highlight: &[ElRef]) -> super::fmt::Reply {
             _ => format!("#{r:02x}{g:02x}{b:02x}"),
         };
         o.put("highlight_colour", &json!(look));
-    }
-    if shot.shrunk < 1.0 {
-        o.put("drawn_at", &json!(shot.shrunk));
     }
     o.finish()
 }
