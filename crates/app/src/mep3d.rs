@@ -123,7 +123,11 @@ pub struct Timing {
     pub systems_rebuilt: usize,
     /// Systems among those whose network bodies were meshed, not taken from the cache.
     pub systems_meshed: usize,
+    /// Network meshes of the rebuilt systems kept as before (same bodies, height and number).
+    pub mep_meshes_kept: usize,
     pub comps_reused: bool,
+    /// The component meshes were built, not only placed for the level.
+    pub comp_meshes_built: bool,
 }
 
 /// A run axis in plan for box selection and grips.
@@ -137,7 +141,8 @@ struct Axis {
 #[derive(Debug, Default)]
 pub struct Big {
     head: Option<u64>,
-    key: Option<(i64, u64)>,
+    /// Level, height and one-level mode the scene was built for.
+    key: Option<(i64, u64, bool)>,
     /// Architecture with stable numbers and the bounds of its meshes.
     arch: Vec<Arc<SceneMesh>>,
     arch_boxes: Vec<Aabb>,
@@ -167,16 +172,46 @@ pub struct Big {
     pub instanced_meshes: std::collections::HashSet<i64>,
     /// Plants at fine detail (the realistic style; set by the shell).
     pub plants_fine: bool,
-    /// Plant detail the components were last built with.
-    comp_plants: Option<Lod>,
+    /// Component meshes of every level, built once: a scene of another level only places them.
+    comp_src: Option<Arc<CompSrc>>,
+    /// Per system: the bodies and height `mep` was placed from, and the body of each mesh.
+    mep_src: HashMap<i64, (Arc<Vec<ddc_model::MepBody>>, u64, Vec<usize>)>,
+    /// Height the cables were placed at.
+    cables_dz: Option<u64>,
+}
+
+/// What the component scene is made of on every level: the meshes in their display colours and
+/// the placements in the world. It holds while no component, view or material table changes.
+#[derive(Debug)]
+struct CompSrc {
+    head: u64,
+    plants: Lod,
+    /// Component id, mesh index and world matrix (3x4, row-major) of every placement.
+    insts: Vec<(i64, usize, [f64; 12])>,
+    /// Per mesh: group key, prototype, coarser pictures and screen ladder of each colour group.
+    groups: Vec<Vec<CompGroup>>,
+}
+
+type CompGroup = (u64, Arc<SceneMesh>, Vec<(Arc<SceneMesh>, f32)>, Vec<f32>);
+
+const COMP_SRC_TABLES: [&str; 3] = ["view_gfx", "view_template", "material"];
+
+impl CompSrc {
+    fn current(&self, m: &Model, plants: Lod) -> bool {
+        let ch = m.changes_since(self.head);
+        self.plants == plants
+            && !ch.all
+            && !COMP_TABLES.iter().chain(&COMP_SRC_TABLES).any(|t| ch.touched(t))
+    }
 }
 
 impl Big {
-    /// Takes over the network bodies `other` meshed; they are kept only while the model is at
-    /// the change they were meshed at.
+    /// Takes over the network bodies and the component meshes `other` built; they are kept only
+    /// while the model is at the change they were built at.
     pub(crate) fn share_bodies(&mut self, other: &Big) {
         self.bodies.clone_from(&other.bodies);
         self.bodies_head = other.bodies_head;
+        self.comp_src.clone_from(&other.comp_src);
     }
 
     fn lang(&self) -> Lang {
@@ -435,7 +470,9 @@ pub fn scene(ed: &mut Editor) -> Scene {
             ..Default::default()
         },
     };
-    let key = (ed.level, ed.elevation.to_bits());
+    // a one-level scene (`scene_one_level`, the preview) leaves out what other levels own
+    let one = ed.scene_one_level;
+    let key = (ed.level, ed.elevation.to_bits(), one);
     let fresh = ch.all || big.key != Some(key);
     let mut tm = Timing::default();
 
@@ -447,9 +484,12 @@ pub fn scene(ed: &mut Editor) -> Scene {
         let span = ddc_model::perf::span("compose.arch");
         let raw = ed.scene_all().meshes;
         drop(span);
+        let span = ddc_model::perf::span("compose.stable");
         let (arch, boxes, kept) = stable_arch(ed, raw, &mut big.aslots, &big.arch, &big.arch_boxes);
+        drop(span);
         (big.arch, big.arch_boxes, tm.arch_meshes_kept) = (arch, boxes, kept);
         // texture frames of the walls follow the stable numbers just given
+        let _span = ddc_model::perf::span("compose.anchor");
         let slots = &big.aslots;
         crate::mat_anchor::publish(ed, |id| {
             slots
@@ -463,6 +503,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
     tm.arch_ms = ms(t);
 
     let t = Instant::now();
+    let span = ddc_model::perf::span("compose.mep");
     let mep_all = fresh || ch.touched("mep_system") || ch.touched("level") || ch.whole("mep_run");
     if mep_all || ch.touched("mep_run") {
         let info = ed.model.mep_run_info().unwrap_or_default();
@@ -511,12 +552,19 @@ pub fn scene(ed: &mut Editor) -> Scene {
         }
         // the connections are read once for all the systems meshed here
         let mut ports: Option<Option<Vec<ddc_model::WorldPort>>> = None;
+        // systems with a run on this level: the only ones a one-level scene draws
+        let here: HashSet<i64> = info.values().filter(|r| r.level == level).map(|r| r.system).collect();
         for sys in &dirty {
-            big.mep.remove(sys);
+            let old = big.mep.remove(sys);
+            if one && !here.contains(sys) {
+                big.mep_src.remove(sys);
+                continue;
+            }
             let bodies = big
                 .bodies
                 .entry(*sys)
                 .or_insert_with(|| {
+                    let _span = ddc_model::perf::span("compose.mep.bodies");
                     tm.systems_meshed += 1;
                     let ports = ports.get_or_insert_with(|| ed.model.component_ports(None).ok());
                     let bodies = ports
@@ -525,59 +573,85 @@ pub fn scene(ed: &mut Editor) -> Scene {
                     Arc::new(bodies.unwrap_or_default())
                 })
                 .clone();
-            let mut out = Vec::with_capacity(bodies.len());
-            for b in bodies.iter() {
+            // the same bodies at the same height keep every mesh whose number and colour stay:
+            // a change of level renumbers only the runs of the level left and the level entered
+            let src = big.mep_src.remove(sys).filter(|(b, z, _)| Arc::ptr_eq(b, &bodies) && *z == dz.to_bits());
+            let mut prior: HashMap<usize, (Arc<SceneMesh>, Aabb)> = match (src, old) {
+                (Some((_, _, of)), Some((m, bx))) => of.into_iter().zip(m.into_iter().zip(bx)).collect(),
+                _ => HashMap::new(),
+            };
+            let (mut out, mut boxes, mut of) = (vec![], vec![], vec![]);
+            for (i, b) in bodies.iter().enumerate() {
                 let Some(ri) = info.get(&b.run) else { continue };
+                if one && ri.level != level {
+                    continue;
+                }
                 let element = if ri.level == level {
                     MEP_BASE + big.runs.get(b.run)
                 } else {
                     OTHER_LEVEL
                 };
                 let shell = matches!(b.part, MepPart::Insulation | MepPart::Lining);
-                out.push(Arc::new(to_scene(
-                    &b.mesh,
-                    element,
-                    tag_rgb(ri.color, shell),
-                    dz,
-                )));
+                let tag = tag_rgb(ri.color, shell);
+                match prior.remove(&i).filter(|(m, _)| m.element == element && m.tag == tag) {
+                    Some((m, bx)) => {
+                        tm.mep_meshes_kept += 1;
+                        out.push(m);
+                        boxes.push(bx);
+                    }
+                    None => {
+                        let m = Arc::new(to_scene(&b.mesh, element, tag, dz));
+                        boxes.push(mesh_box(&m));
+                        out.push(m);
+                    }
+                }
+                of.push(i);
             }
             if !out.is_empty() {
-                let boxes = out.iter().map(|m| mesh_box(m)).collect();
                 big.mep.insert(*sys, (out, boxes));
+                big.mep_src.insert(*sys, (bodies, dz.to_bits(), of));
             }
         }
         tm.systems_rebuilt = dirty.len();
         big.info = info;
     }
+    drop(span);
     tm.mep_ms = ms(t);
 
     let t = Instant::now();
+    let span = ddc_model::perf::span("compose.comps");
     let plants = plant_lod(&ed.model, big.plants_fine);
-    if fresh
-        || big.comp_plants != Some(plants)
-        || COMP_TABLES.iter().any(|t| ch.touched(t))
-        || ch.touched("view_gfx")
-        || ch.touched("view_template")
-    {
-        big.comp_plants = Some(plants);
-        big.comps = comp_groups(
-            &ed.model,
-            ed.level,
-            ed.elevation,
-            plants,
-            &mut big.cslots,
-            &mut big.comp_at,
-        );
+    let src_ok = big.comp_src.as_ref().is_some_and(|s| s.current(&ed.model, plants));
+    if !src_ok {
+        big.comp_src = comp_src(&ed.model, plants).map(Arc::new);
+        tm.comp_meshes_built = true;
+    }
+    if fresh || !src_ok {
+        big.comps = match &big.comp_src {
+            Some(src) => comp_place(&ed.model, src, (ed.level, one), ed.elevation, &mut big.cslots, &mut big.comp_at),
+            None => {
+                big.comp_at.clear();
+                vec![]
+            }
+        };
     } else {
         tm.comps_reused = true;
     }
+    drop(span);
     tm.comp_ms = ms(t);
 
-    if fresh
+    let span = ddc_model::perf::span("compose.cables");
+    if one {
+        // cables are no level's own parts
+        (big.cables, big.cables_dz) = (Default::default(), None);
+    } else if ch.all
+        || big.cables_dz != Some(ed.elevation.to_bits())
         || ["elec_cable", "elec_circuit", "view_gfx", "view_template"].iter().any(|t| ch.touched(t))
     {
         big.cables = cable_meshes(&ed.model, ed.elevation);
+        big.cables_dz = Some(ed.elevation.to_bits());
     }
+    drop(span);
 
     // the scene is made of shared meshes: pointers and bounds are copied, not vertices
     let mut systems: Vec<&i64> = big.mep.keys().collect();
@@ -655,56 +729,31 @@ pub fn plant_lod(m: &Model, fine: bool) -> Lod {
     }
 }
 
-/// Level components: a group per shared mesh, placements are matrices with elevation from the level.
-fn comp_groups(
-    m: &Model,
-    level: i64,
-    dz: f64,
-    plants: Lod,
-    slots: &mut Slots,
-    at: &mut HashMap<i64, V2>,
-) -> Vec<Instanced> {
-    at.clear();
+/// The component meshes of every level in their display colours, with the world placements;
+/// None when the components cannot be read.
+fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
+    let head = m.change_head();
     // every level is drawn, as walls and runs are; only the current level's components are picked
-    let Ok(cs) = m.component_scene_plants(crate::view_gfx_ui::lod_3d(m), plants, None) else {
-        return vec![];
-    };
-    let here: HashSet<i64> = m
-        .sql()
-        .prepare("SELECT id FROM comp WHERE level=?1")
-        .and_then(|mut st| st.query_map([level], |r| r.get(0))?.collect())
-        .unwrap_or_default();
-    let mut by: Vec<Vec<Inst>> = vec![vec![]; cs.meshes.len()];
+    let cs = m.component_scene_plants(crate::view_gfx_ui::lod_3d(m), plants, None).ok()?;
+    let mut used = vec![false; cs.meshes.len()];
     let mut fam: Vec<i64> = vec![0; cs.meshes.len()];
     // the coarser pictures' errors are for the unit mesh: the largest placement sizes them
     let mut big_scale: Vec<f64> = vec![1.0; cs.meshes.len()];
+    let mut insts = Vec::with_capacity(cs.instances.len());
     for i in &cs.instances {
         if let Some(s) = big_scale.get_mut(i.mesh) {
             *s = s.max(i.scale);
         }
-        let r = i.matrix();
-        let f = |k: usize| r[k] as f32;
-        let mtx = Mat4::from_cols(
-            Vec4::new(f(0), f(4), f(8), 0.0),
-            Vec4::new(f(1), f(5), f(9), 0.0),
-            Vec4::new(f(2), f(6), f(10), 0.0),
-            Vec4::new(f(3), f(7), (r[11] - dz) as f32, 1.0),
-        );
-        let element = if here.contains(&i.id) {
-            at.insert(i.id, v2(r[3], r[7]));
-            COMP_BASE + slots.get(i.id)
-        } else {
-            OTHER_LEVEL
-        };
-        if let Some(v) = by.get_mut(i.mesh) {
-            v.push(Inst { m: mtx, element });
+        if let Some(u) = used.get_mut(i.mesh) {
+            *u = true;
             fam[i.mesh] = i.family;
+            insts.push((i.id, i.mesh, i.matrix()));
         }
     }
-    let mut out = vec![];
+    let mut groups = vec![vec![]; cs.meshes.len()];
     let mut colours: HashMap<String, [u8; 3]> = HashMap::new();
-    for (k, v) in by.into_iter().enumerate() {
-        if v.is_empty() {
+    for (k, out) in groups.iter_mut().enumerate() {
+        if !used[k] {
             continue;
         }
         let mut rgb_of = |n: &str| comp_rgb(m, n, &mut colours);
@@ -730,7 +779,56 @@ fn comp_groups(
                 .collect();
             let screen = if levels.is_empty() { vec![] } else { plant_screen(levels.len() + 1) };
             let key = (fam[k] as u64) << 40 | (k as u64) << 8 | g as u64;
-            out.push(Instanced::new(key, Arc::new(proto), v.clone()).with_lods(levels).with_screen(screen));
+            out.push((key, Arc::new(proto), levels, screen));
+        }
+    }
+    Some(CompSrc { head, plants, insts, groups })
+}
+
+/// Components placed for `level`: a group per shared mesh, placements are matrices with
+/// elevation from the level; only this level's components carry their own numbers, and with
+/// `one` (a one-level scene) only they are placed.
+fn comp_place(
+    m: &Model,
+    src: &CompSrc,
+    (level, one): (i64, bool),
+    dz: f64,
+    slots: &mut Slots,
+    at: &mut HashMap<i64, V2>,
+) -> Vec<Instanced> {
+    at.clear();
+    let here: HashSet<i64> = m
+        .sql()
+        .prepare("SELECT id FROM comp WHERE level=?1")
+        .and_then(|mut st| st.query_map([level], |r| r.get(0))?.collect())
+        .unwrap_or_default();
+    let mut by: Vec<Vec<Inst>> = vec![vec![]; src.groups.len()];
+    for (id, mesh, r) in &src.insts {
+        if one && !here.contains(id) {
+            continue;
+        }
+        let f = |k: usize| r[k] as f32;
+        let mtx = Mat4::from_cols(
+            Vec4::new(f(0), f(4), f(8), 0.0),
+            Vec4::new(f(1), f(5), f(9), 0.0),
+            Vec4::new(f(2), f(6), f(10), 0.0),
+            Vec4::new(f(3), f(7), (r[11] - dz) as f32, 1.0),
+        );
+        let element = if here.contains(id) {
+            at.insert(*id, v2(r[3], r[7]));
+            COMP_BASE + slots.get(*id)
+        } else {
+            OTHER_LEVEL
+        };
+        by[*mesh].push(Inst { m: mtx, element });
+    }
+    let mut out = vec![];
+    for (v, gs) in by.into_iter().zip(&src.groups) {
+        if v.is_empty() {
+            continue;
+        }
+        for (key, proto, levels, screen) in gs {
+            out.push(Instanced::new(*key, proto.clone(), v.clone()).with_lods(levels.clone()).with_screen(screen.clone()));
         }
     }
     out
@@ -1590,6 +1688,106 @@ mod tests {
         assert!(ed.big.timing.arch_reused);
         assert!(!ed.big.outlines(Sel::Mep(main)).is_empty());
         assert!(crate::selection::all(&ed).contains(&Sel::Mep(main)));
+    }
+
+    /// What a scene shows, with its own numbers reduced to "this level" or "another level".
+    fn shown(sc: &Scene) -> (Vec<(bool, u32, Vec<[u32; 3]>)>, Vec<(u64, usize, Vec<(bool, [u32; 16])>)>) {
+        let bits = |p: &[f32; 3]| [p[0].to_bits(), p[1].to_bits(), p[2].to_bits()];
+        let meshes = sc
+            .meshes
+            .iter()
+            .map(|m| (m.element == OTHER_LEVEL, m.tag, m.positions.iter().map(bits).collect()))
+            .collect();
+        let inst = sc
+            .instanced
+            .iter()
+            .map(|g| {
+                let at = g.inst.iter().map(|i| (i.element == OTHER_LEVEL, i.m.to_cols_array().map(f32::to_bits))).collect();
+                (g.key, g.lods.len(), at)
+            })
+            .collect();
+        (meshes, inst)
+    }
+
+    #[test]
+    fn another_level_places_the_built_meshes_and_shows_what_a_fresh_scene_shows() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        demo(&mut ed).unwrap();
+        let fam = ed.model.load_library_family("Table").unwrap();
+        let ctype = ed.model.comp_types(fam).unwrap()[0].0;
+        let z = ed.elevation;
+        let l2 = ed.model.add_level("Scene T2", z + 3.0).unwrap();
+        let l3 = ed.model.add_level("Scene T3", z + 6.0).unwrap();
+        let l4 = ed.model.add_level("Scene T4", z + 6.0).unwrap();
+        let l1 = ed.level;
+        let mut comps = HashMap::new();
+        for (lv, x) in [(ed.level, 0.0), (l2, 3.0), (l3, 6.0), (l4, 9.0)] {
+            comps.insert(lv, ed.model.add_component(&ddc_model::CompSpec::at(lv, ctype, x, 0.0)).unwrap());
+        }
+        ed.reload().unwrap();
+        let _ = scene(&mut ed);
+        assert!(ed.big.timing.comp_meshes_built, "{:?}", ed.big.timing);
+        for lv in [l2, l3, l4] {
+            ed.set_level(lv);
+            assert_eq!(ed.level, lv);
+            let sc = scene(&mut ed);
+            let t = ed.big.timing.clone();
+            assert!(!t.comp_meshes_built, "a change of level only places the components: {t:?}");
+            assert_eq!(t.systems_meshed, 0, "a change of level meshes no network again: {t:?}");
+            if lv == l4 {
+                // L3 and L4 at one height host no runs: every network mesh stays as it was
+                let n: usize = ed.big.mep.values().map(|v| v.0.len()).sum();
+                assert!(n > 0 && t.mep_meshes_kept == n, "{n} {t:?}");
+            }
+            let own: Vec<u32> = sc.instanced.iter().flat_map(|g| g.inst.iter()).map(|i| i.element).filter(|e| *e != OTHER_LEVEL).collect();
+            assert_eq!(own.len(), 1, "one component on {lv}");
+            assert_eq!(ed.sel_of_element(own[0]), Some(Sel::Comp(comps[&lv])));
+            let live = std::mem::take(&mut ed.big);
+            let fresh = scene(&mut ed);
+            assert!(ed.big.timing.comp_meshes_built);
+            ed.big = live;
+            assert!(shown(&sc) == shown(&fresh), "level {lv}: the kept scene differs from a fresh one");
+        }
+        // one-level scenes (the preview, level by level at their own heights): every network and
+        // component is built once, and each scene holds just its level's own parts of the full one
+        let live = std::mem::take(&mut ed.big);
+        ed.big.share_bodies(&live);
+        // the networks and components of the level, as the scene of `b` placed them
+        let own = |s: &Scene, b: &Big| {
+            let mut sys: Vec<&i64> = b.mep.keys().collect();
+            sys.sort_unstable();
+            let m: Vec<_> = sys
+                .into_iter()
+                .flat_map(|s| b.mep[s].0.iter())
+                .filter(|m| m.element != OTHER_LEVEL)
+                .map(|m| (m.tag, m.positions.iter().map(|p| p.map(f32::to_bits)).collect::<Vec<_>>()))
+                .collect();
+            let g: Vec<_> = shown(s)
+                .1
+                .into_iter()
+                .map(|(k, l, at)| (k, l, at.into_iter().filter(|x| !x.0).collect::<Vec<_>>()))
+                .filter(|x| !x.2.is_empty())
+                .collect();
+            (m, g)
+        };
+        for lv in [l1, l2, l3, l4] {
+            ed.set_level(lv);
+            ed.scene_one_level = true;
+            let one = scene(&mut ed);
+            ed.scene_one_level = false;
+            let t = ed.big.timing.clone();
+            assert!(!t.comp_meshes_built && t.systems_meshed == 0, "level {lv}: {t:?}");
+            let b = &ed.big;
+            assert!(b.mep.values().flat_map(|v| v.0.iter()).all(|m| m.element != OTHER_LEVEL), "level {lv}: other levels' runs");
+            assert!(b.cables.0.is_empty(), "level {lv}: cables are no level's own");
+            assert!(one.instanced.iter().flat_map(|g| g.inst.iter()).all(|i| i.element != OTHER_LEVEL));
+            let kept = std::mem::take(&mut ed.big);
+            let full = scene(&mut ed);
+            let full_own = own(&full, &ed.big);
+            ed.big = kept;
+            assert!(own(&one, &ed.big) == full_own, "level {lv}: the one-level scene differs from the full one");
+        }
+        ed.big = live;
     }
 
     #[test]
