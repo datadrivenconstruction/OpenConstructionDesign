@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use ddc_ops::{
-    Cat, Dim, End, Envelope, Field, GridOp, LevelOp, NewEl, Op, Place, Ref, Targets,
+    Cat, Dim, End, Envelope, Field, GridOp, LevelOp, MaterialOp, NewEl, Op, Place, Ref, Targets,
     Xform,
 };
 use rusqlite::backup::Backup;
@@ -355,6 +355,7 @@ fn lower(m: &mut Model, run: &mut Run, op: &Op) -> Result<(), Fail> {
         Op::Transform { target, xf, copy } => transform(m, run, target, xf, *copy),
         Op::Level(l) => level(m, run, l),
         Op::Grid(g) => grid(m, run, g),
+        Op::Material(mo) => material(m, mo),
         Op::Geometry(g) => ops_geo::lower(m, run, g),
         Op::Pattern { source, pattern, out } => ops_pattern::pattern(m, run, source, pattern, *out),
         Op::Family(f) => ops_pattern::family(m, run, f),
@@ -968,6 +969,15 @@ fn level(m: &mut Model, run: &mut Run, l: &LevelOp) -> Result<(), Fail> {
         }
     }
     Ok(())
+}
+
+fn material(m: &mut Model, mo: &MaterialOp) -> Result<(), Fail> {
+    let MaterialOp::SetSurface { name, roughness, metallic, opacity, ior } = mo;
+    if name.trim().is_empty() {
+        return Err(bad_value("material needs a name"));
+    }
+    let s = crate::MaterialSurface { roughness: *roughness, metallic: *metallic, opacity: *opacity, ior: *ior };
+    m.set_material_surface(name, &s).map_err(|e| bad_value(e.to_string()))
 }
 
 fn grid(m: &mut Model, run: &mut Run, g: &GridOp) -> Result<(), Fail> {

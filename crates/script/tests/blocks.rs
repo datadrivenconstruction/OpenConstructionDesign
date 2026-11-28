@@ -587,3 +587,16 @@ slab{outline = {vec3(0, 0, 0), vec3(4, 0, 0), vec3(4, 4, 0)}, role = "deck"}
     assert!(fail("slab{outline = {{0, 0}, {1, 0}}}").contains("3 or more points"));
     assert!(fail("slab{outline = {{0, 0}, {1, 0}, {1, 1}}, thick = 1}").contains("unknown option `thick`"));
 }
+
+#[test]
+fn material_call_emits_surface_op_and_refuses_bad_values() {
+    let r = ok("material{name = \"Brushed steel\", roughness = 0.3, metallic = 1}");
+    let found = r.env.groups[0].ops.iter().any(|op| {
+        matches!(op, Op::Material(ddc_ops::MaterialOp::SetSurface { name, roughness: Some(r), metallic: Some(m), opacity: None, ior: None })
+            if name == "Brushed steel" && (*r - 0.3).abs() < 1e-9 && (*m - 1.0).abs() < 1e-9)
+    });
+    assert!(found, "{:?}", r.env.groups[0].ops);
+    assert!(fail("material{name = \"X\", roughness = 2}").contains("roughness"));
+    assert!(fail("material{roughness = 0.5}").contains("name"));
+    assert!(fail("material{name = \"X\", glossy = 1}").contains("glossy"));
+}

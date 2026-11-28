@@ -183,6 +183,13 @@ fn datums() -> Group {
         Op::Level(LevelOp::Rename { target: Ref::slot(1), name: "Level 2".into() }),
         Op::Level(LevelOp::SetElevation { target: l1(), elevation: Len::mm(-150.0) }),
         Op::Grid(GridOp::Rename { target: Ref::slot(2), name: "A1".into() }),
+        Op::Material(MaterialOp::SetSurface {
+            name: "Brushed steel".into(),
+            roughness: Some(0.35),
+            metallic: Some(1.0),
+            opacity: None,
+            ior: None,
+        }),
         Op::Param(ParamOp::Define {
             name: "FireRating".into(),
             kind: ParamKind::Text,

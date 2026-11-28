@@ -55,6 +55,7 @@ fn every_op_kind_appears_in_the_schema() {
                 "level" => "LevelOp",
                 "grid" => "GridOp",
                 "option" => "OptionOp",
+                "material" => "MaterialOp",
                 other => panic!("unknown family {other}"),
             };
             // schemars 0.8 inlines a newtype variant of an internally tagged enum

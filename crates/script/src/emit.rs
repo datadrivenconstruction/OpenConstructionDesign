@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use ddc_ops::{
     Actor, BoolKind, Dir3, Envelope, Form, Frame, GeoOp, Group, IfcClass, Len, LenUnit, Op, Path, Ref,
-    MemberRole, RoleTag, Section, Tool, P3,
+    MaterialOp, MemberRole, RoleTag, Section, Tool, P3,
 };
 use serde_json::{Map, Value as J};
 
@@ -228,6 +228,25 @@ impl Builder {
         self.geo.push(crate::audit::geo_of_member(a, b, r));
         self.parts.push(PartRec { name: name.to_string(), path: vec![], slot });
         Ok(self.parts.len() - 1)
+    }
+
+    /// Surface values of a material row (`material.set_surface`).
+    pub fn material_surface(
+        &mut self,
+        name: &str,
+        s: [Option<f64>; 4],
+    ) -> Result<(), String> {
+        check_name(name)?;
+        self.count()?;
+        let [roughness, metallic, opacity, ior] = s;
+        self.ops.push(Op::Material(MaterialOp::SetSurface {
+            name: name.to_string(),
+            roughness,
+            metallic,
+            opacity,
+            ior,
+        }));
+        Ok(())
     }
 
     pub fn boolean(&mut self, kind: BoolKind, a: usize, tool: &FormV) -> Result<(), String> {

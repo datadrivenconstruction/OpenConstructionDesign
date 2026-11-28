@@ -163,6 +163,7 @@ impl Op {
                 }
                 OptionOp::Accept { option } => f(option),
             },
+            Op::Material(_) => {}
         }
     }
 }

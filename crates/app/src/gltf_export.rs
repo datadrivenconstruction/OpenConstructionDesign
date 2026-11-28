@@ -80,6 +80,58 @@ fn material(g: &mut Gltf, cat: &str, tag: u32) -> usize {
     g.material_pbr(&name, [r, gr, b, alpha], m, ro, ior, json!({"category": cat}))
 }
 
+/// Material text of every element and what it looks like, so a mesh takes its own row's
+/// colour, metallic, roughness, opacity and refraction index.
+struct Mats {
+    of: HashMap<(String, i64), String>,
+    looks: HashMap<String, ddc_model::material_look::Resolved>,
+}
+
+impl Mats {
+    fn new(m: &Model) -> Self {
+        let mut of = HashMap::new();
+        let mut looks = HashMap::new();
+        for (table, id, name) in m.element_materials().unwrap_or_default() {
+            if !looks.contains_key(&name) {
+                if let Ok(Some(r)) = m.material_look(&name) {
+                    looks.insert(name.clone(), r);
+                }
+            }
+            of.insert((table, id), name);
+        }
+        Mats { of, looks }
+    }
+
+    fn row(&self, at: Option<(&'static str, i64)>) -> Option<(&str, &ddc_model::material_look::Resolved)> {
+        let (t, id) = at?;
+        let name = self.of.get(&(t.to_string(), id))?;
+        Some((name.as_str(), self.looks.get(name)?))
+    }
+}
+
+/// Like [`material`], but a plain body whose element has a material row takes that row's values.
+/// Glass bodies and MEP system colours keep their own.
+fn material_of(g: &mut Gltf, cat: &str, tag: u32, row: Option<(&str, &ddc_model::material_look::Resolved)>) -> usize {
+    let t = base_tag(tag);
+    let Some((name, r)) = row.filter(|_| !is_translucent(t) && t & TAG_RGB == 0) else {
+        return material(g, cat, tag);
+    };
+    let c = |shift: u32| srgb_to_linear(((r.rgb >> shift) & 255) as f32 / 255.0);
+    let alpha = match r.opacity {
+        Some(o) => o.clamp(0.0, 1.0),
+        None if matches!(r.look.key, "glass" | "polycarbonate") => GLASS_ALPHA,
+        None => 1.0,
+    };
+    g.material_pbr(
+        &format!("{cat} {name}"),
+        [c(16), c(8), c(0), alpha],
+        r.metallic,
+        r.roughness,
+        r.ior,
+        json!({"category": cat, "material": name}),
+    )
+}
+
 /// Metallic, roughness and refraction index: glass is smooth and refractive, the rest matt.
 fn surface(glass: bool) -> (f32, f32, Option<f32>) {
     if glass {
@@ -176,8 +228,8 @@ fn comp_extras(o: &mut Value, r: &ddc_model::CompRecord) {
     }
 }
 
-fn add(g: &mut Gltf, m: &Model, o: &Owner, tag: u32, pos: &[[f32; 3]], tris: &[[u32; 3]]) {
-    let mat = material(g, o.cat, tag);
+fn add(g: &mut Gltf, m: &Model, mats: &Mats, o: &Owner, tag: u32, pos: &[[f32; 3]], tris: &[[u32; 3]]) {
+    let mat = material_of(g, o.cat, tag, mats.row(o.at));
     g.add_part(&o.node_name(), mat, pos, tris, o.extras(m));
 }
 
@@ -252,6 +304,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<Export, String> {
 
 fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
     let mut g = Gltf::new(name);
+    let mats = Mats::new(&ed.model);
     let mut issues = vec![];
     let levels = ed.model.level_list().map_err(err)?;
     let names: HashMap<i64, &str> = levels.iter().map(|l| (l.0, l.1.as_str())).collect();
@@ -290,6 +343,7 @@ fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
             add(
                 &mut g,
                 &ed.model,
+                &mats,
                 &o,
                 tag,
                 &lift(&m.positions, dz),
@@ -308,7 +362,7 @@ fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
                 level: (!is_loose).then_some(lname.as_str()),
             };
             let pos: Vec<[f32; 3]> = p.pos.iter().map(|v| [v.x, v.y, v.z + dz]).collect();
-            add(&mut g, &ed.model, &o, p.tag, &pos, &p.tris);
+            add(&mut g, &ed.model, &mats, &o, p.tag, &pos, &p.tris);
         }
     }
     let ed: &Editor = ed;
@@ -325,7 +379,7 @@ fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
                 .ok()
                 .and_then(|s| names.get(&s.level).copied()),
         };
-        add(&mut g, m, &o, p.tag, &p.pos, &p.tris);
+        add(&mut g, m, &mats, &o, p.tag, &p.pos, &p.tris);
     }
 
     let mut bodies = vec![];
@@ -337,7 +391,7 @@ fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
             at: ed.sel_of_element(b.element).and_then(sel_ref),
             level: None,
         };
-        add(&mut g, m, &o, b.tag, &b.positions, &b.triangles);
+        add(&mut g, m, &mats, &o, b.tag, &b.positions, &b.triangles);
     }
 
     let topo = m.toposolids().map_err(err)?;
@@ -355,7 +409,7 @@ fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
             at: row.map(|r| ("toposolid", r.0)),
             level: None,
         };
-        add(&mut g, m, &o, b.tag, &lift(&b.positions, dz), &b.triangles);
+        add(&mut g, m, &mats, &o, b.tag, &lift(&b.positions, dz), &b.triangles);
     }
 
     let info = m.mep_run_info().map_err(err)?;
@@ -370,6 +424,7 @@ fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
         add(
             &mut g,
             m,
+            &mats,
             &o,
             tag_rgb(ri.color, shell),
             &mesh_positions(&b.mesh),
@@ -543,9 +598,25 @@ mod tests {
         let first = &g.nodes[0].extras["ddc"];
         assert_eq!(first["category"], "wall");
         assert_eq!(first["table"], "wall");
-        assert!(g.materials.iter().any(|m| m.name == "wall"));
+        assert!(g.materials.iter().any(|m| m.name == "wall" || m.name.starts_with("wall ")));
         let bytes = ddc_io::gltf::write_glb(&g).unwrap();
         assert_eq!(&bytes[0..4], b"glTF");
+    }
+
+    #[test]
+    fn a_body_takes_the_surface_values_of_its_material_row() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.set_mode(Mode::Rect);
+        ed.handle(Event::Press(v2(0.0, 0.0)));
+        ed.handle(Event::Release(v2(4.0, 3.0)));
+        ed.set_mode(Mode::Select);
+        let name = ed.model.element_materials().unwrap().into_iter().find(|e| e.0 == "wall").map(|e| e.2).unwrap();
+        let s = ddc_model::MaterialSurface { roughness: Some(0.2), metallic: Some(0.9), ..Default::default() };
+        ed.model.set_material_surface(&name, &s).unwrap();
+        let g = build(&mut ed, "t").unwrap().gltf;
+        let row = g.materials.iter().find(|m| m.extras["material"] == name.as_str()).expect("row material");
+        assert_eq!((row.roughness, row.metallic), (0.2, 0.9));
+        assert_eq!(row.color[3], 1.0);
     }
 
     #[test]

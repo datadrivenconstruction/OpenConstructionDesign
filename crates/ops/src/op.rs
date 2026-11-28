@@ -38,6 +38,7 @@ pub enum Op {
     Level(LevelOp),
     Grid(GridOp),
     Option(OptionOp),
+    Material(MaterialOp),
 }
 
 /// New element, one variant per family row of the element contract. `fields` carries the
@@ -327,9 +328,26 @@ pub enum OptionOp {
     Accept { option: Ref },
 }
 
+/// Surface values of a material row by name; a missing value keeps the library class value.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MaterialOp {
+    SetSurface {
+        name: String,
+        #[serde(default)]
+        roughness: Option<f64>,
+        #[serde(default)]
+        metallic: Option<f64>,
+        #[serde(default)]
+        opacity: Option<f64>,
+        #[serde(default)]
+        ior: Option<f64>,
+    },
+}
+
 impl Op {
     /// Every `kind()` value; a test checks the samples cover all of them.
-    pub const KINDS: [&'static str; 41] = [
+    pub const KINDS: [&'static str; 42] = [
         "create",
         "set",
         "set_type",
@@ -371,6 +389,7 @@ impl Op {
         "option.add",
         "option.assign",
         "option.accept",
+        "material.set_surface",
     ];
 
     /// Stable kind name, e.g. `"type.duplicate"`. Exhaustive so new variants must be named.
@@ -431,6 +450,7 @@ impl Op {
                 OptionOp::Assign { .. } => "option.assign",
                 OptionOp::Accept { .. } => "option.accept",
             },
+            Op::Material(MaterialOp::SetSurface { .. }) => "material.set_surface",
         }
     }
 

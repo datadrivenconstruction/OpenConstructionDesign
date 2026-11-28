@@ -194,6 +194,7 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
         })?,
     )?;
     f("slab", lua.create_function(slab)?)?;
+    f("material", lua.create_function(material)?)?;
     f(
         "parts",
         lua.create_function(
@@ -751,6 +752,27 @@ fn member_of(lua: &Lua, t: Table) -> LResult<PartH> {
         .part(&name, &form, Some(mat), ifc)
         .map_err(|e| format!("member: {e}")))?;
     Ok(PartH { idx, a, b, len: b.sub(a).len() })
+}
+
+/// `material{name, roughness, metallic, opacity, ior}`: surface values of the material of
+/// that name (0..1, ior 1..3); a value left out keeps the library class value.
+fn material(lua: &Lua, t: Option<Table>) -> LResult<()> {
+    let o = crate::blocks::Opts::new("material", t, lua)?;
+    let name = o.text("name", "")?;
+    if name.trim().is_empty() {
+        return err("material: needs a name, e.g. material{name = \"Brushed steel\", roughness = 0.3, metallic = 1}");
+    }
+    let mut v = [None; 4];
+    for (i, (k, lo, hi)) in [("roughness", 0.0, 1.0), ("metallic", 0.0, 1.0), ("opacity", 0.0, 1.0), ("ior", 1.0, 3.0)]
+        .into_iter()
+        .enumerate()
+    {
+        if !matches!(o.value(k)?, Value::Nil) {
+            v[i] = Some(o.num(k, 0.0, lo, hi)?);
+        }
+    }
+    o.done()?;
+    ok(builder(lua)?.material_surface(&name, v).map_err(|e| format!("material: {e}")))
 }
 
 /// `slab{outline, z, thickness, holes, role, material, name}`: a flat slab, outline in plan,

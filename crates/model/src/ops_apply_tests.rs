@@ -902,3 +902,26 @@ fn a_stop_ends_a_long_envelope_at_once_and_leaves_no_trace() {
         assert!(m.apply_envelope(&env).is_ok(), "the same model works without the stop");
     }
 }
+
+#[test]
+fn envelope_sets_material_surface() {
+    let mut m = model();
+    let op = Op::Material(MaterialOp::SetSurface {
+        name: "ops-steel".into(),
+        roughness: Some(0.3),
+        metallic: Some(1.0),
+        opacity: None,
+        ior: None,
+    });
+    m.apply_envelope(&envelope(vec![group(1, &[], vec![op])])).unwrap();
+    let s = m.material_surface("ops-steel").unwrap();
+    assert_eq!((s.roughness, s.metallic, s.opacity), (Some(0.3), Some(1.0), None));
+    let bad = Op::Material(MaterialOp::SetSurface {
+        name: "ops-steel".into(),
+        roughness: Some(3.0),
+        metallic: None,
+        opacity: None,
+        ior: None,
+    });
+    assert!(m.apply_envelope(&envelope(vec![group(1, &[], vec![bad])])).is_err());
+}

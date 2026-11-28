@@ -32,7 +32,7 @@ pub use geo::{
     plate_kind,
 };
 pub use op::{
-    Axis, FamilyForm, FamilyOp, FamilyParam, FamilyRule, GridOp, LevelOp, NewEl, Op, OptionOp,
+    Axis, FamilyForm, FamilyOp, FamilyParam, FamilyRule, GridOp, LevelOp, MaterialOp, NewEl, Op, OptionOp,
     ParamKind, ParamOp, RefPlaneDef, Rule, RuleKind, TypeOp, Xform,
 };
 pub use parts::{

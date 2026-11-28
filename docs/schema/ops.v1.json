@@ -3513,6 +3513,75 @@
             "op"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Surface values of a material row by name; a missing value keeps the library class value.",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "set_surface"
+                  ],
+                  "type": "string"
+                },
+                "ior": {
+                  "default": null,
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "metallic": {
+                  "default": null,
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "opacity": {
+                  "default": null,
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "roughness": {
+                  "default": null,
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "action",
+                "name"
+              ],
+              "type": "object"
+            }
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "material"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -7054,6 +7123,15 @@
           "cat": "level",
           "name": "L1"
         }
+      },
+      "material.set_surface": {
+        "action": "set_surface",
+        "ior": null,
+        "metallic": 1.0,
+        "name": "Brushed steel",
+        "op": "material",
+        "opacity": null,
+        "roughness": 0.35
       },
       "option.accept": {
         "action": "accept",
