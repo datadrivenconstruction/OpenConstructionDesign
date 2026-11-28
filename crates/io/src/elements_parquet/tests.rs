@@ -469,7 +469,8 @@ fn properties_go_to_props_with_their_units_and_skip_the_key() {
     let j: serde_json::Value = serde_json::from_str(w.props.as_ref().unwrap()).unwrap();
     assert_eq!(j["Pset_WallCommon.FireRating"], "REI 90");
     assert_eq!(j["U-Value [W/m2K]"], 0.21);
-    assert!(j.as_object().unwrap().len() == 2, "{j}");
+    // the two properties plus the layer rows of the wall
+    assert!(j.as_object().unwrap().len() == 3 && j.get(LAYERS_PROP).is_some(), "{j}");
 }
 
 #[test]

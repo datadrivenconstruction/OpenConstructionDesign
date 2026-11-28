@@ -6,13 +6,21 @@
 //! the schedules and the xlsx export read), `writer` puts rows into a Parquet file and reads
 //! them back. Geometry columns (bounding box, geometry hash) come from the caller, which owns
 //! the meshes; elements without a mesh get a box derived from the model where it has one.
+//!
+//! Layered elements (walls, slabs, roofs, ceilings) also carry one row per material layer, see
+//! `layers` (format `ddc-element-layers/1`). The rows ride in `props` as `DDC_Layers`, so the
+//! columns of `ddc-elements/1` stay as the contract lists them.
 
+mod layers;
 mod rows;
 mod writer;
 
 #[cfg(test)]
+mod layer_tests;
+#[cfg(test)]
 mod tests;
 
+pub use layers::{collect_layers, layer_function, layers_json, LayerRow, LAYERS_FORMAT, LAYERS_PROP};
 pub use rows::{collect, glb_box, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE};
 pub use writer::{read_parquet, write_parquet, COLUMNS, ROW_GROUP_MAX};
 #[cfg(test)]

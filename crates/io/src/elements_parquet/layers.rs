@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! One row per material layer of walls, slabs, roofs and ceilings (format [`LAYERS_FORMAT`]).
+//!
+//! `elements.parquet` keeps one material per element (its thickest layer). The estimate needs
+//! every layer: plaster, insulation and masonry are different cost items. Layer volumes are the
+//! values the schedules read (`wall_qty`, `slab_qty`, `roof_qty`, `ceiling_qty`); the net area
+//! of a wall layer is the wall face minus its openings, the area of a slab layer is the area the
+//! quantity table holds (holes already taken out). The rows travel in `props` of the element row
+//! as the JSON text `DDC_Layers`; `ddc-elements/1` itself gains no column.
+
+use std::collections::HashMap;
+
+use ddc_model::Model;
+use serde_json::json;
+
+use super::rows::{f, i, key_of, run, s};
+
+/// Version of the layer row layout; bump when a field is added, renamed or changes meaning.
+pub const LAYERS_FORMAT: &str = "ddc-element-layers/1";
+
+/// Name of the `props` key that carries the layer rows of one element.
+pub const LAYERS_PROP: &str = "DDC_Layers";
+
+/// One layer of one element.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayerRow {
+    pub element_key: String,
+    /// `Wall`, `Slab`, `Roof` or `Ceiling`.
+    pub element_type: String,
+    pub storey: Option<String>,
+    /// Name of the wall or slab type.
+    pub type_name: String,
+    /// Position in the type, 0 is the first layer of the type.
+    pub layer_index: i64,
+    pub material: String,
+    /// `structure`, `thermal`, `finish`, `glazing` or `covering`; `None` when the material names no class.
+    pub function: Option<String>,
+    pub thickness_m: f64,
+    pub area_net_m2: f64,
+    pub volume_m3: f64,
+    /// Volume times the density of the material; `None` without a density.
+    pub mass_kg: Option<f64>,
+}
+
+impl LayerRow {
+    pub fn to_json(&self) -> serde_json::Value {
+        json!({
+            "i": self.layer_index, "material": self.material, "function": self.function,
+            "thickness_m": self.thickness_m, "area_net_m2": self.area_net_m2,
+            "volume_m3": self.volume_m3, "mass_kg": self.mass_kg,
+        })
+    }
+}
+
+/// What a material text does in a build-up, from the library class its words name.
+pub fn layer_function(material: &str) -> Option<&'static str> {
+    Some(match ddc_model::material_look::look_of(material)?.key {
+        "concrete" | "masonry" | "brick" | "steel" | "timber" => "structure",
+        "insulation" => "thermal",
+        "plaster" | "render" => "finish",
+        "glass" => "glazing",
+        "roofing" => "covering",
+        _ => return None,
+    })
+}
+
+struct Cat {
+    etype: &'static str,
+    table: &'static str,
+    sql: &'static str,
+}
+
+// id, level, type name, layer pos, material, thickness, qty area, qty volume, then for walls
+// ax ay bx by bulge height and the opening area
+const CATS: &[Cat] = &[
+    Cat {
+        etype: "Wall",
+        table: "wall",
+        sql: "SELECT w.id, w.level, t.name, l.pos, l.material, l.thickness, NULL, q.volume, \
+              w.ax, w.ay, w.bx, w.by, COALESCE(w.bulge,0), w.height, \
+              (SELECT COALESCE(SUM(o.width*o.height),0) FROM opening o WHERE o.wall=w.id) \
+              FROM wall w JOIN wall_type t ON t.id=w.wtype \
+              JOIN wall_type_layer l ON l.wtype=w.wtype \
+              LEFT JOIN wall_qty q ON q.wall=w.id AND q.pos=l.pos ORDER BY w.id, l.pos",
+    },
+    Cat {
+        etype: "Slab",
+        table: "slab",
+        sql: "SELECT s.id, s.level, t.name, l.pos, l.material, l.thickness, q.area, q.volume \
+              FROM slab s JOIN slab_type t ON t.id=s.stype JOIN slab_type_layer l ON l.stype=s.stype \
+              LEFT JOIN slab_qty q ON q.slab=s.id AND q.pos=l.pos ORDER BY s.id, l.pos",
+    },
+    Cat {
+        etype: "Roof",
+        table: "roof",
+        sql: "SELECT r.id, r.level, t.name, l.pos, l.material, l.thickness, q.area, q.volume \
+              FROM roof r JOIN slab_type t ON t.id=r.stype JOIN slab_type_layer l ON l.stype=r.stype \
+              LEFT JOIN roof_qty q ON q.roof=r.id AND q.pos=l.pos ORDER BY r.id, l.pos",
+    },
+    Cat {
+        etype: "Ceiling",
+        table: "ceiling",
+        sql: "SELECT c.id, c.level, t.name, l.pos, l.material, l.thickness, q.area, q.volume \
+              FROM ceiling c JOIN slab_type t ON t.id=c.stype JOIN slab_type_layer l ON l.stype=c.stype \
+              LEFT JOIN ceiling_qty q ON q.ceiling=c.id AND q.pos=l.pos ORDER BY c.id, l.pos",
+    },
+];
+
+fn is_air(material: &str) -> bool {
+    let m = material.trim().to_lowercase();
+    m == "air" || m.starts_with("air gap") || m.starts_with("air cavity")
+}
+
+/// Layer rows of all walls, slabs, roofs and ceilings, each with the (table, id) of its element.
+/// Air gaps are skipped. Keys are minted for elements without one, as `collect` does.
+pub fn collect_layers(m: &mut Model) -> Result<Vec<((String, i64), LayerRow)>, String> {
+    let levels: HashMap<i64, String> = m
+        .level_list()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|(id, n, _)| (id, n))
+        .collect();
+    let mut density: HashMap<String, Option<f64>> = HashMap::new();
+    let mut out = vec![];
+    for c in CATS {
+        let exists = m
+            .sql()
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
+                [c.table],
+                |r| r.get::<_, i64>(0),
+            )
+            .map(|n| n > 0)
+            .unwrap_or(false);
+        if !exists {
+            continue;
+        }
+        let rows = match run(m, c.sql) {
+            Ok(r) => r,
+            Err(e) if e.contains("no such table") || e.contains("no such column") => continue,
+            Err(e) => return Err(format!("{} layers: {e}", c.table)),
+        };
+        let mut keys: HashMap<i64, String> = HashMap::new();
+        for v in rows {
+            let id = i(&v[0]).ok_or("element id is not an integer")?;
+            let material = s(&v[4]).unwrap_or_default();
+            if is_air(&material) {
+                continue;
+            }
+            let thickness = f(&v[5]).unwrap_or(0.0).max(0.0);
+            let net = if c.table == "wall" {
+                let g = |k: usize| f(&v[k]).unwrap_or(0.0);
+                let len = ddc_geom::arc::axis_length(
+                    ddc_geom::v2(g(8), g(9)),
+                    ddc_geom::v2(g(10), g(11)),
+                    g(12),
+                );
+                (len * g(13) - g(14)).max(0.0)
+            } else {
+                f(&v[6]).unwrap_or(0.0).max(0.0)
+            };
+            let volume = f(&v[7]).unwrap_or(net * thickness).max(0.0);
+            let rho = *density.entry(material.clone()).or_insert_with(|| {
+                m.material(&material)
+                    .ok()
+                    .and_then(|x| x.spec.density)
+                    .filter(|d| d.is_finite() && *d > 0.0)
+            });
+            let key = match keys.get(&id) {
+                Some(k) => k.clone(),
+                None => {
+                    let k = key_of(m, c.table, c.table, id)?;
+                    keys.insert(id, k.clone());
+                    k
+                }
+            };
+            out.push((
+                (c.table.to_string(), id),
+                LayerRow {
+                    element_key: key,
+                    element_type: c.etype.into(),
+                    storey: i(&v[1]).and_then(|l| levels.get(&l).cloned()),
+                    type_name: s(&v[2]).unwrap_or_default(),
+                    layer_index: i(&v[3]).unwrap_or(0),
+                    function: layer_function(&material).map(String::from),
+                    material,
+                    thickness_m: thickness,
+                    area_net_m2: net,
+                    volume_m3: volume,
+                    mass_kg: rho.map(|d| volume * d),
+                },
+            ));
+        }
+    }
+    Ok(out)
+}
+
+/// Layer rows as the `DDC_Layers` text of one element.
+pub fn layers_json(rows: &[&LayerRow]) -> String {
+    serde_json::Value::Array(rows.iter().map(|r| r.to_json()).collect()).to_string()
+}

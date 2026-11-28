@@ -43,7 +43,7 @@ fn has_table(m: &Model, t: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn run(m: &Model, sql: &str) -> Result<Vec<Vec<Value>>, String> {
+pub(super) fn run(m: &Model, sql: &str) -> Result<Vec<Vec<Value>>, String> {
     let mut st = m.sql().prepare(sql).map_err(err)?;
     let n = st.column_count();
     let mut q = st.query([]).map_err(err)?;
@@ -54,7 +54,7 @@ fn run(m: &Model, sql: &str) -> Result<Vec<Vec<Value>>, String> {
     Ok(out)
 }
 
-fn f(v: &Value) -> Option<f64> {
+pub(super) fn f(v: &Value) -> Option<f64> {
     match v {
         Value::Integer(i) => Some(*i as f64),
         Value::Real(x) => Some(*x),
@@ -62,7 +62,7 @@ fn f(v: &Value) -> Option<f64> {
     }
 }
 
-fn i(v: &Value) -> Option<i64> {
+pub(super) fn i(v: &Value) -> Option<i64> {
     match v {
         Value::Integer(i) => Some(*i),
         Value::Real(x) if x.fract() == 0.0 => Some(*x as i64),
@@ -70,7 +70,7 @@ fn i(v: &Value) -> Option<i64> {
     }
 }
 
-fn s(v: &Value) -> Option<String> {
+pub(super) fn s(v: &Value) -> Option<String> {
     match v {
         Value::Text(t) if !t.is_empty() => Some(t.clone()),
         _ => None,
@@ -435,7 +435,7 @@ fn props_json(m: &Model, prov: &Provs, table: &str, cat: &str, id: i64) -> Resul
     Ok(if o.is_empty() { None } else { Some(serde_json::Value::Object(o).to_string()) })
 }
 
-fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, String> {
+pub(super) fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, String> {
     if let Some((k, _)) = m.element_key(table, id).map_err(err)? {
         return Ok(k);
     }
@@ -627,6 +627,20 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
                 sp.table,
                 id
             );
+        }
+    }
+
+    // layer rows: one JSON text per element in `props`, `ddc-elements/1` keeps its columns
+    let mut by_key: HashMap<String, Vec<&super::layers::LayerRow>> = HashMap::new();
+    let layers = super::layers::collect_layers(m)?;
+    for (_, l) in &layers {
+        by_key.entry(l.element_key.clone()).or_default().push(l);
+    }
+    for r in out.rows.iter_mut() {
+        if let Some(ls) = by_key.get(&r.key) {
+            let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
+            o.insert(super::layers::LAYERS_PROP.into(), serde_json::Value::String(super::layers::layers_json(ls)));
+            r.props = Some(serde_json::Value::Object(o).to_string());
         }
     }
 
