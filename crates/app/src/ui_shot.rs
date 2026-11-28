@@ -29,6 +29,15 @@
 //!   zoom F            the 3D view F times closer (F < 1: farther)
 //!   eye X,Y,Z         the 3D eye at model metres, looking at the current target
 //!   target X,Y,Z      the 3D target at model metres, the eye stays
+//!   cam EX,EY,EZ TX,TY,TZ   the 3D eye and target at model metres in one step
+//!   scroll X,Y DX,DY  mouse wheel at screen points (DY > 0 moves the content down)
+//!   drag X,Y DX,DY [STEPS [l|m|r [1]]]   press, move in STEPS, release (screen points, 1 = a frame per move)
+//!   box X1,Y1 X2,Y2   drag a selection box on the plan, model metres
+//!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
+//!   key delete        any egui key name in any case: delete, F5, arrowleft, a
+//!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
+//!   shots N [EXTRA]   N frames into the sequence      ai-wait [MAXSEC [EVERYSEC]]  until the assistant settles
+//!   ai-apply          review and apply the plan of the assistant      save FILE.ddc   write the project
 use crate::shell::EditorApp;
 use crate::RenderState;
 use eframe::egui;
@@ -42,7 +51,16 @@ pub struct Step {
 }
 
 const SETUP: [&str; 5] = ["size", "scale", "lang", "theme", "open"];
-const ACTIONS: [&str; 29] = [
+const ACTIONS: &[&str] = &[
+    "cam",
+    "scroll",
+    "drag",
+    "box",
+    "seq",
+    "shots",
+    "ai-wait",
+    "ai-apply",
+    "save",
     "reveal",
     "zoom",
     "eye",
@@ -125,9 +143,38 @@ fn point3(s: &Step, elevation: f64) -> Result<ddc_render::glam::Vec3, String> {
     }
 }
 
+/// Why a project did not open, in words: a damaged or foreign file is not a database error.
+fn open_msg(p: &Path, e: &ddc_model::ProjectError) -> String {
+    use ddc_model::ProjectError as E;
+    match e {
+        E::Damaged(d) => format!("{}: the file is damaged or is not a project file ({d})", p.display()),
+        e => format!("{}: {e}", p.display()),
+    }
+}
+
+/// `shift+ctrl+` in front of an argument: the modifiers held and the rest.
+fn split_mods(arg: &str) -> (egui::Modifiers, &str) {
+    let mut m = egui::Modifiers::NONE;
+    let mut rest = arg.trim_start();
+    loop {
+        let head = rest.find('+').map_or("", |i| &rest[..=i]);
+        match head.to_ascii_lowercase().as_str() {
+            "ctrl+" => (m.ctrl, m.command) = (true, true),
+            "shift+" => m.shift = true,
+            "alt+" => m.alt = true,
+            _ => return (m, rest),
+        }
+        rest = rest[head.len()..].trim_start();
+    }
+}
+
 fn pair(s: &Step) -> Result<(f64, f64), String> {
+    pair_of(s, &s.arg)
+}
+
+fn pair_of(s: &Step, arg: &str) -> Result<(f64, f64), String> {
     let bad = || format!("line {}: {} wants X,Y", s.line, s.verb);
-    let (a, b) = s.arg.split_once(',').ok_or_else(bad)?;
+    let (a, b) = arg.split_once(',').ok_or_else(bad)?;
     // num-lint: script coordinates, never typed into the UI
     let x = a.trim().parse::<f64>().map_err(|_| bad())?;
     // num-lint: script coordinates, never typed into the UI
@@ -135,13 +182,8 @@ fn pair(s: &Step) -> Result<(f64, f64), String> {
     Ok((x, y))
 }
 
-fn btn(at: egui::Pos2, pressed: bool) -> egui::Event {
-    egui::Event::PointerButton {
-        pos: at,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    }
+fn btn_with(at: egui::Pos2, pressed: bool, button: egui::PointerButton, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::PointerButton { pos: at, button, pressed, modifiers }
 }
 
 fn key(k: egui::Key, modifiers: egui::Modifiers) -> Vec<egui::Event> {
@@ -173,9 +215,28 @@ fn chord(spec: &str) -> Option<(egui::Key, egui::Modifiers)> {
         "escape" => egui::Key::Escape,
         "tab" => egui::Key::Tab,
         "backspace" => egui::Key::Backspace,
-        n => egui::Key::from_name(&n.to_ascii_uppercase())?,
+        "esc" => egui::Key::Escape,
+        "return" => egui::Key::Enter,
+        "del" => egui::Key::Delete,
+        n => egui::Key::ALL.iter().copied().find(|k| k.name().eq_ignore_ascii_case(n) || format!("{k:?}").eq_ignore_ascii_case(n))?,
     };
     Some((k, m))
+}
+
+/// The numbered frames of `seq DIR`.
+#[derive(Default)]
+struct Seq {
+    dir: Option<PathBuf>,
+    n: usize,
+}
+
+impl Seq {
+    fn save(&mut self, r: &Run, px: &[u8]) -> Result<(), String> {
+        let d = self.dir.as_ref().ok_or("seq DIR must come first")?;
+        crate::shot::save_png(&d.join(format!("f{:05}.png", self.n)), r.size, px)?;
+        self.n += 1;
+        Ok(())
+    }
 }
 
 struct Run<'a> {
@@ -185,6 +246,7 @@ struct Run<'a> {
     scale: f32,
     frames: usize,
     clock: std::cell::Cell<f64>,
+    mods: std::cell::Cell<egui::Modifiers>,
 }
 
 impl Run<'_> {
@@ -202,6 +264,7 @@ impl Run<'_> {
             self.scale,
             n,
             t0,
+            self.mods.get(),
             |c, i| {
                 let mut e = evs.get(i).cloned().unwrap_or_default();
                 crate::plan_view::tab_strip(c, guard, &mut e);
@@ -235,7 +298,9 @@ pub fn run(
         scale: 1.0,
         frames: 10,
         clock: std::cell::Cell::new(0.0),
+        mods: std::cell::Cell::new(egui::Modifiers::NONE),
     };
+    let mut seq = Seq::default();
     let (mut theme, mut lang, mut open) = ("light".to_string(), None, None);
     let mut i = 0;
     while let Some(s) = steps.get(i).filter(|s| SETUP.contains(&s.verb.as_str())) {
@@ -262,6 +327,9 @@ pub fn run(
         }
         i += 1;
     }
+    // a script without a `lang` line takes the `--lang` of the command line, as the window does
+    let cli_lang = std::env::args().skip_while(|a| a != "--lang").nth(1);
+    let lang = lang.or(cli_lang.map(|c| ddc_ui::i18n::Lang::from_code(&c)));
     if let Some(l) = lang {
         crate::set_ui_lang(l);
     }
@@ -269,8 +337,7 @@ pub fn run(
         let ed = match &open {
             Some(p) => {
                 let mut ed = crate::editor::Editor::start_project().map_err(|e| e.to_string())?;
-                ed.open_project(p)
-                    .map_err(|e| format!("{}: {e:?}", p.display()))?;
+                ed.open_project(p).map_err(|e| open_msg(p, &e))?;
                 ed
             }
             None => crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?,
@@ -311,7 +378,7 @@ pub fn run(
                     !app.view.needs_fit(),
                 );
                 let p = path(&s.arg);
-                app.ed.open_project(&p).map_err(|e| err(&format!("{}: {e:?}", p.display())))?;
+                app.ed.open_project(&p).map_err(|e| err(&open_msg(&p, &e)))?;
                 (app.plan.center, app.plan.scale, app.view.camera) = (c, sc, cam);
                 if fitted {
                     app.view.keep_camera();
@@ -372,17 +439,21 @@ pub fn run(
                 _ => return Err(err("mode select|wall|rect")),
             }),
             "at" | "hover" => {
-                let (x, y) = pair(s)?;
+                let (m, a) = split_mods(&s.arg);
+                let (x, y) = pair_of(s, a)?;
                 let p = app
                     .plan
                     .screen_of(ddc_geom::v2(x, y))
                     .ok_or_else(|| err("the plan is not on screen"))?;
+                let b = egui::PointerButton::Primary;
                 let mut evs = vec![vec![egui::Event::PointerMoved(p)]];
                 if s.verb == "at" {
-                    evs.push(vec![btn(p, true)]);
-                    evs.push(vec![btn(p, false)]);
+                    evs.push(vec![btn_with(p, true, b, m)]);
+                    evs.push(vec![btn_with(p, false, b, m)]);
                 }
+                r.mods.set(m);
                 r.pass(&mut app, evs, 2);
+                r.mods.set(egui::Modifiers::NONE);
             }
             "point" => {
                 let (x, y) = pair(s)?;
@@ -390,24 +461,153 @@ pub fn run(
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)]], 2);
             }
             "tap" => {
-                let (x, y) = pair(s)?;
+                let (m, a) = split_mods(&s.arg);
+                let (x, y) = pair_of(s, a)?;
                 let p = egui::pos2(x as f32, y as f32);
+                r.mods.set(m);
+                let b = egui::PointerButton::Primary;
                 r.pass(
                     &mut app,
                     vec![
                         vec![egui::Event::PointerMoved(p)],
-                        vec![btn(p, true)],
-                        vec![btn(p, false)],
+                        vec![btn_with(p, true, b, m)],
+                        vec![btn_with(p, false, b, m)],
                     ],
                     2,
                 );
+                r.mods.set(egui::Modifiers::NONE);
+            }
+            "scroll" => {
+                let (m, a) = split_mods(&s.arg);
+                let (at, d) = a.split_once(char::is_whitespace).ok_or_else(|| err("scroll X,Y DX,DY"))?;
+                let (x, y) = pair_of(s, at)?;
+                let (dx, dy) = pair_of(s, d)?;
+                let p = egui::pos2(x as f32, y as f32);
+                let wheel = egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(dx as f32, dy as f32),
+                    modifiers: m,
+                };
+                r.mods.set(m);
+                r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)], vec![wheel]], 2);
+                r.mods.set(egui::Modifiers::NONE);
+            }
+            "drag" | "box" => {
+                let (m, a) = split_mods(&s.arg);
+                let w: Vec<&str> = a.split_whitespace().collect();
+                let usage = if s.verb == "box" { "box X1,Y1 X2,Y2" } else { "drag X,Y DX,DY [STEPS [l|m|r [1]]]" };
+                let (&p0, &p1) = (w.first().ok_or_else(|| err(usage))?, w.get(1).ok_or_else(|| err(usage))?);
+                let (a0, a1) = (pair_of(s, p0)?, pair_of(s, p1)?);
+                let (from, to, steps, button, shoot) = if s.verb == "box" {
+                    let on = |q: (f64, f64)| {
+                        app.plan.screen_of(ddc_geom::v2(q.0, q.1)).ok_or_else(|| err("the plan is not on screen"))
+                    };
+                    (on(a0)?, on(a1)?, 8, egui::PointerButton::Primary, false)
+                } else {
+                    let from = egui::pos2(a0.0 as f32, a0.1 as f32);
+                    let button = match w.get(3).copied().unwrap_or("l") {
+                        "l" => egui::PointerButton::Primary,
+                        "m" => egui::PointerButton::Middle,
+                        "r" => egui::PointerButton::Secondary,
+                        _ => return Err(err(usage)),
+                    };
+                    let steps = w.get(2).map_or(Ok(20), |t| t.parse::<usize>()).map_err(|_| err(usage))?;
+                    (from, from + egui::vec2(a1.0 as f32, a1.1 as f32), steps.max(1), button, w.get(4) == Some(&"1"))
+                };
+                r.mods.set(m);
+                r.pass(&mut app, vec![vec![egui::Event::PointerMoved(from)], vec![btn_with(from, true, button, m)]], 2);
+                for k in 1..=steps {
+                    let p = from + (to - from) * (k as f32 / steps as f32);
+                    let px = r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)]], 1);
+                    if shoot {
+                        seq.save(&r, &px).map_err(|e| err(&e))?;
+                    }
+                }
+                r.pass(&mut app, vec![vec![btn_with(to, false, button, m)]], 2);
+                r.mods.set(egui::Modifiers::NONE);
+            }
+            "cam" => {
+                if app.view.needs_fit() {
+                    return Err(err("the 3D view is not shown yet (run view.3d, wait 2)"));
+                }
+                let (e, t) = s.arg.split_once(char::is_whitespace).ok_or_else(|| err("cam EX,EY,EZ TX,TY,TZ"))?;
+                let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.elevation);
+                let (eye, tgt) = (at(e)?, at(t)?);
+                look(&mut app.view.camera, eye, tgt);
+            }
+            "seq" => {
+                let d = path(&s.arg);
+                std::fs::create_dir_all(&d).map_err(|e| err(&format!("{}: {e}", d.display())))?;
+                seq.dir = Some(d);
+            }
+            "shots" => {
+                let v: Vec<usize> = s.arg.split_whitespace().filter_map(|t| t.parse().ok()).collect();
+                let (n, extra) = (v.first().copied().unwrap_or(1), v.get(1).copied().unwrap_or(2));
+                for _ in 0..n {
+                    let px = r.pass(&mut app, vec![], extra);
+                    seq.save(&r, &px).map_err(|e| err(&e))?;
+                }
+            }
+            "ai-wait" => {
+                let v: Vec<f64> = s.arg.split_whitespace().filter_map(|t| t.parse().ok()).collect();
+                let (max, every) = (v.first().copied().unwrap_or(3600.0), v.get(1).copied().unwrap_or(5.0));
+                let (t0, mut last, mut calm) = (std::time::Instant::now(), f64::NEG_INFINITY, 0);
+                loop {
+                    let px = r.pass(&mut app, vec![], 2);
+                    let el = t0.elapsed().as_secs_f64();
+                    if seq.dir.is_some() && el - last >= every {
+                        last = el;
+                        seq.save(&r, &px).map_err(|e| err(&e))?;
+                    }
+                    let settled = crate::ai::session::with_session(|x| x.as_ref().is_none_or(|u| u.is_settled()));
+                    calm = if settled { calm + 1 } else { 0 };
+                    if (calm >= 20 && el > 8.0) || el > max {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(150));
+                }
+            }
+            "ai-apply" => {
+                let planned = crate::ai::session::with_session(|x| {
+                    x.as_mut().map(|u| {
+                        let rev = u.plan_rev();
+                        u.review(Some(rev));
+                    })
+                });
+                if planned.is_none() {
+                    return Err(err("no assistant session"));
+                }
+                r.pass(&mut app, vec![], 20);
+                let can = || crate::ai::session::with_session(|x| x.as_ref().is_some_and(|u| u.can_apply()));
+                if !can() {
+                    crate::ai::session::with_session(|x| x.as_mut().map(|u| u.allow_large(true)));
+                    for _ in 0..600 {
+                        r.pass(&mut app, vec![], 2);
+                        if can() {
+                            break;
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(200));
+                    }
+                }
+                let before = app.ed.model.op_top().unwrap_or(0);
+                app.run("ai.apply");
+                r.pass(&mut app, vec![], 20);
+                if app.ed.model.op_top().unwrap_or(0) == before {
+                    return Err(err("the plan was not applied"));
+                }
+            }
+            "save" => {
+                let p = path(&s.arg);
+                app.ed.save_project_as(&p).map_err(|e| err(&format!("{}: {e}", p.display())))?;
             }
             "type" => {
                 r.pass(&mut app, vec![vec![egui::Event::Text(s.arg.clone())]], 2);
             }
             "key" => {
                 let (k, m) = chord(&s.arg).ok_or_else(|| err("key [ctrl+|shift+|alt+]NAME"))?;
+                r.mods.set(m);
                 r.pass(&mut app, vec![key(k, m)], 2);
+                r.mods.set(egui::Modifiers::NONE);
             }
             "onboard" => {
                 let n = s.arg.parse().map_err(|_| err("onboard STEP"))?;
@@ -490,6 +690,47 @@ mod tests {
             .unwrap_err()
             .contains("unknown step jump"));
         assert!(parse("size 800x500").is_err());
+    }
+
+    #[test]
+    fn key_names_ignore_case_and_know_delete() {
+        for n in ["delete", "Delete", "DELETE", "del"] {
+            assert_eq!(chord(n).map(|c| c.0), Some(egui::Key::Delete), "{n}");
+        }
+        assert_eq!(chord("ArrowLeft").map(|c| c.0), Some(egui::Key::ArrowLeft));
+        assert_eq!(chord("f5").map(|c| c.0), Some(egui::Key::F5));
+        assert_eq!(chord("a").map(|c| c.0), Some(egui::Key::A));
+        let (k, m) = chord("Ctrl+Shift+z").unwrap();
+        assert!(k == egui::Key::Z && m.ctrl && m.shift && !m.alt);
+        assert!(chord("nokey").is_none());
+    }
+
+    #[test]
+    fn modifier_prefixes_split_off_the_arguments() {
+        let (m, rest) = split_mods("shift+ctrl+1,2 3,4");
+        assert!(m.shift && m.ctrl && !m.alt);
+        assert_eq!(rest, "1,2 3,4");
+        let (m, rest) = split_mods("5,6");
+        assert!(m == egui::Modifiers::NONE && rest == "5,6");
+        assert_eq!(split_mods("ALT+7,8").1, "7,8");
+    }
+
+    #[test]
+    fn a_damaged_file_gets_a_plain_message() {
+        let p = std::env::temp_dir().join(format!("ddc_ui_shot_bad_{}.ddc", std::process::id()));
+        std::fs::write(&p, vec![0x5au8; 4096]).unwrap();
+        let mut ed = crate::editor::Editor::start_project().unwrap();
+        let e = ed.open_project(&p).unwrap_err();
+        let msg = open_msg(&p, &e);
+        std::fs::remove_file(&p).ok();
+        assert!(msg.contains("damaged or is not a project file"), "{msg}");
+        assert!(!msg.contains("SqliteFailure"), "{msg}");
+    }
+
+    #[test]
+    fn presentation_and_ai_steps_parse() {
+        let s = parse("seq out\ndrag 1,2 3,4 5 l 1\nbox 0,0 1,1\nscroll 5,5 0,-40\ncam 1,2,3 0,0,0\nai-wait 60 5\nai-apply\nsave a.ddc\nshots 2\nshot a.png\n").unwrap();
+        assert_eq!(s.len(), 10);
     }
 
     #[test]

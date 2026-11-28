@@ -85,7 +85,7 @@ pub fn frame_ev(
     events: impl FnMut(&egui::Context, usize) -> Vec<egui::Event>,
     ui: impl FnMut(&egui::Context, usize),
 ) -> Vec<u8> {
-    frame_ev_at(rs, ctx, size, scale, frames, 0.0, events, ui)
+    frame_ev_at(rs, ctx, size, scale, frames, 0.0, egui::Modifiers::NONE, events, ui)
 }
 
 /// Headless build: no render state exists, so this is never reached.
@@ -98,6 +98,7 @@ pub fn frame_ev_at(
     _: f32,
     _: usize,
     _: f64,
+    _: egui::Modifiers,
     _: impl FnMut(&egui::Context, usize) -> Vec<egui::Event>,
     _: impl FnMut(&egui::Context, usize),
 ) -> Vec<u8> {
@@ -115,6 +116,7 @@ pub fn frame_ev_at(
     scale: f32,
     frames: usize,
     t0: f64,
+    mods: egui::Modifiers,
     mut events: impl FnMut(&egui::Context, usize) -> Vec<egui::Event>,
     mut ui: impl FnMut(&egui::Context, usize),
 ) -> Vec<u8> {
@@ -142,6 +144,7 @@ pub fn frame_ev_at(
             )),
             max_texture_side: Some(rs.device.limits().max_texture_dimension_2d as usize),
             time: Some(t0 + i as f64 * 0.016),
+            modifiers: mods,
             events: events(ctx, i),
             ..Default::default()
         };

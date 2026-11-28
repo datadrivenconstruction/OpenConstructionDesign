@@ -2157,6 +2157,11 @@ impl UiSession {
         self.busy
     }
 
+    /// Nothing is running, in flight or waiting for a decision (scripted shots wait for this).
+    pub fn is_settled(&self) -> bool {
+        !self.busy && !self.sync_out && self.proposal_out.is_none()
+    }
+
     pub fn is_stale(&self) -> bool {
         self.stale
     }
