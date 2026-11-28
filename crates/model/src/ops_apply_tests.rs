@@ -925,3 +925,64 @@ fn envelope_sets_material_surface() {
     });
     assert!(m.apply_envelope(&envelope(vec![group(1, &[], vec![bad])])).is_err());
 }
+
+/// Distinct world z of every vertex of a mass body, sorted.
+fn z_levels(m: &Model, mass: i64) -> Vec<f64> {
+    let mut z: Vec<f64> = m.mass_body(mass).unwrap().polys.iter().flat_map(|p| p.pts.iter().map(|v| v.z)).collect();
+    z.sort_by(f64::total_cmp);
+    z.dedup();
+    z
+}
+
+/// Two boxes stacked on a face that is 4e-8 m off: `top` is the second box's start.
+fn stacked_union(actor: Actor, gap: f64) -> (Model, i64, Vec<i64>) {
+    let mut m = model();
+    let lv = m.add_level("geo-L1", 0.0).unwrap();
+    let frame = |z: f64| Frame { origin: P3::m(0.0, 0.0, z), x: Dir3::X, z: Dir3::Z };
+    let boxed = |z: f64, h: f64| Form::Extrude { profile: square(2.0), frame: frame(z), start: Len::m(0.0), end: Len::m(h) };
+    let union = Op::Geometry(GeoOp::Boolean {
+        kind: BoolKind::Union,
+        a: Ref::slot(1),
+        b: Tool::Ref { of: Ref::slot(2) },
+        keep_tool: true,
+    });
+    let mut env = envelope(vec![group(
+        1,
+        &[],
+        vec![
+            geo_mass(1, lv, boxed(0.0, 2.0)),
+            geo_mass(2, lv, boxed(2.0 + gap, 1.0)),
+            union,
+        ],
+    )]);
+    env.actor = actor;
+    let r = m.apply_envelope(&env).unwrap();
+    let res = match r.changed.last() {
+        Some(Ref::Id { cat: Cat::Mass, id }) => *id,
+        other => panic!("boolean result missing: {other:?}"),
+    };
+    let (_, b) = slot_id(&r, 2);
+    (m, res, vec![b])
+}
+
+#[test]
+fn ai_numbers_snap_so_touching_faces_touch_exactly() {
+    let ai = Actor::Ai { session: "s".into(), model: "m".into() };
+    let (m, res, tool) = stacked_union(ai, 4e-8);
+    assert_eq!(z_levels(&m, tool[0]), vec![2.0, 3.0], "the tool starts exactly on the face");
+    assert_eq!(z_levels(&m, res), vec![0.0, 2.0, 3.0], "no sliver level at 2.00000004");
+    let v = m.mass_body(res).unwrap().volume();
+    assert!((v - 12.0).abs() < 1e-9, "volume {v}");
+}
+
+#[test]
+fn script_numbers_snap_too() {
+    let (m, res, _) = stacked_union(Actor::Script { name: "s".into() }, -4e-8);
+    assert_eq!(z_levels(&m, res), vec![0.0, 2.0, 3.0]);
+}
+
+#[test]
+fn user_numbers_are_applied_as_typed() {
+    let (m, _, tool) = stacked_union(Actor::User, 4e-8);
+    assert_eq!(z_levels(&m, tool[0]), vec![2.0 + 4e-8, 3.0 + 4e-8]);
+}

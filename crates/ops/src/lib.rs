@@ -14,6 +14,7 @@ pub mod op;
 pub mod reason;
 pub mod parts;
 pub mod place;
+pub mod quantize;
 pub mod refs;
 pub mod schema;
 pub mod sample;

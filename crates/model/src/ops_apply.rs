@@ -117,6 +117,17 @@ fn bad_value(s: impl Into<String>) -> Fail {
     Fail::Code(Code::Invalid, s.into())
 }
 
+/// The one place numbers from the assistant, scripts and agents meet the model: lengths and
+/// angles go onto the input grid (`ddc_ops::quantize`) before they are checked, lowered or
+/// written to the journal. A person's envelope is applied as it is.
+fn snap_input(env: &Envelope) -> std::borrow::Cow<'_, Envelope> {
+    if env.actor.is_machine() {
+        std::borrow::Cow::Owned(env.quantized())
+    } else {
+        std::borrow::Cow::Borrowed(env)
+    }
+}
+
 /// Slots resolved so far and the receipt being built.
 #[derive(Default)]
 struct Run {
@@ -145,6 +156,8 @@ impl Model {
         env: &Envelope,
         progress: &mut dyn FnMut(usize, usize),
     ) -> Result<Receipt, Rejection> {
+        let snapped = snap_input(env);
+        let env = &*snapped;
         let issues = env.check();
         if let Some(first) = issues.first() {
             return Err(Rejection::from_issue(env, first));
@@ -204,6 +217,8 @@ impl Model {
         if self.db.is_autocommit() {
             return Err(Rejection::new(Code::Internal).got("lower_envelope_in_atomic: no open transaction"));
         }
+        let snapped = snap_input(env);
+        let env = &*snapped;
         if let Some(first) = env.check().first() {
             return Err(Rejection::from_issue(env, first));
         }
