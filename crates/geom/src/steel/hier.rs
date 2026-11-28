@@ -680,7 +680,11 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
         if width[i] > 0.0 && local >= 2.0 * width[i] {
             b.note("steel.lat.min_len", r.min_len, "steel_latticed", String::new(), vec![("len", fmt(r.min_len)), ("ratio", fmt(r.width_ratio)), ("max", fmt(r.max_width))]);
             let p = b.proto(2, false, local, width[i], m.role, zmid);
-            roots.push(Root { proto: p, xf: Xf { o: pa + z * sa, x, y, z }, member: i as u32 });
+            // the section stays above the ground: a member lying on it is lifted onto it
+            let reach = (x.z.abs() + y.z.abs()) * width[i] / 2.0;
+            let low = (pa.z + z.z * sa).min(pb.z - z.z * sb) - reach;
+            let o = pa + z * sa + Z * (-low).max(0.0);
+            roots.push(Root { proto: p, xf: Xf { o, x, y, z }, member: i as u32 });
             lat[i] = true;
         } else {
             b.note("steel.lat.min_len", r.min_len, "steel_rolled", String::new(), vec![("len", fmt(r.min_len))]);
