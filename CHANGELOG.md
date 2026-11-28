@@ -28,6 +28,7 @@
 - Sections and plans work for models made only of members; screenshots show only the canvas.
 - One language rule everywhere: `--lang`, then the setting, then the system language.
 - UI shot scripts can open another project between steps and keep the view, and set the 3D camera with `zoom`, `eye` and `target`.
+- Screenshot scripts accept key names in any case, shift, ctrl and alt modifiers, mouse scroll, drag and box select, camera moves, assistant wait and apply steps, and save. A damaged project file now gives a plain message.
 
 ### AI assistant
 - Turn limits can be raised mid-turn, long builds stop every 16 operations and roll back cleanly, and the assistant shows an estimate before a run, key and account balances, and the output cap (64k by default).
@@ -53,6 +54,7 @@
 - A large AI plan replays in the journal element by element.
 - Corner shading follows depth, without halos around edges.
 - Shadows fit the visible part of the model and get soft edges at the Quality level.
+- Realistic style shows sharper, physically based sun highlights. Flat water keeps its sun sheen.
 
 ### Materials
 - Ten new textures: stone, gravel, soil, asphalt, plaster, roof tile, insulation, water, steel plate and rubber.
@@ -61,6 +63,7 @@
 - Colour the model by material, with a legend.
 - Roughness, metallic, opacity and refraction index per material, with sliders in the material card; IFC and the AI assistant use them.
 - Material classes are recognised from names in many languages.
+- Scripts can set a material's roughness, metallic, opacity and refraction index, and glTF export uses each element's own material values.
 
 ### Export
 - glTF exports carry metal, roughness and refraction per material; glass is smooth and refractive.
