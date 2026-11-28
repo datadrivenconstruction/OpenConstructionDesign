@@ -126,8 +126,9 @@ impl Model {
         Ok(r)
     }
 
-    /// Top of a plan range that stores none, above the level elevation: the next level up,
-    /// else the cut plus the storey height below the level (3 m on a single level).
+    /// Top of a plan range that stores none, above the level elevation: the next level above
+    /// the cut plane, else the cut plus the storey height below the level (3 m on a single
+    /// level). A level between floor and cut (a landing, a ramp top) cannot end the range.
     pub fn plan_default_top(&self, level: i64, cut: f64) -> Result<f64, Error> {
         let mut st = self.db.prepare_cached("SELECT id, elevation FROM level")?;
         let lv: Vec<(i64, f64)> = st
@@ -137,7 +138,7 @@ impl Model {
             return Err(Error::Invalid(format!("level {level} not found")));
         };
         let els = || lv.iter().map(|l| l.1);
-        let above = els().filter(|e| *e > el + 1e-6).fold(f64::INFINITY, f64::min);
+        let above = els().filter(|e| *e > el + cut + 1e-6).fold(f64::INFINITY, f64::min);
         let below = els().filter(|e| *e < el - 1e-6).fold(f64::NEG_INFINITY, f64::max);
         let top = if above.is_finite() {
             above - el

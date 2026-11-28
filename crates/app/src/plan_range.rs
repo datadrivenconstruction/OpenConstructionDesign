@@ -189,7 +189,7 @@ pub fn range(ed: &Editor) -> ViewRange {
 }
 
 /// The range the plan is drawn with: [`range`] with an open top closed at the model's default
-/// top (the next level, or the cut plus the storey height), for every element kind.
+/// top (the next level above the cut, or the cut plus the storey height), for every element kind.
 pub fn drawn(ed: &Editor) -> ViewRange {
     let mut r = range(ed);
     if r.top.is_none() {

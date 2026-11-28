@@ -390,6 +390,8 @@ mod tests {
         let l2 = m.add_level("L2", 2.7).unwrap();
         assert_eq!(m.plan_default_top(l1, 1.2).unwrap(), 2.7);
         assert!((m.plan_default_top(l2, 1.2).unwrap() - (1.2 + 2.7)).abs() < 1e-9);
+        m.add_level("landing", 0.5).unwrap();
+        assert_eq!(m.plan_default_top(l1, 1.2).unwrap(), 2.7, "a level below the cut is skipped");
     }
 
     #[test]
