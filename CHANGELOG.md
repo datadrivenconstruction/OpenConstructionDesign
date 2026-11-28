@@ -40,6 +40,7 @@
 - Plan limits with an unlimited mode, chosen from a chip above the input; `ddc ai --apply` needs `--apply-partial` to apply a plan cut by a limit.
 - The chat shows the running cost and the cost of each step.
 - Time and token limits are shown and adjustable; `ddc ai --max-tokens`, `--max-time-s`; a stop names the limit and how to raise it.
+- The plan card names what blocks Apply and offers to leave the item out or ask for a fix; solids and masses are rows the assistant reads; a refusal shows its detail in chat; the cost cap is never passed and the last affordable step is reported.
 
 ### 3D view
 - Glass reflects the sky with a physically based Fresnel term, and the Speed setting smooths jagged silhouette edges.
