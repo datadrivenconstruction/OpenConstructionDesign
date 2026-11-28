@@ -167,6 +167,22 @@ fn open_exports_all_formats() {
 }
 
 #[test]
+fn open_exports_the_estimate_workbook() {
+    let d = tmp("estimate");
+    let (ddc_file, _) = fixture(&d);
+    let out = d.join("est.xlsx");
+    let o = ddc(&["open", s(&ddc_file), "--export", "estimate", s(&out), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let b = std::fs::read(&out).unwrap();
+    assert!(b.starts_with(b"PK"), "an xlsx is a zip");
+    // the same model has three one-layer walls, each a row of the Layers sheet
+    let mut z = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
+    let mut sheet = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("xl/worksheets/sheet3.xml").unwrap(), &mut sheet).unwrap();
+    assert_eq!(sheet.matches("<row ").count(), 4, "header and three layers");
+}
+
+#[test]
 fn open_exports_meshes_and_reads_them_back() {
     use ddc_io::meshx::{self, Units};
     let d = tmp("mesh");

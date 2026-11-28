@@ -7,11 +7,13 @@
 mod cost_map;
 mod estimate;
 mod layers;
+mod workbook;
 
 #[cfg(test)]
 mod tests;
 
 pub use cost_map::{quantity_for_unit, CostItem, CostMatch, CostTable, MatchBy};
+pub use workbook::write_estimate_xlsx;
 pub use estimate::{estimate, Estimate, EstimateLine};
 pub use layers::{
     collect_layers, collect_layers_ro, layer_function, layers_json, CostSuggestion, LayerRow, LAYERS_FORMAT, LAYERS_PROP,

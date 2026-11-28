@@ -29,6 +29,8 @@ pub enum Format {
     Step(Schema, Units),
     /// 3MF core: one object per element, colours, a watertight check.
     ThreeMf(Unit),
+    /// Estimate workbook (xlsx): summary, quantities by material and storey, rows by layer.
+    Estimate,
     /// One SVG per sheet: the first at the output path, the others beside it.
     Svg,
 }
@@ -69,9 +71,10 @@ impl Format {
             "ifc4x3" => Ok(Self::Ifc(Some(IfcSchema::Ifc4x3))),
             "xlsx" => Ok(Self::Xlsx),
             "csv" => Ok(Self::Csv),
+            "estimate" => Ok(Self::Estimate),
             "svg" => Ok(Self::Svg),
             o => Err(format!(
-                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, csv, stl, obj, step, step242, 3mf or svg{}",
+                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, csv, stl, obj, step, step242, 3mf or svg{}",
                 if cfg!(feature = "dxf-export") { " or dxf" } else { "" }
             )),
         }
@@ -81,6 +84,7 @@ impl Format {
             Self::Ifc(_) => "ifc",
             Self::Xlsx => "xlsx",
             Self::Csv => "csv",
+            Self::Estimate => "estimate",
             Self::Stl(_) => "stl",
             Self::Obj(_) => "obj",
             #[cfg(feature = "dxf-export")]
@@ -161,6 +165,7 @@ pub fn write_from(
                 Ok(warns)
             }
             Format::Xlsx => ddc_io::xlsx::export_xlsx(m, &tmp).map(|_| vec![]),
+            Format::Estimate => ddc_io::takeoff::write_estimate_xlsx(m, &tmp).map(|_| vec![]),
             Format::Csv => std::fs::write(&tmp, csv_text(m)?)
                 .map(|_| vec![])
                 .map_err(|e| e.to_string()),

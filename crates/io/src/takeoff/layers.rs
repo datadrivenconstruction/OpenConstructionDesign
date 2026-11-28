@@ -23,6 +23,9 @@ pub const LAYERS_FORMAT: &str = "ddc-element-layers/2";
 /// Name of the `props` key that carries the layer rows of one element.
 pub const LAYERS_PROP: &str = "DDC_Layers";
 
+/// A layer with the (table, id) of its element.
+pub type ElementLayer = ((String, i64), LayerRow);
+
 /// One layer of one element.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerRow {
@@ -137,7 +140,7 @@ fn is_air(material: &str) -> bool {
 
 /// Layer rows of all walls, slabs, roofs and ceilings, each with the (table, id) of its element.
 /// Air gaps are skipped. Keys are minted for elements without one, as `collect` does.
-pub fn collect_layers(m: &mut Model) -> Result<Vec<((String, i64), LayerRow)>, String> {
+pub fn collect_layers(m: &mut Model) -> Result<Vec<ElementLayer>, String> {
     for c in CATS {
         if has_table(m, c.table) {
             let ids: Vec<i64> = run(m, &format!("SELECT id FROM {} ORDER BY id", c.table))?.iter().filter_map(|r| i(&r[0])).collect();
@@ -150,7 +153,7 @@ pub fn collect_layers(m: &mut Model) -> Result<Vec<((String, i64), LayerRow)>, S
 }
 
 /// The same without writing to the model: an element without a key is named `table:id`.
-pub fn collect_layers_ro(m: &Model) -> Result<Vec<((String, i64), LayerRow)>, String> {
+pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
     let levels: HashMap<i64, String> = m
         .level_list()
         .map_err(|e| e.to_string())?

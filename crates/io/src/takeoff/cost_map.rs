@@ -88,7 +88,7 @@ impl CostTable {
         for tk in &toks {
             for it in &self.items {
                 let code = it.code.to_lowercase();
-                if tk.iter().any(|t| *t == code) {
+                if tk.contains(&code) {
                     return Some(CostMatch { item: it.clone(), by: MatchBy::Code });
                 }
             }

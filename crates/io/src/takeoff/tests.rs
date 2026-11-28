@@ -195,3 +195,29 @@ fn rates_give_an_offline_estimate_and_name_what_is_unpriced() {
     assert_eq!(e.unpriced, ["insulation"]);
     assert!(near(e.by_storey_material()[&("EG".to_string(), "brick".to_string())], e.lines[1].cost));
 }
+
+#[test]
+fn the_estimate_workbook_has_three_sheets_with_numbers_as_numbers() {
+    use calamine::{open_workbook, Data, Reader, Xlsx};
+    use ddc_model::MaterialRate;
+    let mut m = wall_model(true);
+    m.set_material_rate("brick", Some(&MaterialRate { value: 200.0, unit: "m3".into() })).unwrap();
+    let dir = std::env::temp_dir().join(format!("ddc-est-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("estimate.xlsx");
+    let est = write_estimate_xlsx(&m, &p).unwrap();
+    let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
+    assert_eq!(wb.sheet_names(), ["Summary", "Quantities", "Layers"]);
+    let layers = wb.worksheet_range("Layers").unwrap();
+    assert_eq!(layers.height(), 4, "header and three layers");
+    let area = layers.get((1, 8)).unwrap();
+    assert!(matches!(area, Data::Float(x) if near(*x, 15.0 - 0.9 * 2.1)), "{area:?}");
+    let cost = layers.get((2, 17)).unwrap();
+    assert!(matches!(cost, Data::Float(x) if near(*x, est.total)), "{cost:?}");
+    let q = wb.worksheet_range("Quantities").unwrap();
+    assert!(matches!(q.get((1, 2)), Some(Data::Float(_))), "{:?}", q.get((1, 2)));
+    let s = wb.worksheet_range("Summary").unwrap();
+    assert_eq!(s.get((4, 0)).map(|d| d.to_string()).as_deref(), Some("Total cost"));
+    assert!(matches!(s.get((4, 1)), Some(Data::Float(x)) if near(*x, est.total)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
