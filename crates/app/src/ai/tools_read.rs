@@ -960,7 +960,16 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             let g = groups.entry(name).or_default();
             g.count += 1;
             g.length += r.nums.iter().find(|n| n.0 == "length").map_or(0.0, |n| n.1);
-            if let Some(q) = by_el.get(&(rows::key_of(r).table(), r.id())) {
+            let own = |k: &str| r.nums.iter().find(|n| n.0 == k).map(|n| n.1);
+            // elements without material layers (openings, curtain walls) carry their own numbers
+            let q = by_el
+                .get(&(rows::key_of(r).table(), r.id()))
+                .copied()
+                .or_else(|| {
+                    let (v, a) = (own("volume"), own("area"));
+                    (v.is_some() || a.is_some()).then(|| (v.unwrap_or(0.0), a.unwrap_or(0.0)))
+                });
+            if let Some(q) = q {
                 g.volume += q.0;
                 g.area += q.1;
                 measured.insert((rows::key_of(r).table(), r.id()));

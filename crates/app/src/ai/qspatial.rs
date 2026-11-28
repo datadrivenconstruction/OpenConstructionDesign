@@ -24,6 +24,8 @@ pub struct El {
     pub level: i64,
     pub lo: [f64; 3],
     pub hi: [f64; 3],
+    /// Length along the element's own axis (walls, beams, runs); the box edge is no stand-in.
+    pub axis: Option<f64>,
 }
 
 /// A room: outer ring first, then holes; metres.
@@ -84,13 +86,13 @@ pub fn space_of(ed: &Editor) -> Result<Space, String> {
             _ => continue,
         };
         keys.push((kind.to_string(), r.id()));
-        meta.push((r.cat, r.id(), r.level));
+        meta.push((r.cat, r.id(), r.level, r.nums.iter().find(|n| n.0 == "length").map(|n| n.1)));
     }
     let bounds = ed
         .model
         .clash_element_bounds(&keys)
         .map_err(|e| e.to_string())?;
-    for ((cat, id, level), b) in meta.into_iter().zip(bounds) {
+    for ((cat, id, level, axis), b) in meta.into_iter().zip(bounds) {
         if let Some(b) = b {
             sp.els.push(El {
                 cat,
@@ -98,6 +100,7 @@ pub fn space_of(ed: &Editor) -> Result<Space, String> {
                 level,
                 lo: [b.min.x, b.min.y, b.min.z],
                 hi: [b.max.x, b.max.y, b.max.z],
+                axis,
             });
         }
     }
@@ -336,7 +339,7 @@ mod tests {
     use super::*;
 
     fn el(cat: &'static str, id: i64, level: i64, lo: [f64; 3], hi: [f64; 3]) -> El {
-        El { cat, id, level, lo, hi }
+        El { cat, id, level, lo, hi, axis: None }
     }
 
     fn cube(cat: &'static str, id: i64, x: f64) -> El {

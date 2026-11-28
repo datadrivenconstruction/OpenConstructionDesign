@@ -182,17 +182,32 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
             n,
         ))
     }));
-    out.extend(sql_rows(m, &member("beam", "beam"), |r| {
-        let n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
-        Ok(row(
-            Sel::Body(BodyKind::Beam, r.get(0)?),
-            "beam",
-            r.get(1)?,
-            r.get(2)?,
-            String::new(),
-            n,
-        ))
-    }));
+    out.extend(sql_rows(
+        m,
+        "SELECT e.id, e.level, t.name, q.volume, q.surface,
+            e.ax, e.ay, e.az, e.bx, e.by, e.bz, e.bulge, e.start_ext, e.end_ext
+         FROM beam e JOIN member_type t ON t.id=e.mtype
+         LEFT JOIN member_qty q ON q.kind='beam' AND q.ref=e.id ORDER BY e.id",
+        |r| {
+            let mut n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
+            let g = |i| r.get::<_, f64>(i);
+            let (a, b, bulge) = ((g(5)?, g(6)?), (g(8)?, g(9)?), g(11)?);
+            let plan = if bulge != 0.0 {
+                query::axis_len(a, b, bulge)
+            } else {
+                query::axis_len(a, b, 0.0) + g(12)? + g(13)?
+            };
+            n.push(("length", plan.hypot(g(10)? - g(7)?)));
+            Ok(row(
+                Sel::Body(BodyKind::Beam, r.get(0)?),
+                "beam",
+                r.get(1)?,
+                r.get(2)?,
+                String::new(),
+                n,
+            ))
+        },
+    ));
     out.extend(sql_rows(
         m,
         "SELECT e.id, e.level, t.name,
@@ -266,6 +281,11 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
         "SELECT e.id, e.level, s.name FROM mep_run e JOIN mep_system s ON s.id=e.system ORDER BY e.id",
         |r| Ok(row(Sel::Mep(r.get(0)?), "mep", r.get(1)?, r.get(2)?, String::new(), vec![])),
     ));
+    for r in out.iter_mut().filter(|r| r.cat == "mep") {
+        if let Ok(s) = m.mep_run(r.id()) {
+            r.nums.push(("length", ddc_model::run_axis_length(&s)));
+        }
+    }
     out.extend(sql_rows(
         m,
         "SELECT e.id, e.level, f.name || ': ' || t.name FROM comp e

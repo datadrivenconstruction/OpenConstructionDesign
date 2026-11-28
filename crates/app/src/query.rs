@@ -1106,6 +1106,15 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     r
 }
 
+/// Length along the axis: the arc when the bulge is set, else the chord.
+pub fn axis_len(a: (f64, f64), b: (f64, f64), bulge: f64) -> f64 {
+    ddc_geom::arc::axis_length(
+        ddc_geom::V2 { x: a.0, y: a.1 },
+        ddc_geom::V2 { x: b.0, y: b.1 },
+        bulge,
+    )
+}
+
 /// Walls, doors, windows, curtain walls, slabs, rooms; with import parameters (`prop`).
 fn load_rows(ed: &Editor) -> Vec<Row> {
     let mut out: Vec<Row> = vec![];
@@ -1122,12 +1131,14 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
     out.extend(query_rows(
         ed,
         "SELECT w.id, w.level, t.name, w.height, w.ax, w.ay, w.bx, w.by,
-            (SELECT coalesce(sum(thickness), 0) FROM wall_type_layer WHERE wtype=w.wtype)
+            (SELECT coalesce(sum(thickness), 0) FROM wall_type_layer WHERE wtype=w.wtype),
+            w.bulge
          FROM wall w JOIN wall_type t ON t.id=w.wtype ORDER BY w.id",
         |r| {
             let (ax, ay, bx, by): (f64, f64, f64, f64) =
                 (r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?);
             let th: f64 = r.get(8)?;
+            let bulge: f64 = r.get(9)?;
             Ok(row(
                 Sel::Wall(r.get(0)?),
                 "wall",
@@ -1136,7 +1147,7 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
                 String::new(),
                 vec![
                     ("height", r.get(3)?),
-                    ("length", (bx - ax).hypot(by - ay)),
+                    ("length", axis_len((ax, ay), (bx, by), bulge)),
                     ("thickness", th),
                     ("width", th),
                 ],
@@ -1145,7 +1156,8 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
     ));
     out.extend(query_rows(
         ed,
-        "SELECT o.id, w.level, o.kind, o.width, o.height, o.sill
+        "SELECT o.id, w.level, o.kind, o.width, o.height, o.sill,
+            (SELECT coalesce(sum(thickness), 0) FROM wall_type_layer WHERE wtype=w.wtype)
          FROM opening o JOIN wall w ON w.id=o.wall ORDER BY o.id",
         |r| {
             let kind: String = r.get(2)?;
@@ -1160,29 +1172,38 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
                 u => edit_length(v, u),
             };
             let ty = format!("{}×{}", dim(w), dim(h));
+            // clear area, and the volume of the host wall it displaces
+            let (area, th): (f64, f64) = (w * h, r.get(6)?);
             Ok(row(
                 Sel::Opening(r.get(0)?),
                 cat,
                 r.get(1)?,
                 ty,
                 String::new(),
-                vec![("width", w), ("height", h), ("sill", r.get(5)?)],
+                vec![
+                    ("width", w),
+                    ("height", h),
+                    ("sill", r.get(5)?),
+                    ("area", area),
+                    ("volume", area * th),
+                ],
             ))
         },
     ));
     out.extend(query_rows(
         ed,
-        "SELECT id, level, name, height, ax, ay, bx, by FROM curtain_wall ORDER BY id",
+        "SELECT id, level, name, height, ax, ay, bx, by, bulge FROM curtain_wall ORDER BY id",
         |r| {
             let (ax, ay, bx, by): (f64, f64, f64, f64) =
                 (r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?);
+            let (h, len) = (r.get::<_, f64>(3)?, axis_len((ax, ay), (bx, by), r.get(8)?));
             Ok(row(
                 Sel::Curtain(r.get(0)?),
                 "curtain",
                 r.get(1)?,
                 crate::tr("unit_fmt.q.name.curtain", &[]),
                 r.get(2)?,
-                vec![("height", r.get(3)?), ("length", (bx - ax).hypot(by - ay))],
+                vec![("height", h), ("length", len), ("area", h * len)],
             ))
         },
     ));

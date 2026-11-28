@@ -22,7 +22,7 @@ pub const BBOX: &str = "bbox";
 #[derive(Clone, Debug, PartialEq)]
 pub enum Tgt {
     Solid { id: i64, level: i64 },
-    Boxed { lo: [f64; 3], hi: [f64; 3], level: Option<i64> },
+    Boxed { lo: [f64; 3], hi: [f64; 3], level: Option<i64>, axis: Option<f64> },
     Point([f64; 3]),
 }
 
@@ -70,7 +70,7 @@ fn resolve(c: &Core, v: &J, space: &mut Option<Space>) -> Result<Tgt, String> {
         .as_ref()
         .and_then(|s| s.els.iter().find(|e| e.cat == cat && e.id == id))
         .ok_or_else(|| format!("no measurable body for {}:{id}", fmt::text(&r.cat)))?;
-    Ok(Tgt::Boxed { lo: el.lo, hi: el.hi, level: Some(el.level) })
+    Ok(Tgt::Boxed { lo: el.lo, hi: el.hi, level: Some(el.level), axis: el.axis })
 }
 
 fn solid_box(c: &Core, id: i64) -> Result<([f64; 3], [f64; 3]), String> {
@@ -234,6 +234,9 @@ pub fn measure_of(c: &Core, kind: &str, a: &Tgt, b: Option<&Tgt>) -> Result<Meas
                 if let Some(l) = form_length(&spec.form) {
                     return Ok(Meas { value: l, unit: "m", source: EXACT, at: None });
                 }
+            }
+            if let Tgt::Boxed { axis: Some(l), .. } = a {
+                return Ok(Meas { value: *l, unit: "m", source: EXACT, at: None });
             }
             let (lo, hi) = bounds(c, a)?;
             let v = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max);

@@ -127,3 +127,69 @@ fn a_schedule_export_is_only_an_offer_to_the_person() {
     );
     assert_eq!(live_hash(&ed.model), before);
 }
+
+fn one_call(ed: &mut Editor, name: &str, args: serde_json::Value) -> serde_json::Value {
+    let provider = ScriptedProvider::new(script(vec![tool(name, args)]));
+    let mut s = start(ed, cfg(provider.clone()));
+    turn(&mut s, ed, "measure", Mode::ReadOnly);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    parsed(&results[0].0)
+}
+
+#[test]
+fn a_diagonal_wall_is_measured_along_its_axis_not_its_box() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (l, wt) = (ed.level, ed.types[0].id);
+    let id = ed
+        .model
+        .add_walls(&[WallSpec {
+            a: (0.0, 0.0),
+            b: (3.0, 4.0),
+            level: l,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        }])
+        .unwrap()[0];
+    ed.reload().unwrap();
+    let r = one_call(&mut ed, "measure", json!({"kind": "length", "a": format!("wall:{id}")}));
+    assert!((r["value"].as_f64().unwrap() - 5.0).abs() < 1e-3, "{r}");
+}
+
+#[test]
+fn an_arc_wall_counts_the_arc_in_quantities_and_doors_have_area_and_volume() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (l, wt) = (ed.level, ed.types[0].id);
+    let spec = WallSpec {
+        a: (0.0, 0.0),
+        b: (4.0, 0.0),
+        level: l,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: wt,
+        offset0: None,
+    };
+    let bulge = 1.0; // half circle: arc length = pi * 2
+    let w = ed.model.add_arc_wall(&spec, bulge).unwrap();
+    let o = ddc_model::OpeningSpec {
+        along: 1.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
+    ed.model.add_opening(w, &o).unwrap();
+    ed.reload().unwrap();
+    let r = one_call(&mut ed, "quantities", json!({"target": {"filter": "wall"}, "group_by": "cat"}));
+    let len = r["groups"][0]["length"].as_f64().unwrap();
+    assert!((len - 2.0 * std::f64::consts::PI).abs() < 0.01, "{r}");
+    let r = one_call(&mut ed, "quantities", json!({"target": {"filter": "door"}, "group_by": "cat"}));
+    let g = &r["groups"][0];
+    let th: f64 = ed.model.sql().query_row(
+        "SELECT sum(thickness) FROM wall_type_layer WHERE wtype=?1", [wt], |x| x.get(0)).unwrap();
+    assert!((g["area"].as_f64().unwrap() - 0.9 * 2.1).abs() < 0.01, "{r}");
+    assert!((g["volume"].as_f64().unwrap() - 0.9 * 2.1 * th).abs() < 0.01, "{r}");
+    assert_eq!(r["not_measured"], json!(0), "{r}");
+}
