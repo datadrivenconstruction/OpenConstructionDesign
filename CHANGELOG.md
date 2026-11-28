@@ -18,6 +18,7 @@
 - Lua builds lattice girders, double-angle members, shells and roofs as model elements.
 - Lua `member{}` and `slab{}` blocks.
 - The lattice audit joins members crossing at a node instead of reporting clashes, and names ids and points.
+- Lua `place_family{}` places components and `pipe{}` lays MEP runs; the 80 limit on part names counts characters, not bytes.
 
 ### Video and frames
 - Reveal frames are anti-aliased (8 samples by default, `--reveal-aa N` sets 1 to 64), so thin edges no longer crawl in videos.
