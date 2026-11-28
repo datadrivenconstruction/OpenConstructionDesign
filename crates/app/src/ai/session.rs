@@ -331,6 +331,8 @@ pub enum UiEvent {
         err: Option<String>,
         /// The refusal code of that failure (`refusal::AI_CODES`), untranslated.
         code: Option<&'static str>,
+        /// The failure as the model got it (cause and detail), for logs and evals.
+        detail: Option<String>,
     },
     Usage(UsageTotals),
     Sent(SentEntry),
@@ -2925,8 +2927,9 @@ impl UiSession {
                 }
                 // the model got the refusal as JSON; the person reads it in the UI language
                 let code = err.as_deref().and_then(super::refusals::code_of);
+                let detail = err.clone();
                 let err = err.map(|e| super::refusals::human(&e));
-                self.events.push_back(UiEvent::Tool { name, ok, err, code })
+                self.events.push_back(UiEvent::Tool { name, ok, err, code, detail })
             }
             FromWorker::Plan(v) => {
                 self.acked = v.ack;

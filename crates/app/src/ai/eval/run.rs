@@ -214,6 +214,8 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
     let mut receipts: Vec<WriteReceipt> = vec![];
     let mut failed: Option<String> = None;
     let mut over_budget = false;
+    // a scripted run goes on past a failed call: its text is the only trace of why nothing was built
+    let mut tool_errs: Vec<String> = vec![];
     for turn in &case.turns {
         if !answer.is_empty() {
             answer.push_str("\n\n");
@@ -223,8 +225,9 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
             match e {
                 UiEvent::Text(x) => answer.push_str(&x),
                 UiEvent::Tool { ok: Some(true), .. } => m.steps += 1,
-                UiEvent::Tool { name, ok: Some(false), code, .. } => {
+                UiEvent::Tool { name, ok: Some(false), code, detail, .. } => {
                     m.steps += 1;
+                    tool_errs.push(format!("{name}: {}", detail.as_deref().unwrap_or("failed")));
                     // the tool name stays as the key older baselines have; typed refusals also
                     // count under `code:<code>`
                     if let Some(c) = code {
@@ -311,7 +314,10 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
     m.note = drift
         .or(over_budget.then(|| "budget reached".to_string()))
         .or(failed)
-        .unwrap_or_default();
+        .into_iter()
+        .chain(tool_errs)
+        .collect::<Vec<_>>()
+        .join("; ");
     m
 }
 

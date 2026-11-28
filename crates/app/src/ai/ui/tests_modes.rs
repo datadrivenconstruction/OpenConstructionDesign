@@ -150,7 +150,7 @@ pub(crate) fn draft(app: &mut EditorApp) {
             .drain_events()
             .into_iter()
             .filter_map(|e| match e {
-                crate::ai::UiEvent::Tool { name, ok, err, code } => Some(format!("{name} ok={ok:?} {code:?} {err:?}")),
+                crate::ai::UiEvent::Tool { name, ok, err, code, .. } => Some(format!("{name} ok={ok:?} {code:?} {err:?}")),
                 crate::ai::UiEvent::Failed(e) => Some(format!("failed {e:?}")),
                 _ => None,
             })
