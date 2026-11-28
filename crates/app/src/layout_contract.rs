@@ -3014,6 +3014,56 @@ fn data_info_ru() {
     data_window(Lang::Ru, "info");
 }
 
+/// Project information is one form: every field (text, number, list) starts at one x and has
+/// one width, and no label runs into a field.
+fn data_info_columns(lang: Lang) {
+    let mut app = app_neutral(lang);
+    crate::data_ui::open_for_layout(&mut app, "info");
+    let p = probe_id(egui::Id::new("ddc.f7.info"), |ctx| crate::data_ui::frame(&mut app, ctx));
+    let fields: Vec<&Control> = p
+        .controls
+        .iter()
+        .filter(|c| matches!(c.role, accesskit::Role::TextInput | accesskit::Role::ComboBox))
+        .collect();
+    assert!(fields.len() >= 18, "{lang:?}: {} fields", fields.len());
+    let first = fields[0].rect;
+    for f in &fields {
+        assert!(
+            (f.rect.left() - first.left()).abs() <= EPS && (f.rect.width() - first.width()).abs() <= EPS,
+            "{lang:?}: {:?} at {:?}, the first field at {first:?}",
+            f.label,
+            f.rect
+        );
+    }
+    let cat = Catalog::new(lang);
+    let site = ["north", "east", "northing", "elevation", "lat", "lon"];
+    let mut labels: Vec<String> = ddc_model::ProjectInfo::default()
+        .fields()
+        .iter()
+        .chain(site.iter().map(|k| (*k, "")).collect::<Vec<_>>().iter())
+        .map(|(k, _)| cat.t(&format!("data_export.info.{k}")))
+        .collect();
+    labels.extend([cat.t("branding.title"), cat.t("data_export.info.doc_lang")]);
+    for label in &labels {
+        let spans: Vec<egui::Rect> =
+            p.spans.iter().filter(|(t, _)| t == label).map(|(_, r)| *r).collect();
+        assert!(!spans.is_empty(), "{lang:?}: label {label:?} not drawn");
+        for r in spans {
+            assert!(r.right() <= first.left() - EPS, "{lang:?}: label {label:?} at {r:?} runs into the fields");
+        }
+    }
+}
+
+#[test]
+fn data_info_fields_share_one_column_en() {
+    data_info_columns(Lang::En);
+}
+
+#[test]
+fn data_info_fields_share_one_column_ru() {
+    data_info_columns(Lang::Ru);
+}
+
 #[test]
 fn data_purge_en() {
     data_window(Lang::En, "purge");

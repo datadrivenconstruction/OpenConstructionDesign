@@ -421,6 +421,45 @@ fn the_build_form_reaches_the_generator_within_its_limits() {
     }
 }
 
+/// The build form is one form: type, storeys and floor height start at one x with one width,
+/// each label ends before the fields and the unit sits after the field.
+#[test]
+fn build_form_fields_share_one_column() {
+    use egui::accesskit::Role;
+    let cat = Catalog::new(Lang::En);
+    let mut sh = tab_in(Lang::En, AiMode::Build, State::Idle);
+    let p = sh.settle();
+    let input = |key: &str| {
+        let name = cat.t(key);
+        let c = p.controls.iter().find(|c| c.role == Role::TextInput && c.label == name);
+        c.unwrap_or_else(|| panic!("no field {name:?}")).rect
+    };
+    let (floors, floor_h) = (input("ai_modes.build.floors"), input("ai_modes.build.floor_h"));
+    let kind = p
+        .controls
+        .iter()
+        .filter(|c| c.role == Role::ComboBox && c.rect.bottom() <= floors.top())
+        .max_by(|a, b| a.rect.top().total_cmp(&b.rect.top()))
+        .expect("no type list above the storeys")
+        .rect;
+    for r in [kind, floor_h] {
+        assert!((r.left() - floors.left()).abs() <= 0.5, "{r:?} vs {floors:?}");
+        assert!((r.width() - floors.width()).abs() <= 0.5, "{r:?} vs {floors:?}");
+    }
+    // a text on the row of `field`: its label or its unit
+    let on_row = |t: &str, field: egui::Rect| {
+        let hit = p.spans.iter().find(|(s, r)| s == t && (r.center().y - field.center().y).abs() < 2.0);
+        hit.unwrap_or_else(|| panic!("no {t:?} on the row of {field:?}")).1
+    };
+    let rows = [("ai_modes.build.kind", kind), ("ai_modes.build.floors", floors), ("ai_modes.build.floor_h", floor_h)];
+    for (key, field) in rows {
+        let r = on_row(&cat.t(key), field);
+        assert!(r.right() <= floors.left(), "label {key} at {r:?} runs into the fields");
+    }
+    let u = on_row(&cat.t("ai_modes.unit.m"), floor_h);
+    assert!(u.left() >= floor_h.right(), "unit {u:?} inside the field {floor_h:?}");
+}
+
 #[test]
 fn build_steps_follow_the_conversation() {
     use super::modes::{build_step, BuildStep as S};
