@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use ddc_model::{Model, ProjectInfo, PurgeItem, SiteProps};
 use ddc_ui::theme::Role;
+use ddc_ui::widgets::form::Form;
 use ddc_ui::{widgets, Lang};
 
 use crate::editor::{Editor, OpFn};
@@ -20,8 +21,6 @@ use crate::units::Units;
 use crate::unsaved::{self, Choice, Switch};
 
 /// Whole dialog sizes, in control heights (the theme's density decides the pixels).
-const FIELD_WIDTH: f32 = 10.0;
-const LABEL_WIDTH: f32 = 6.0;
 const LIST_HEIGHT: f32 = 11.0;
 
 #[derive(Default)]
@@ -145,6 +144,9 @@ const SITE_LIMIT: f64 = 1e9;
 
 /// Site rows: key, value, plain (step, decimals) or `None` for a length in project units, limit.
 type SiteRow<'a> = (&'static str, &'a mut f64, Option<(f64, usize)>, f64);
+
+/// Keys of the site rows, in their order.
+const SITE_KEYS: [&str; 6] = ["north", "east", "northing", "elevation", "lat", "lon"];
 
 fn site_rows(s: &mut SiteProps) -> [SiteRow<'_>; 6] {
     [
@@ -343,65 +345,61 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
         .id(egui::Id::new("ddc.f7.info"))
         .open(&mut open)
         .show(ctx, |ui| {
+            // one label column, one field column and one unit column for both sections
+            let keys = buf.info.fields().map(|f| f.0);
+            let names: Vec<String> =
+                keys.iter().map(|k| cat.t(&format!("data_export.info.{k}"))).collect();
+            let site_names: Vec<String> =
+                SITE_KEYS.iter().map(|k| cat.t(&format!("data_export.info.{k}"))).collect();
+            let (logo, lang) = (cat.t("branding.title"), cat.t("data_export.info.doc_lang"));
+            let deg = cat.t("data_export.unit.deg");
+            let len_unit = site_len_unit(u, ru);
+            let labels: Vec<&str> = names
+                .iter()
+                .chain(&site_names)
+                .map(String::as_str)
+                .chain([logo.as_str(), lang.as_str()])
+                .collect();
+            let form = Form::new(ui, th, &labels, &[deg.as_str(), len_unit]);
             ui_kit::section_title(ui, cat.t("data_export.info.project"));
-            let control = th.d().control;
-            for k in buf.info.fields().map(|f| f.0) {
+            for (k, name) in keys.into_iter().zip(&names) {
                 let Some(s) = buf.info.slot(k) else { continue };
-                let name = cat.t(&format!("data_export.info.{k}"));
-                ui.horizontal(|ui| {
-                    let label = ui
-                        .allocate_ui(egui::vec2(control * LABEL_WIDTH, control), |ui| {
-                            widgets::elided_label(
-                                ui,
-                                &name,
-                                th.font(Role::Label),
-                                th.sem().text_secondary,
-                            )
-                        })
-                        .inner;
+                form.row(ui, th, name, |ui, lid, w| {
                     widgets::TextField::new(s)
                         .id_salt(("data_export.info", k))
-                        .width(control * FIELD_WIDTH)
-                        .labelled_by(label.id, &name)
+                        .width(w)
+                        .labelled_by(lid, name)
                         .show(ui, th);
                 });
             }
-            ui.horizontal(|ui| {
-                let name = cat.t("branding.title");
-                ui.allocate_ui(egui::vec2(control * LABEL_WIDTH, control), |ui| {
-                    widgets::elided_label(ui, &name, th.font(Role::Label), th.sem().text_secondary)
-                });
-                let status = match logo_size {
-                    Some((w, h)) => {
-                        cat.tf("branding.info.have", &[("w", &w.to_string()), ("h", &h.to_string())])
-                    }
-                    None => cat.t("branding.info.none"),
-                };
-                ui.allocate_ui(egui::vec2(control * FIELD_WIDTH, control), |ui| {
-                    widgets::elided_label(ui, &status, th.font(Role::Label), th.sem().text_primary)
+            let status = match logo_size {
+                Some((w, h)) => {
+                    cat.tf("branding.info.have", &[("w", &w.to_string()), ("h", &h.to_string())])
+                }
+                None => cat.t("branding.info.none"),
+            };
+            form.row(ui, th, &logo, |ui, _, w| {
+                ui.allocate_ui(egui::vec2(w, th.d().control), |ui| {
+                    widgets::elided_label(ui, &status, th.font(Role::Body), th.sem().text_primary)
                 });
             });
-            if widgets::Button::secondary(&cat.t("branding.info.open")).small().show(ui, th).clicked() {
-                open_logo = true;
-            }
-            doc_lang_row(ui, th, cat, &mut buf.doc_lang);
-            ui.separator();
-            ui_kit::section_title(ui, cat.t("data_export.info.site"));
-            let deg = cat.t("data_export.unit.deg");
-            ui_kit::props(ui, "f7.site.grid", |ui| {
-                for (k, v, plain, limit) in site_rows(&mut buf.site) {
-                    // typed values stay in the buffer (metres): Apply writes them in one step
-                    let (kind, unit) = match plain {
-                        Some((step, decimals)) => {
-                            (ui_kit::NumKind::Plain { decimals, step }, deg.as_str())
-                        }
-                        None => (ui_kit::NumKind::Len(u), site_len_unit(u, ru)),
-                    };
-                    let salt = egui::Id::new(("f7.site", k));
-                    let name = cat.t(&format!("data_export.info.{k}"));
-                    ui_kit::kv_field_lang(ui, salt, &name, v, kind, -limit, limit, unit, ru);
+            form.row(ui, th, "", |ui, _, _| {
+                if widgets::Button::secondary(&cat.t("branding.info.open")).show(ui, th).clicked() {
+                    open_logo = true;
                 }
             });
+            doc_lang_row(ui, th, cat, &form, &mut buf.doc_lang);
+            ui.separator();
+            ui_kit::section_title(ui, cat.t("data_export.info.site"));
+            for ((k, v, plain, limit), name) in site_rows(&mut buf.site).into_iter().zip(&site_names) {
+                // typed values stay in the buffer (metres): Apply writes them in one step
+                let (kind, unit) = match plain {
+                    Some((step, decimals)) => (ui_kit::NumKind::Plain { decimals, step }, deg.as_str()),
+                    None => (ui_kit::NumKind::Len(u), len_unit),
+                };
+                let salt = egui::Id::new(("f7.site", k));
+                ui_kit::form_num(ui, th, &form, salt, name, v, kind, -limit, limit, unit, ru);
+            }
             ui_kit::dialog_footer(ui, |ui| {
                 apply = ui_kit::primary_action(ui, cat.t("data_export.info.apply"), None);
                 cancel = ui_kit::cancel_button(ui, cat.t("dlg.cancel")).clicked();
@@ -481,20 +479,16 @@ fn save_info(a: &mut EditorApp, b: &InfoBuf) -> bool {
 }
 
 /// Document language: "as the interface" plus every locale in its own name.
-fn doc_lang_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, v: &mut Option<String>) {
-    let control = th.d().control;
+fn doc_lang_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, form: &Form, v: &mut Option<String>) {
     let name = cat.t("data_export.info.doc_lang");
-    ui.horizontal(|ui| {
-        ui.allocate_ui(egui::vec2(control * LABEL_WIDTH, control), |ui| {
-            widgets::elided_label(ui, &name, th.font(Role::Label), th.sem().text_secondary)
-        });
+    form.row(ui, th, &name, |ui, _, w| {
         let mut names = vec![cat.t("data_export.info.doc_lang_ui")];
         names.extend(Lang::ALL.iter().map(|l| l.native_name().to_string()));
         let items: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut sel = v
             .as_deref()
             .map_or(0, |c| Lang::ALL.iter().position(|l| *l == Lang::from_code(c)).map_or(0, |i| i + 1));
-        if widgets::dropdown(ui, th, "data_export.info.doc_lang", &mut sel, &items, Some(control * FIELD_WIDTH)).changed() {
+        if widgets::dropdown(ui, th, "data_export.info.doc_lang", &mut sel, &items, Some(w)).changed() {
             *v = sel.checked_sub(1).map(|i| Lang::ALL[i].code().to_string());
         }
     });

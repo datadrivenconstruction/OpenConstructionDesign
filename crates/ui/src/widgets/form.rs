@@ -170,6 +170,66 @@ pub fn field_row<R>(
     out
 }
 
+/// Widest field of a form; a wider dialog leaves the rest empty on the right.
+pub const FIELD_MAX_W: f32 = 240.0;
+
+/// The columns of one form: labels in a column as wide as the widest label (on the 8 point
+/// grid), every field at one x with one width, units in a column after the fields. Every row
+/// of the form shares them, so the field edges line up whatever the label or the control.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Form {
+    pub label_w: f32,
+    pub field_w: f32,
+    pub unit_w: f32,
+}
+
+impl Form {
+    /// Columns for `labels` and `units` in the width `ui` has left; the field takes what the
+    /// label and unit columns leave, within `FIELD_MAX_W`.
+    pub fn new(ui: &Ui, th: &Theme, labels: &[&str], units: &[&str]) -> Self {
+        let step = space::SM;
+        let label_w = (label_col_w(ui, th, labels) / step).ceil() * step;
+        let unit = units.iter().map(|u| text_w(ui, th, u)).fold(0.0, f32::max);
+        let unit_w = if unit > 0.0 { (unit / space::XS).ceil() * space::XS } else { 0.0 };
+        let avail = ui.available_width();
+        let avail = if avail.is_finite() { avail } else { label_w + FIELD_MAX_W * 2.0 };
+        let room = avail - label_w - space::SM - unit_gap(unit_w);
+        let field_w = room.clamp(crate::theme::control::FIELD_MIN_W, FIELD_MAX_W).floor();
+        Self { label_w, field_w, unit_w }
+    }
+
+    /// One row: the label in its column, then `add` in the field column. `add` gets the
+    /// label id (for `labelled_by`) and the field width.
+    pub fn row<R>(
+        &self,
+        ui: &mut Ui,
+        th: &Theme,
+        label: &str,
+        add: impl FnOnce(&mut Ui, egui::Id, f32) -> R,
+    ) -> R {
+        let w = self.field_w;
+        field_row(ui, th, label, self.label_w, |ui, lid| {
+            ui.spacing_mut().item_spacing.x = space::XS;
+            add(ui, lid, w)
+        })
+    }
+
+    /// The unit after a field: muted, in the form's unit column.
+    pub fn unit(&self, ui: &mut Ui, th: &Theme, unit: &str) -> Response {
+        let col = th.sem().text_secondary;
+        let g = ui.painter().layout_no_wrap(unit.to_owned(), th.font(Role::Body), col);
+        slot(ui, th, g, self.unit_w, Align::Min, col)
+    }
+}
+
+fn unit_gap(unit_w: f32) -> f32 {
+    if unit_w > 0.0 {
+        unit_w + space::XS
+    } else {
+        0.0
+    }
+}
+
 /// True for text that is a number with at most a short unit («3 600», «18,00 m²», «−0,5 °»):
 /// such text must never break over lines.
 pub fn is_numeric_text(s: &str) -> bool {
@@ -278,6 +338,46 @@ mod tests {
         // the first line sits where a one-line label would: on the field's centre line
         assert!(((long.pos.y - t1) - (short.pos.y - t0)).abs() <= 0.5);
         assert!(next >= long.pos.y + long.galley.size().y, "the next row overlaps the label");
+    }
+
+    /// A text field, a list and a number with a unit under labels of different widths: one
+    /// field x and width, labels before the fields, the unit after its field, rows on the grid.
+    #[test]
+    fn form_rows_share_one_field_column() {
+        for d in [Density::Compact, Density::Comfortable] {
+            let th = Theme::new(Mode::Light, d);
+            let mut rects = vec![];
+            let mut unit = egui::Rect::NOTHING;
+            let mut form = None;
+            run(|ui| {
+                let labels = ["Name", "Drawing language", "Floor height"];
+                let f = Form::new(ui, &th, &labels, &["m"]);
+                let (mut a, mut sel, mut v) = ("x".to_string(), 0, 3.0);
+                rects.push(f.row(ui, &th, labels[0], |ui, _, w| {
+                    super::super::TextField::new(&mut a).width(w).show(ui, &th).rect
+                }));
+                rects.push(f.row(ui, &th, labels[1], |ui, _, w| {
+                    super::super::dropdown(ui, &th, "f.list", &mut sel, &["a", "b"], Some(w)).rect
+                }));
+                rects.push(f.row(ui, &th, labels[2], |ui, _, w| {
+                    let nf = super::super::NumberFormat::EN;
+                    let r = super::super::NumberField::new("f.num", &mut v, nf).width(w).show(ui, &th).rect;
+                    unit = f.unit(ui, &th, "m").rect;
+                    r
+                }));
+                form = Some(f);
+            });
+            let f = form.unwrap();
+            assert_eq!(f.label_w % space::SM, 0.0, "{d:?}: {f:?}");
+            for r in &rects {
+                assert!((r.left() - rects[0].left()).abs() <= 0.5, "{d:?}: {rects:?}");
+                assert!((r.width() - f.field_w).abs() <= 0.5, "{d:?}: {rects:?}");
+                assert!(r.left() >= f.label_w + space::SM - 0.5, "{d:?}: {r:?}");
+            }
+            assert!(unit.left() >= rects[2].right(), "{d:?}: unit {unit:?}");
+            let gaps: Vec<f32> = rects.windows(2).map(|w| w[1].top() - w[0].top()).collect();
+            assert!(gaps.iter().all(|g| (g - gaps[0]).abs() <= 0.5), "{d:?}: rows {gaps:?}");
+        }
     }
 
     #[test]

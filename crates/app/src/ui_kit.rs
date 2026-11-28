@@ -1153,6 +1153,12 @@ pub fn len_commit(text: &str, u: Units, lo: f64, hi: f64, mark: DecimalMark) -> 
 /// Esc restores. An untouched field commits nothing, so a sub-mm value is not rounded.
 #[allow(clippy::too_many_arguments)]
 pub fn len_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64, u: Units, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str) -> bool {
+    len_field_w(ui, th, id, v, u, lo, hi, ru, label_id, k, VAL_W)
+}
+
+/// [`len_field`] `w` points wide.
+#[allow(clippy::too_many_arguments)]
+fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64, u: Units, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32) -> bool {
     let mark = DecimalMark::for_ru(ru);
     let buf_id = id.with("buf");
     let stored = ui.data(|d| d.get_temp::<String>(buf_id));
@@ -1167,7 +1173,7 @@ pub fn len_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f6
         .error_text(&reason)
         .right_aligned()
         .stepper(true)
-        .width(VAL_W)
+        .width(w)
         .show(ui, th);
     let mut done = false;
     if out.step != 0 {
@@ -1225,7 +1231,7 @@ pub fn kv_field_lang(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, ki
         VAL_W,
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
-            let d = kv_field_body(ui, &th, salt, v, kind, lo, hi, ru, &kr, k);
+            let d = kv_field_body(ui, &th, salt, v, kind, lo, hi, ru, kr.id, k, VAL_W);
             #[cfg(test)]
             probe(ui, k, ui.min_rect());
             d
@@ -1236,21 +1242,32 @@ pub fn kv_field_lang(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, ki
     done
 }
 
+/// A number row of a kit form: the field in the form's field column and width, digits on the
+/// right, the unit in the form's unit column. Commits as [`kv_field`].
 #[allow(clippy::too_many_arguments)]
-fn kv_field_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, salt: egui::Id, v: &mut f64, kind: NumKind, lo: f64, hi: f64, ru: bool, kr: &egui::Response, k: &str) -> bool {
+pub fn form_num(ui: &mut egui::Ui, th: &ddc_ui::Theme, form: &ddc_ui::widgets::form::Form, salt: egui::Id, k: &str, v: &mut f64, kind: NumKind, lo: f64, hi: f64, unit: &str, ru: bool) -> bool {
+    form.row(ui, th, k, |ui, lid, w| {
+        let done = kv_field_body(ui, th, salt, v, kind, lo, hi, ru, lid, k, w);
+        form.unit(ui, th, unit);
+        done
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn kv_field_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, salt: egui::Id, v: &mut f64, kind: NumKind, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32) -> bool {
     match kind {
-            NumKind::Len(u) => len_field(ui, th, salt, v, u, lo, hi, ru, kr.id, k),
+            NumKind::Len(u) => len_field_w(ui, th, salt, v, u, lo, hi, ru, label_id, k, w),
             NumKind::Plain { decimals, step } => {
                 let nf = if ru { NumberFormat::RU } else { NumberFormat::EN };
                 let err = crate::tr_lang(ru, "number_input.bad_number", &[]);
                 ddc_ui::widgets::NumberField::new(salt, v, nf)
-                    .labelled_by(kr.id, k)
+                    .labelled_by(label_id, k)
                     .error_text(&err)
                     .decimals(decimals)
                     .step(step)
                     .range(lo, hi)
                     .stepper(true)
-                    .width(VAL_W)
+                    .width(w)
                     .show(ui, th)
                     .committed
             }

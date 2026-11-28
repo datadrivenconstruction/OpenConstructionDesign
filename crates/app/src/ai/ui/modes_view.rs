@@ -15,6 +15,7 @@ use ddc_model::ElKey;
 use ddc_ui::icons::IconCache;
 use ddc_ui::sem::stroke;
 use ddc_ui::theme::Role;
+use ddc_ui::widgets::form::Form;
 use ddc_ui::widgets::{self, NumberField, NumberFormat};
 use egui::{self, Key, Modifiers, RichText, Ui, UiBuilder};
 
@@ -42,8 +43,6 @@ const CARD_MAX: f32 = 640.0;
 const BRIEF_ID: &str = "ddc.ai.modes.brief";
 /// Smallest part of the review column (checks or answers).
 const PART_MIN: f32 = 160.0;
-/// Width of the number fields of the build form.
-const NUM_W: f32 = 88.0;
 
 /// What the app offers an AI tab this frame: registered commands with their labels.
 pub(super) struct Offer {
@@ -538,40 +537,39 @@ fn form_fields(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>) {
     let (th, cat) = (cx.th, cx.cat);
     let fmt = NumberFormat::for_lang(cat.lang);
     let form = &mut st.modes.form;
-    ui.horizontal_wrapped(|ui| {
-        ui.vertical(|ui| {
-            kit::caption(ui, th, &cat.t("ai_modes.build.kind"));
-            let names: Vec<String> = KINDS.iter().map(|k| cat.t(k)).collect();
-            let names: Vec<&str> = names.iter().map(String::as_str).collect();
-            kit::dropdown(ui, th, "ai_modes.build.kind", &mut form.kind, &names, NUM_W * 2.0);
-        });
-        ui.vertical(|ui| {
-            let text = cat.t("ai_modes.build.floors");
-            let lr = kit::caption(ui, th, &text);
-            let mut v = f64::from(form.floors);
-            NumberField::new("ai_modes.build.floors", &mut v, fmt)
-                .labelled_by(lr.id, &text)
-                .decimals(0)
-                .step(1.0)
-                .range(1.0, f64::from(MAX_STOREYS))
-                .width(NUM_W)
-                .show(ui, th);
-            form.floors = v.round().clamp(1.0, f64::from(MAX_STOREYS)) as u32;
-        });
-        ui.vertical(|ui| {
-            let text = cat.t("ai_modes.build.floor_h");
-            let lr = kit::caption(ui, th, &text);
-            let unit = cat.t("ai_modes.unit.m");
-            NumberField::new("ai_modes.build.floor_h", &mut form.floor_h, fmt)
-                .labelled_by(lr.id, &text)
-                .decimals(2)
-                .step(0.1)
-                .range(FLOOR_HEIGHT.min, FLOOR_HEIGHT.max)
-                .unit(&unit)
-                .width(NUM_W)
-                .show(ui, th);
-            form.floor_h = form.floor_h.clamp(FLOOR_HEIGHT.min, FLOOR_HEIGHT.max);
-        });
+    let (kind, floors, floor_h) = (
+        cat.t("ai_modes.build.kind"),
+        cat.t("ai_modes.build.floors"),
+        cat.t("ai_modes.build.floor_h"),
+    );
+    let unit = cat.t("ai_modes.unit.m");
+    let f = Form::new(ui, th, &[&kind, &floors, &floor_h], &[&unit]);
+    f.row(ui, th, &kind, |ui, _, w| {
+        let names: Vec<String> = KINDS.iter().map(|k| cat.t(k)).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        kit::dropdown(ui, th, "ai_modes.build.kind", &mut form.kind, &names, w);
+    });
+    f.row(ui, th, &floors, |ui, lid, w| {
+        let mut v = f64::from(form.floors);
+        NumberField::new("ai_modes.build.floors", &mut v, fmt)
+            .labelled_by(lid, &floors)
+            .decimals(0)
+            .step(1.0)
+            .range(1.0, f64::from(MAX_STOREYS))
+            .width(w)
+            .show(ui, th);
+        form.floors = v.round().clamp(1.0, f64::from(MAX_STOREYS)) as u32;
+    });
+    f.row(ui, th, &floor_h, |ui, lid, w| {
+        NumberField::new("ai_modes.build.floor_h", &mut form.floor_h, fmt)
+            .labelled_by(lid, &floor_h)
+            .decimals(2)
+            .step(0.1)
+            .range(FLOOR_HEIGHT.min, FLOOR_HEIGHT.max)
+            .width(w)
+            .show(ui, th);
+        f.unit(ui, th, &unit);
+        form.floor_h = form.floor_h.clamp(FLOOR_HEIGHT.min, FLOOR_HEIGHT.max);
     });
 }
 
