@@ -23,6 +23,40 @@ fn check_str(v: &J, path: &str, max: usize) -> Result<(), String> {
     Ok(())
 }
 
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cur = row[j + 1];
+            row[j + 1] = (prev + usize::from(ca != *cb)).min(row[j] + 1).min(cur + 1);
+            prev = cur;
+        }
+    }
+    row[b.len()]
+}
+
+/// "; did you mean x" for the nearest valid name, else the valid names (the caller's text is
+/// only compared, never echoed).
+fn closest_hint(key: &str, names: &[&str]) -> String {
+    let key = key.to_lowercase();
+    let best = names
+        .iter()
+        .map(|n| (edit_distance(&key, &n.to_lowercase()), *n))
+        .min_by_key(|(d, n)| (*d, n.len()));
+    match best {
+        Some((d, n)) if d <= (n.chars().count() / 3).max(2) => format!("; did you mean {n}"),
+        _ if names.is_empty() => "; this takes no fields".to_string(),
+        _ => {
+            let shown: Vec<&str> = names.iter().copied().take(12).collect();
+            let more = if names.len() > shown.len() { ", ..." } else { "" };
+            format!("; valid: {}{more}", shown.join(", "))
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Schema {
     Any,
@@ -246,7 +280,8 @@ impl Schema {
                             .filter(|c| !c.is_control())
                             .take(MAX_FIELD_NAME_SHOWN)
                             .collect();
-                        return Err(format!("{path}: unknown field {shown}"));
+                        let names: Vec<&str> = fields.iter().map(|(n, _)| *n).collect();
+                        return Err(format!("{path}: unknown field {shown}{}", closest_hint(k, &names)));
                     }
                 }
                 for (name, s) in fields {
@@ -360,7 +395,15 @@ mod tests {
         );
         assert_eq!(
             err(json!({ "name": "x", "mode": "a", "extra": 1 })),
-            "args: unknown field extra"
+            "args: unknown field extra; valid: name, limit, mode, items, set"
+        );
+        assert_eq!(
+            err(json!({ "name": "x", "mode": "a", "limt": 5 })),
+            "args: unknown field limt; did you mean limit"
+        );
+        assert_eq!(
+            err(json!({ "name": "x", "mode": "a", "Items": [] })),
+            "args: unknown field Items; did you mean items"
         );
         assert_eq!(err(json!("nope")), "args: expected object");
     }
