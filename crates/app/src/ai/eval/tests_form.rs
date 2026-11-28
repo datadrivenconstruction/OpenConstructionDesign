@@ -175,6 +175,8 @@ fn a_tapered_tower_narrows_to_its_top_a_drum_does_not() {
 fn wall_tower(house: bool) -> (Editor, Facts) {
     let ed = editor();
     sql(&ed, "INSERT INTO wall_type(id, name) VALUES(903, 'Masonry')");
+    // a wall type needs a layer (`check_type`): the first edit rebuilds every wall
+    sql(&ed, "INSERT INTO wall_type_layer(wtype, pos, material, thickness) VALUES(903, 0, 'Masonry', 0.3)");
     let wall = |lv: i64, [ax, ay, bx, by]: [f64; 4], h: f64| {
         sql(&ed, &format!(
             "INSERT INTO wall(level, wtype, ax, ay, bx, by, base_offset, height) VALUES({lv}, 903, {ax}, {ay}, {bx}, {by}, 0, {h})"
