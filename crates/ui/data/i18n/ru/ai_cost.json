@@ -12,6 +12,7 @@
  "ai.settings.from_list": "Размер контекста, самый длинный ответ и цены берутся из списка моделей сервера. Измените их в разделе «Дополнительно».",
  "ai.cost.plan_tokens": "Этот план: токенов {n}",
  "ai.cost.plan_time": "{m} мин {s} с",
+ "ai.cost.plan_cost": "≈ {cost}",
  "ai.cost.plan_elements": "элементов: {n}",
  "ai.cost.plan_each": "{cost} за элемент",
  "ai.cost.costliest": "Самый дорогой шаг этого запроса",
