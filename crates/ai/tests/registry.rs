@@ -599,3 +599,15 @@ fn refusal_texts_follow_the_session_language() {
     let cyr = |v: &J| v["refused"]["try"].as_str().unwrap().chars().any(|c| ('\u{0430}'..='\u{044f}').contains(&c));
     assert!(!cyr(&ve) && cyr(&vr), "{} / {}", en.text, ru.text);
 }
+
+/// The prompt forbids mental arithmetic and names tools that exist and only read.
+#[test]
+fn the_prompt_sends_every_sum_through_a_tool() {
+    let sys = include_str!("../data/system.md");
+    assert!(sys.contains("Never add up, count, average or convert"), "the rule is missing");
+    for name in ["quantities", "query_elements", "schedule"] {
+        assert!(sys.contains(&format!("`{name}`")), "{name} is not named");
+        let s = catalog::find(name).unwrap_or_else(|| panic!("{name} is not a tool"));
+        assert!(s.read_only(), "{name} must only read");
+    }
+}
