@@ -52,13 +52,13 @@ pub fn formula(
             let (rect, _) = ui.allocate_exact_size(Vec2::new(width, h), Sense::hover());
             let p = ui.painter();
             let bad = check.is_err();
-            p.rect_filled(rect, th.radius("sm"), th.c("bg.sunken"));
+            p.rect_filled(rect, th.control_radius(), th.c("bg.sunken"));
             let stroke = if bad {
                 Stroke::new(1.5, err)
             } else {
                 Stroke::new(1.0, th.c("border.subtle"))
             };
-            p.rect_stroke(rect, th.radius("sm"), stroke, StrokeKind::Inside);
+            p.rect_stroke(rect, th.control_radius(), stroke, StrokeKind::Inside);
             p.text(
                 rect.left_center() + Vec2::new(7.0, 0.0),
                 Align2::LEFT_CENTER,

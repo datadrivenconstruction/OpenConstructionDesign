@@ -33,7 +33,8 @@ pub use choice::{
     toggle_bare,
 };
 pub use field::{
-    dropdown, dropdown_h, dropdown_marked, dropdown_shown, NumberField, NumberFormat, TextField,
+    dropdown, dropdown_h, dropdown_marked, dropdown_shown, input_look, text_area, NumberField,
+    NumberFormat, TextField,
 };
 pub use menu::{menu_divider, menu_item, menu_item_icon, menu_sub, MenuTone};
 pub use props::{prop_row, prop_text, prop_value, section};
@@ -565,7 +566,7 @@ pub fn focus_ring(ctx: &egui::Context, th: &Theme) {
     let p = ctx
         .layer_painter(resp.layer_id)
         .with_clip_rect(ring_clip(resp.rect, r, w));
-    th.paint_focus_ring(&p, r, th.radius("md"));
+    th.paint_focus_ring(&p, r, th.control_radius());
 }
 
 const OWN_FOCUS: &str = "ddc.focus.own";
@@ -660,7 +661,7 @@ fn ring_clip(full: Rect, visible: Rect, w: f32) -> Rect {
 
 /// Paint hover/pressed/on background; return the foreground tint.
 pub fn paint_state(ui: &Ui, th: &Theme, rect: Rect, resp: &egui::Response, on: bool) -> Color32 {
-    let r = th.radius("md");
+    let r = th.control_radius();
     let p = ui.painter();
     if !ui.is_enabled() {
         // the disabled Ui fades its painter, the colour must not dim a second time

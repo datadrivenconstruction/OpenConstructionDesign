@@ -160,8 +160,8 @@ impl<'a> TypePick<'a> {
                 sem.border_control
             };
             let p = ui.painter();
-            p.rect_filled(rect, th.radius("sm"), sem.bg_input);
-            p.rect_stroke(rect, th.radius("sm"), Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+            p.rect_filled(rect, th.control_radius(), sem.bg_input);
+            p.rect_stroke(rect, th.control_radius(), Stroke::new(1.0, edge), egui::StrokeKind::Inside);
             let text_w = rect.width() - 2.0 * space::SM - space::LG;
             let color = if muted { sem.text_secondary } else { sem.text_primary };
             let g = crate::widgets::text::elide(ui, closed, th.font(Role::Body), color, text_w);

@@ -169,7 +169,7 @@ impl<'a> IconButton<'a> {
                 let ink = if self.selected { s.accent } else { s.text_secondary };
                 (rest.lerp_to_gamma(hov, t), if resp.hovered() && !self.selected { s.text_primary } else { ink })
             };
-            ui.painter().rect_filled(rect, th.radius("sm"), fill);
+            ui.painter().rect_filled(rect, th.control_radius(), fill);
             let g = icon_button_glyph(self.size);
             let ic = Rect::from_center_size(rect.center(), Vec2::splat(g));
             icons.paint(ui, self.icon, g as u32, ic, ink);

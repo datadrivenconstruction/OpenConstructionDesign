@@ -4,7 +4,7 @@
 //! accent, distinct states, equal control heights, one radius per control class.
 use super::button::{colors, Variant, Visual};
 use super::*;
-use crate::sem::{radius, AA_TEXT};
+use crate::sem::{radius, stroke, AA_TEXT};
 use crate::theme::{
     contrast, luminance, over_rgba, sem, ControlSize, Density, Mode, Role, Sem, Tokens, Weight,
 };
@@ -176,7 +176,8 @@ fn control_heights_are_equal() {
     }
 }
 
-/// All interactive widgets share `md`; windows take `lg`; every radius is whole pixels.
+/// All interactive widgets share the control radius; menus take `md`, windows `lg`; every
+/// radius is whole pixels.
 #[test]
 fn corner_radii_are_consistent() {
     assert!(radius::SM < radius::MD && radius::MD < radius::LG);
@@ -187,6 +188,8 @@ fn corner_radii_are_consistent() {
         let th = Theme::new(mode, Density::Compact);
         let v = th.style().visuals;
         let md = egui::CornerRadius::same(radius::MD as u8);
+        let ctl = egui::CornerRadius::same(th.control_radius() as u8);
+        assert_eq!(th.control_radius(), radius::SM);
         for w in [
             &v.widgets.noninteractive,
             &v.widgets.inactive,
@@ -194,7 +197,7 @@ fn corner_radii_are_consistent() {
             &v.widgets.active,
             &v.widgets.open,
         ] {
-            assert_eq!(w.corner_radius, md);
+            assert_eq!(w.corner_radius, ctl);
         }
         assert_eq!(v.menu_corner_radius, md);
         assert_eq!(v.window_corner_radius, egui::CornerRadius::same(radius::LG as u8));
@@ -229,4 +232,147 @@ fn structure_labels_are_quiet() {
         assert_eq!(r.spec().color, "text.secondary", "{r:?}");
     }
     assert_eq!(Role::DialogTitle.spec().size, Role::Title.spec().size);
+}
+
+/// What an input drew this frame: its rect, its frame and where its text starts.
+struct InputFrame {
+    name: &'static str,
+    rect: egui::Rect,
+    frame: Option<egui::epaint::RectShape>,
+    text_x: Option<f32>,
+}
+
+fn rect_shapes(s: &egui::Shape, out: &mut Vec<egui::epaint::RectShape>) {
+    match s {
+        egui::Shape::Rect(r) => out.push(r.clone()),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| rect_shapes(s, out)),
+        _ => {}
+    }
+}
+
+fn text_starts(s: &egui::Shape, out: &mut Vec<egui::Pos2>) {
+    match s {
+        egui::Shape::Text(t) if !t.galley.text().is_empty() => out.push(t.pos),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| text_starts(s, out)),
+        _ => {}
+    }
+}
+
+/// Field, number, dropdown, text edit, text area and drag value, one under the other; the
+/// pointer and the focus come from `raw` and the memory.
+fn input_frames(ctx: &egui::Context, th: &Theme, raw: egui::RawInput) -> Vec<InputFrame> {
+    let (mut a, mut b, mut c) = ("x".to_string(), "x".to_string(), "x".to_string());
+    let (mut v, mut d, mut sel) = (1.0_f64, 1.0_f64, 0_usize);
+    let mut rects: Vec<(&'static str, egui::Rect)> = vec![];
+    let out = ctx.run(raw, |c2| {
+        egui::CentralPanel::default().show(c2, |ui| {
+            let o = TextField::new(&mut a).id(egui::Id::new("in.field")).width(160.0).show(ui, th);
+            rects.push(("field", o.rect));
+            let o = NumberField::new("in.number", &mut v, NumberFormat::EN).width(160.0).show(ui, th);
+            rects.push(("number", o.rect));
+            let r = dropdown(ui, th, "in.drop", &mut sel, &["x", "y"], Some(160.0));
+            rects.push(("dropdown", r.rect));
+            let r = ui.add(egui::TextEdit::singleline(&mut b).id(egui::Id::new("in.edit")).desired_width(160.0));
+            rects.push(("edit", r.rect));
+            let r = ui.add(text_area(&mut c, th).id(egui::Id::new("in.area")).desired_rows(2).desired_width(160.0));
+            rects.push(("area", r.rect));
+            let r = ui.add(egui::DragValue::new(&mut d));
+            rects.push(("drag", r.rect));
+        });
+    });
+    let mut shapes = vec![];
+    let mut starts = vec![];
+    for cs in &out.shapes {
+        rect_shapes(&cs.shape, &mut shapes);
+        text_starts(&cs.shape, &mut starts);
+    }
+    rects
+        .into_iter()
+        .map(|(name, rect)| {
+            let frame = shapes
+                .iter()
+                .find(|s| {
+                    s.stroke.width > 0.0
+                        && (s.rect.min - rect.min).length() < 0.5
+                        && (s.rect.max - rect.max).length() < 0.5
+                })
+                .cloned();
+            let text_x = starts.iter().find(|p| rect.contains(**p)).map(|p| p.x - rect.left());
+            InputFrame { name, rect, frame, text_x }
+        })
+        .collect()
+}
+
+fn pointer_at(p: egui::Pos2) -> egui::RawInput {
+    egui::RawInput { events: vec![egui::Event::PointerMoved(p)], ..Default::default() }
+}
+
+/// Every input draws one frame: one corner radius (the control radius), one edge per state
+/// (rest, hover, focus or open), one height, one fill and one text inset, from the tokens.
+#[test]
+fn inputs_share_one_frame_in_every_state() {
+    for mode in MODES {
+        for density in [Density::Compact, Density::Comfortable] {
+            let (ctx, th) = ready(mode, density);
+            let s = th.sem();
+            let radius = egui::CornerRadius::same(th.control_radius().round() as u8);
+            let away = || pointer_at(egui::pos2(1.0, 999.0));
+            let check = |state: &str, got: &[InputFrame], only: &[&str], edge: Color32| {
+                for f in got.iter().filter(|f| only.contains(&f.name)) {
+                    let tag = format!("{mode:?} {density:?} {state} {}", f.name);
+                    let fr = f.frame.as_ref().unwrap_or_else(|| panic!("{tag}: no frame"));
+                    assert_eq!(fr.corner_radius, radius, "{tag}");
+                    assert_eq!(fr.stroke, egui::Stroke::new(stroke::CONTROL, edge), "{tag}");
+                    if f.name != "drag" {
+                        assert_eq!(fr.fill, s.bg_input, "{tag}");
+                    }
+                }
+            };
+            let all = ["field", "number", "dropdown", "edit", "area", "drag"];
+            let mut rest = vec![];
+            for _ in 0..2 {
+                rest = input_frames(&ctx, &th, away());
+            }
+            check("rest", &rest, &all, s.border_control);
+            for f in rest.iter().filter(|f| ["field", "number", "dropdown", "drag"].contains(&f.name)) {
+                assert_eq!(f.rect.height(), th.d().control, "{mode:?} {density:?} {} height", f.name);
+            }
+            for f in rest.iter().filter(|f| ["field", "dropdown", "area"].contains(&f.name)) {
+                let x = f.text_x.unwrap_or_else(|| panic!("{density:?} {}: no text", f.name));
+                assert!((x - th.d().pad_x).abs() <= 1.0, "{density:?} {} text at {x}", f.name);
+            }
+            for (i, name) in all.iter().enumerate() {
+                let mut got = vec![];
+                for _ in 0..2 {
+                    got = input_frames(&ctx, &th, pointer_at(rest[i].rect.center()));
+                }
+                check("hover", &got, &[name], s.text_secondary);
+            }
+            let _ = input_frames(&ctx, &th, away());
+            for name in ["field", "edit", "area"] {
+                ctx.memory_mut(|m| m.request_focus(egui::Id::new(format!("in.{name}"))));
+                let mut got = vec![];
+                for _ in 0..2 {
+                    got = input_frames(&ctx, &th, away());
+                }
+                check("focus", &got, &[name], s.focus);
+                ctx.memory_mut(|m| m.surrender_focus(egui::Id::new(format!("in.{name}"))));
+            }
+            // an open dropdown reads as a focused field
+            let at = rest[2].rect.center();
+            let click = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            let raw = egui::RawInput {
+                events: vec![egui::Event::PointerMoved(at), click(true), click(false)],
+                ..Default::default()
+            };
+            let _ = input_frames(&ctx, &th, raw);
+            let got = input_frames(&ctx, &th, away());
+            check("open", &got, &["dropdown"], s.focus);
+        }
+    }
 }

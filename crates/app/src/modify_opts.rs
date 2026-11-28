@@ -296,10 +296,10 @@ pub fn typed_chip(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
     let p = ui.painter();
-    p.rect_filled(r, th.radius("sm"), s.bg_input);
+    p.rect_filled(r, th.control_radius(), s.bg_input);
     p.rect_stroke(
         r,
-        th.radius("sm"),
+        th.control_radius(),
         egui::Stroke::new(1.0, s.border_strong),
         egui::StrokeKind::Inside,
     );

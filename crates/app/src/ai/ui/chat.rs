@@ -1126,8 +1126,8 @@ fn composer(
     let ring = if focused && !off { th.c("accent") } else { th.c("border.control") };
     let surface = Frame::new()
         .fill(th.c("bg.input"))
-        .stroke(egui::Stroke::new(if focused && !off { 1.5 } else { 1.0 }, ring))
-        .corner_radius(th.radius("lg"))
+        .stroke(egui::Stroke::new(ddc_ui::sem::stroke::CONTROL, ring))
+        .corner_radius(th.control_radius())
         // a thin top edge keeps the depth chip close to the text it sets
         .inner_margin(Margin { top: space::XXS as i8, ..Margin::same(space::XS as i8) });
     let mut send = false;

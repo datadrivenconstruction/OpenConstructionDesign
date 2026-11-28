@@ -10,6 +10,8 @@ pub use crate::sem::{
     control, icon_size, layout, radius, sem, sem_of, space, stroke, type_size, ControlSize, Sem,
 };
 
+/// Radius token of every control: one corner for fields, dropdowns and buttons alike.
+pub const CONTROL_RADIUS: &str = "sm";
 pub const TOKENS_JSON: &str = include_str!("../../../docs/design/tokens.json");
 /// UI scale steps from ONBOARDING_FEEDBACK §4.4.
 pub const SCALE_STEPS: [f32; 8] = [0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
@@ -555,6 +557,11 @@ impl Theme {
     pub fn disabled_border(&self) -> Color32 {
         self.c("border.subtle")
     }
+    /// Corner radius of every control (field, number, dropdown, button, text area) in every
+    /// state; the focus ring follows it at its offset.
+    pub fn control_radius(&self) -> f32 {
+        self.radius(CONTROL_RADIUS)
+    }
     pub fn radius(&self, name: &str) -> f32 {
         let k = if self.radius_scale.is_finite() {
             self.radius_scale.clamp(0.0, 4.0)
@@ -616,7 +623,7 @@ impl Theme {
         v.warn_fg_color = self.c("warning");
         v.error_fg_color = self.c("error");
         v.selection.bg_fill = self.c("selection.bg");
-        v.selection.stroke = Stroke::new(1.0, self.c("accent"));
+        v.selection.stroke = Stroke::new(stroke::CONTROL, self.c("accent"));
         v.window_stroke = Stroke::new(stroke::HAIRLINE, self.c("border.overlay"));
         v.window_corner_radius = self.r("lg");
         v.menu_corner_radius = self.r("md");
@@ -624,7 +631,7 @@ impl Theme {
         v.popup_shadow = self.shadow(2);
         v.text_cursor.stroke = Stroke::new(1.5, self.c("accent"));
         v.striped = false;
-        let rad = self.r("md");
+        let rad = self.r(CONTROL_RADIUS);
         // egui reads its text contrast off these fills: opaque here, over the raised rest fill,
         // since over the panel a dark hover lands on bg.elevated and the state disappears
         let (hover, press) = (
@@ -648,7 +655,7 @@ impl Theme {
             ws.expansion = 0.0;
         }
         // keyboard focus: accent outline (`widgets::focus_ring` is drawn in addition)
-        w.active.bg_stroke = Stroke::new(1.0, self.c("accent"));
+        w.active.bg_stroke = Stroke::new(stroke::CONTROL, self.c("accent"));
         // disabled is drawn with text.disabled / border.subtle; fading on top would dim twice
         v.disabled_alpha = 1.0;
         w.inactive.fg_stroke = Stroke::new(1.0, txt2);

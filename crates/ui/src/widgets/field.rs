@@ -443,14 +443,14 @@ impl<'a> TextField<'a> {
             bg,
             egui::epaint::RectShape::new(
                 rect,
-                th.radius("sm"),
+                th.control_radius(),
                 fill,
                 Stroke::new(line_w, line),
                 StrokeKind::Inside,
             ),
         );
         if resp.has_focus() && super::keyboard_focus(ui.ctx()) {
-            th.paint_focus_ring(ui.painter(), rect, th.radius("sm"));
+            th.paint_focus_ring(ui.painter(), rect, th.control_radius());
         }
         FieldOutput {
             response: resp,
@@ -782,6 +782,37 @@ impl<'a> NumberField<'a> {
     }
 }
 
+/// egui's own framed widgets in `ui` (the dropdown's button, a drag value) drawn as a field:
+/// the field fill, the field edge per state (rest, hover, focus or open), the control radius.
+pub fn input_look(ui: &mut Ui, th: &Theme) {
+    let s = th.sem();
+    let r = egui::CornerRadius::same(th.control_radius().round().clamp(0.0, 255.0) as u8);
+    let w = &mut ui.visuals_mut().widgets;
+    let states = [
+        (&mut w.inactive, s.border_control),
+        (&mut w.hovered, s.text_secondary),
+        (&mut w.active, s.focus),
+        (&mut w.open, s.focus),
+    ];
+    for (ws, edge) in states {
+        ws.bg_fill = s.bg_input;
+        ws.weak_bg_fill = s.bg_input;
+        ws.bg_stroke = Stroke::new(stroke::CONTROL, edge);
+        ws.corner_radius = r;
+        ws.expansion = 0.0;
+    }
+}
+
+/// Multi-line text input with the field's font and text inset; the frame (fill, edges per
+/// state, radius) comes from the theme, as for every field.
+pub fn text_area<'t>(buf: &'t mut dyn egui::TextBuffer, th: &Theme) -> TextEdit<'t> {
+    let d = th.d();
+    let pad_y = ((d.control - 16.0) / 2.0).max(2.0);
+    TextEdit::multiline(buf)
+        .font(th.font(Role::Body))
+        .margin(Margin::symmetric(d.pad_x.round() as i8, pad_y.round() as i8))
+}
+
 /// Minimum widget height of `ui` equals the density control height (egui reads `interact_size.y`).
 fn set_control_h(ui: &mut Ui, th: &Theme) {
     ui.spacing_mut().interact_size.y = th.control_h(ControlSize::Medium);
@@ -887,8 +918,9 @@ pub fn dropdown_shown(
                 Some(h) => ui.spacing_mut().interact_size.y = h,
                 None => set_control_h(ui, th),
             }
-            // tight frame: a closed list in a narrow column keeps more room for its text
-            ui.spacing_mut().button_padding.x = space::SM;
+            // the field's frame and text inset: a closed list reads as the field beside it
+            input_look(ui, th);
+            ui.spacing_mut().button_padding.x = th.d().pad_x;
             ui.spacing_mut().icon_spacing = space::XS;
             // a truncated text is cut to the room left, then framed: keep the frame within `w`.
             // The frame already insets the text by the padding, so no padding is taken here.

@@ -16,7 +16,7 @@ use ddc_ui::icons::IconCache;
 use ddc_ui::sem::stroke;
 use ddc_ui::theme::Role;
 use ddc_ui::widgets::{self, NumberField, NumberFormat};
-use egui::{self, Key, Modifiers, RichText, TextEdit, Ui, UiBuilder};
+use egui::{self, Key, Modifiers, RichText, Ui, UiBuilder};
 
 /// The one delivery window (drawings and files) when it is part of the build.
 const DELIVER: &str = "file.deliver";
@@ -469,12 +469,11 @@ fn brief_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut 
             label(ui, th, &cat.t("ai_modes.build.brief_title"));
             ui.add_space(space::XS);
             ui.add(
-                TextEdit::multiline(&mut st.modes.brief)
+                widgets::text_area(&mut st.modes.brief, th)
                     .id(id)
                     .desired_rows(3)
                     .desired_width(f32::INFINITY)
-                    .hint_text(hint)
-                    .font(th.font(Role::Body)),
+                    .hint_text(hint),
             );
             if ui.memory(|m| m.has_focus(id))
                 && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter))

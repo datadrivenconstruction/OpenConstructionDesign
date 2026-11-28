@@ -758,9 +758,9 @@ impl Ribbon {
             let keys = reg.get(PALETTE_CMD).and_then(|c| c.shortcuts.first().cloned()).unwrap_or_default();
             let ic;
             if full {
-                p.rect(r, th.radius("sm"), th.c("bg.input"), Stroke::new(1.0_f32, th.c("border.subtle")), StrokeKind::Inside);
+                p.rect(r, th.control_radius(), th.c("bg.input"), Stroke::new(1.0_f32, th.c("border.subtle")), StrokeKind::Inside);
                 if resp.hovered() {
-                    p.rect_filled(r, th.radius("sm"), th.hover_fill());
+                    p.rect_filled(r, th.control_radius(), th.hover_fill());
                 }
                 ic = Rect::from_center_size(pos2(r.left() + crate::theme::space::SM + STRIP_ICON / 2.0, r.center().y), Vec2::splat(STRIP_ICON));
                 let kw = if keys.is_empty() { 0.0 } else { super::paint_keycaps(p, th, r.right_center() - vec2(crate::theme::space::XS, 0.0), &keys) };
