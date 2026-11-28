@@ -126,3 +126,49 @@ fn slab_layers_are_rows_and_travel_in_the_element_props() {
     // the element row itself keeps its contract columns and its thickest-layer material
     assert_eq!(slab.material.as_deref(), Some("concrete"));
 }
+
+#[test]
+fn the_cost_map_picks_the_code_in_the_name_before_common_words() {
+    let t = CostTable::builtin();
+    // the words say brick, the code says plaster: the code wins
+    let m = t.find(&["Brick wall 09.24.10"]).unwrap();
+    assert_eq!((m.item.code.as_str(), m.by), ("09.24.10", MatchBy::Code));
+    // a code in a later text still beats words of an earlier one
+    let m = t.find(&["Brick wall", "ext 03.30.10"]).unwrap();
+    assert_eq!((m.item.code.as_str(), m.by), ("03.30.10", MatchBy::Code));
+    let m = t.find(&["Brick wall"]).unwrap();
+    assert_eq!((m.item.unit.as_str(), m.by), ("m3", MatchBy::Words));
+    assert_eq!(m.item.name, "Brick masonry");
+    assert!(t.find(&["Zzz"]).is_none());
+    // a code is a whole word, not a prefix of a longer number
+    assert!(t.find(&["part 03.30.101"]).is_none());
+}
+
+#[test]
+fn the_unit_of_the_item_picks_the_quantity() {
+    assert_eq!(quantity_for_unit("m2", Some(1.0), Some(2.0), Some(3.0), Some(4.0), Some(5.0)), Some(1.0));
+    assert_eq!(quantity_for_unit("m3", Some(1.0), Some(2.0), None, None, None), Some(2.0));
+    assert_eq!(quantity_for_unit("kg", Some(1.0), Some(2.0), None, None, None), None);
+    assert!(CostTable::parse("{\"version\":1,\"items\":[{\"code\":\"x\",\"name\":\"n\",\"unit\":\"ft\"}]}").is_err());
+}
+
+#[test]
+fn layers_and_elements_carry_the_suggested_item_and_its_quantity() {
+    let mut m = wall_model(false);
+    let l = collect_layers(&mut m).unwrap();
+    let plaster = &l[0].1;
+    let c = plaster.cost.as_ref().unwrap();
+    assert_eq!((c.code.as_str(), c.unit.as_str(), c.by.as_str()), ("09.24.10", "m2", "words"));
+    assert!(near(c.qty.unwrap(), 15.0));
+    let brick = l[1].1.cost.as_ref().unwrap();
+    assert_eq!(brick.unit, "m3");
+    assert!(near(brick.qty.unwrap(), l[1].1.volume_m3));
+    // an element without layers: the door of a wall gets the item of its kind
+    let mut m = wall_model(true);
+    let c = collect(&mut m, &GeoMap::new()).unwrap();
+    let door = c.rows.iter().find(|r| r.element_type == "Door").unwrap();
+    let p: serde_json::Value = serde_json::from_str(door.props.as_deref().unwrap()).unwrap();
+    assert_eq!(p["DDC_CostCode"], "08.10.10");
+    assert_eq!(p["DDC_CostUnit"], "pcs");
+    assert_eq!(p["DDC_CostQty"], 1.0);
+}

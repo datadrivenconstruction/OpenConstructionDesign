@@ -14,10 +14,11 @@ use std::collections::HashMap;
 use ddc_model::Model;
 use serde_json::json;
 
+use super::cost_map::{quantity_for_unit, CostMatch, CostTable};
 use super::rows::{f, i, key_of, run, s};
 
 /// Version of the layer row layout; bump when a field is added, renamed or changes meaning.
-pub const LAYERS_FORMAT: &str = "ddc-element-layers/1";
+pub const LAYERS_FORMAT: &str = "ddc-element-layers/2";
 
 /// Name of the `props` key that carries the layer rows of one element.
 pub const LAYERS_PROP: &str = "DDC_Layers";
@@ -41,6 +42,25 @@ pub struct LayerRow {
     pub volume_m3: f64,
     /// Volume times the density of the material; `None` without a density.
     pub mass_kg: Option<f64>,
+    /// Suggested cost item from the material text (`cost_map`).
+    pub cost: Option<CostSuggestion>,
+}
+
+/// A cost item suggested for a layer or an element, with the quantity its unit asks for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CostSuggestion {
+    pub code: String,
+    pub name: String,
+    pub unit: String,
+    /// `code` or `words`.
+    pub by: String,
+    pub qty: Option<f64>,
+}
+
+impl CostSuggestion {
+    pub fn new(m: &CostMatch, qty: Option<f64>) -> Self {
+        CostSuggestion { code: m.item.code.clone(), name: m.item.name.clone(), unit: m.item.unit.clone(), by: m.by.as_str().into(), qty }
+    }
 }
 
 impl LayerRow {
@@ -49,6 +69,9 @@ impl LayerRow {
             "i": self.layer_index, "material": self.material, "function": self.function,
             "thickness_m": self.thickness_m, "area_net_m2": self.area_net_m2,
             "volume_m3": self.volume_m3, "mass_kg": self.mass_kg,
+            "cost_code": self.cost.as_ref().map(|c| &c.code), "cost_name": self.cost.as_ref().map(|c| &c.name),
+            "cost_unit": self.cost.as_ref().map(|c| &c.unit), "cost_by": self.cost.as_ref().map(|c| &c.by),
+            "cost_qty": self.cost.as_ref().and_then(|c| c.qty),
         })
     }
 }
@@ -175,6 +198,10 @@ pub fn collect_layers(m: &mut Model) -> Result<Vec<((String, i64), LayerRow)>, S
                     k
                 }
             };
+            let mass = rho.map(|d| volume * d);
+            let cost = CostTable::builtin()
+                .find(&[&material])
+                .map(|mt| CostSuggestion::new(&mt, quantity_for_unit(&mt.item.unit, Some(net), Some(volume), None, None, mass)));
             out.push((
                 (c.table.to_string(), id),
                 LayerRow {
@@ -188,7 +215,8 @@ pub fn collect_layers(m: &mut Model) -> Result<Vec<((String, i64), LayerRow)>, S
                     thickness_m: thickness,
                     area_net_m2: net,
                     volume_m3: volume,
-                    mass_kg: rho.map(|d| volume * d),
+                    mass_kg: mass,
+                    cost,
                 },
             ));
         }

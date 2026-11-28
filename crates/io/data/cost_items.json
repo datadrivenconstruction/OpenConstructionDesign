@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "note": "Default cost items for the offline mapping. Order matters: on equal scores the first item wins. unit is one of m2, m3, m, pcs, kg.",
+  "items": [
+    {"code": "03.30.10", "name": "Reinforced concrete", "unit": "m3", "words": ["concrete", "beton", "stahlbeton", "cement"]},
+    {"code": "04.20.10", "name": "Brick masonry", "unit": "m3", "words": ["brick", "masonry", "mauerwerk", "ziegel", "block"]},
+    {"code": "07.21.10", "name": "Thermal insulation", "unit": "m2", "words": ["insulation", "daemmung", "dammung", "wool", "eps", "xps", "pir"]},
+    {"code": "09.24.10", "name": "Plaster and render", "unit": "m2", "words": ["plaster", "render", "putz", "stucco"]},
+    {"code": "09.29.10", "name": "Gypsum board", "unit": "m2", "words": ["gypsum", "gips", "drywall", "plasterboard"]},
+    {"code": "09.35.10", "name": "Screed", "unit": "m2", "words": ["screed", "estrich"]},
+    {"code": "07.50.10", "name": "Roof membrane", "unit": "m2", "words": ["membrane", "roofing", "bitumen", "waterproofing"]},
+    {"code": "06.10.10", "name": "Structural timber", "unit": "m3", "words": ["timber", "wood", "holz", "glulam", "lumber"]},
+    {"code": "05.12.10", "name": "Structural steel", "unit": "kg", "words": ["steel", "stahl", "iron"]},
+    {"code": "08.80.10", "name": "Glazing", "unit": "m2", "words": ["glass", "glas", "glazing"]},
+    {"code": "09.30.10", "name": "Stone and tile finish", "unit": "m2", "words": ["stone", "tile", "ceramic", "marble", "granite"]},
+    {"code": "08.10.10", "name": "Door", "unit": "pcs", "words": ["door", "tuer"]},
+    {"code": "08.50.10", "name": "Window", "unit": "pcs", "words": ["window", "fenster"]},
+    {"code": "06.40.10", "name": "Railing", "unit": "m", "words": ["railing", "handrail", "balustrade", "gelaender"]},
+    {"code": "03.31.10", "name": "Stair", "unit": "pcs", "words": ["stair", "treppe"]},
+    {"code": "31.23.10", "name": "Earthwork", "unit": "m3", "words": ["soil", "earth", "gravel", "sand", "fill"]}
+  ]
+}
