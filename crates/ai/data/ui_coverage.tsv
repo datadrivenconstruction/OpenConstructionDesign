@@ -423,6 +423,8 @@ view.level_down	nav	-	step level down
 view.level_up	nav	-	step level up
 view.maximize	nav	-	maximize pane
 view.next	nav	-	no handler found; next view
+view.orbit_auto	nav	-	camera orbits the model by itself, toggle
+view.orbit_center	nav	-	orbit drag turns about the model centre, toggle
 view.ortho_toggle	view	-	toggle ortho
 view.perf_stats	view	-	performance stats overlay
 view.place	dialog	-	opens place-on-sheet dialog
