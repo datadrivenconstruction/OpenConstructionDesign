@@ -12,6 +12,7 @@ use ddc_ui::theme::{space, Role, UiFont};
 use ddc_ui::widgets;
 use ddc_ui::Theme;
 use egui::{self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
+use crate::ui_kit::KitScroll;
 
 /// What the person mostly does; the first one chosen is the primary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -274,7 +275,8 @@ impl EditorApp {
                     .id_salt(("onboard.body", step))
                     .max_height(body_h)
                     .auto_shrink([false, false])
-                    .show(ui, |ui| match step {
+                    // a kit scroll body: rows past its edge scroll into view on any window size
+                    .kit_show(ui, |ui| match step {
                         STEP_FOCUS => self.ob_focus(ui, fresh, &mut act),
                         STEP_LOOK => self.ob_look(ui, &mut act),
                         STEP_ICONS => self.ob_icons(ui, fresh, &mut act),
