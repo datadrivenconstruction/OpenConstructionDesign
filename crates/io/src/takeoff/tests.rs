@@ -3,6 +3,8 @@
 use ddc_model::{LayerSpec, Model, OpeningSpec, SlabSpec, WallSpec};
 
 use super::*;
+#[cfg(feature = "link")]
+use crate::elements_parquet::{collect, GeoMap};
 
 fn layer(m: &str, t: f64) -> LayerSpec {
     LayerSpec {
@@ -93,6 +95,7 @@ fn a_door_opening_reduces_the_net_area_of_every_layer() {
     }
 }
 
+#[cfg(feature = "link")]
 #[test]
 fn slab_layers_are_rows_and_travel_in_the_element_props() {
     let mut m = Model::open(":memory:").unwrap();
@@ -152,6 +155,7 @@ fn the_unit_of_the_item_picks_the_quantity() {
     assert!(CostTable::parse("{\"version\":1,\"items\":[{\"code\":\"x\",\"name\":\"n\",\"unit\":\"ft\"}]}").is_err());
 }
 
+#[cfg(feature = "link")]
 #[test]
 fn layers_and_elements_carry_the_suggested_item_and_its_quantity() {
     let mut m = wall_model(false);

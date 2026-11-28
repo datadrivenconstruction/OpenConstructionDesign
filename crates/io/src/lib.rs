@@ -36,6 +36,7 @@ pub mod sheets;
 pub mod step;
 pub mod stl;
 pub mod svg;
+pub mod takeoff;
 pub mod table_csv;
 pub mod threemf;
 pub mod topo;

@@ -15,7 +15,7 @@ use ddc_model::Model;
 use serde_json::json;
 
 use super::cost_map::{quantity_for_unit, CostMatch, CostTable};
-use super::rows::{f, i, key_of, run, s};
+use super::{f, has_table, i, run, s};
 
 /// Version of the layer row layout; bump when a field is added, renamed or changes meaning.
 pub const LAYERS_FORMAT: &str = "ddc-element-layers/2";
@@ -138,6 +138,19 @@ fn is_air(material: &str) -> bool {
 /// Layer rows of all walls, slabs, roofs and ceilings, each with the (table, id) of its element.
 /// Air gaps are skipped. Keys are minted for elements without one, as `collect` does.
 pub fn collect_layers(m: &mut Model) -> Result<Vec<((String, i64), LayerRow)>, String> {
+    for c in CATS {
+        if has_table(m, c.table) {
+            let ids: Vec<i64> = run(m, &format!("SELECT id FROM {} ORDER BY id", c.table))?.iter().filter_map(|r| i(&r[0])).collect();
+            for id in ids {
+                m.ensure_element_key(c.table, id).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    collect_layers_ro(m)
+}
+
+/// The same without writing to the model: an element without a key is named `table:id`.
+pub fn collect_layers_ro(m: &Model) -> Result<Vec<((String, i64), LayerRow)>, String> {
     let levels: HashMap<i64, String> = m
         .level_list()
         .map_err(|e| e.to_string())?
@@ -164,7 +177,7 @@ pub fn collect_layers(m: &mut Model) -> Result<Vec<((String, i64), LayerRow)>, S
             Err(e) if e.contains("no such table") || e.contains("no such column") => continue,
             Err(e) => return Err(format!("{} layers: {e}", c.table)),
         };
-        let mut keys: HashMap<i64, String> = HashMap::new();
+        let all_keys = m.element_keys().map_err(|e| e.to_string())?;
         for v in rows {
             let id = i(&v[0]).ok_or("element id is not an integer")?;
             let material = s(&v[4]).unwrap_or_default();
@@ -190,14 +203,7 @@ pub fn collect_layers(m: &mut Model) -> Result<Vec<((String, i64), LayerRow)>, S
                     .and_then(|x| x.spec.density)
                     .filter(|d| d.is_finite() && *d > 0.0)
             });
-            let key = match keys.get(&id) {
-                Some(k) => k.clone(),
-                None => {
-                    let k = key_of(m, c.table, c.table, id)?;
-                    keys.insert(id, k.clone());
-                    k
-                }
-            };
+            let key = all_keys.get(&(c.table.to_string(), id)).cloned().unwrap_or_else(|| format!("{}:{id}", c.table));
             let mass = rho.map(|d| volume * d);
             let cost = CostTable::builtin()
                 .find(&[&material])

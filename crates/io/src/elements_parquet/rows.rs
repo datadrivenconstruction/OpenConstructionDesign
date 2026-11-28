@@ -11,6 +11,7 @@ use rusqlite::types::Value;
 use sha2::{Digest, Sha256};
 
 use super::{key_ok, ElementRow, Note};
+use crate::takeoff::{f, has_table, i, run, s};
 
 /// Hash of an element without geometry.
 pub const GEOMETRY_NONE: &str = "0000000000000000";
@@ -34,47 +35,6 @@ pub struct Collected {
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
-}
-
-fn has_table(m: &Model, t: &str) -> bool {
-    m.sql()
-        .query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1", [t], |r| r.get::<_, i64>(0))
-        .map(|n| n > 0)
-        .unwrap_or(false)
-}
-
-pub(super) fn run(m: &Model, sql: &str) -> Result<Vec<Vec<Value>>, String> {
-    let mut st = m.sql().prepare(sql).map_err(err)?;
-    let n = st.column_count();
-    let mut q = st.query([]).map_err(err)?;
-    let mut out = vec![];
-    while let Some(r) = q.next().map_err(err)? {
-        out.push((0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>().map_err(err)?);
-    }
-    Ok(out)
-}
-
-pub(super) fn f(v: &Value) -> Option<f64> {
-    match v {
-        Value::Integer(i) => Some(*i as f64),
-        Value::Real(x) => Some(*x),
-        _ => None,
-    }
-}
-
-pub(super) fn i(v: &Value) -> Option<i64> {
-    match v {
-        Value::Integer(i) => Some(*i),
-        Value::Real(x) if x.fract() == 0.0 => Some(*x as i64),
-        _ => None,
-    }
-}
-
-pub(super) fn s(v: &Value) -> Option<String> {
-    match v {
-        Value::Text(t) if !t.is_empty() => Some(t.clone()),
-        _ => None,
-    }
 }
 
 /// Short lower-case ASCII tag of a name for `type_key`: letters and digits, `-` between.
@@ -435,7 +395,7 @@ fn props_json(m: &Model, prov: &Provs, table: &str, cat: &str, id: i64) -> Resul
     Ok(if o.is_empty() { None } else { Some(serde_json::Value::Object(o).to_string()) })
 }
 
-pub(super) fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, String> {
+fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, String> {
     if let Some((k, _)) = m.element_key(table, id).map_err(err)? {
         return Ok(k);
     }
@@ -631,18 +591,18 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
     }
 
     // layer rows: one JSON text per element in `props`, `ddc-elements/1` keeps its columns
-    let mut by_key: HashMap<String, Vec<&super::layers::LayerRow>> = HashMap::new();
-    let layers = super::layers::collect_layers(m)?;
+    let mut by_key: HashMap<String, Vec<&crate::takeoff::LayerRow>> = HashMap::new();
+    let layers = crate::takeoff::collect_layers(m)?;
     for (_, l) in &layers {
         by_key.entry(l.element_key.clone()).or_default().push(l);
     }
     for r in out.rows.iter_mut() {
         if let Some(ls) = by_key.get(&r.key) {
             let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
-            o.insert(super::layers::LAYERS_PROP.into(), serde_json::Value::String(super::layers::layers_json(ls)));
+            o.insert(crate::takeoff::LAYERS_PROP.into(), serde_json::Value::String(crate::takeoff::layers_json(ls)));
             r.props = Some(serde_json::Value::Object(o).to_string());
-        } else if let Some(mt) = super::cost_map::CostTable::builtin().find(&[r.type_key.rsplit('/').next().unwrap_or(""), &r.name, r.material.as_deref().unwrap_or("")]) {
-            let qty = super::cost_map::quantity_for_unit(&mt.item.unit, r.area_m2, r.volume_m3, r.length_m, r.count.map(|c| c as f64), r.weight_kg);
+        } else if let Some(mt) = crate::takeoff::CostTable::builtin().find(&[r.type_key.rsplit('/').next().unwrap_or(""), &r.name, r.material.as_deref().unwrap_or("")]) {
+            let qty = crate::takeoff::quantity_for_unit(&mt.item.unit, r.area_m2, r.volume_m3, r.length_m, r.count.map(|c| c as f64), r.weight_kg);
             let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
             o.insert("DDC_CostCode".into(), mt.item.code.clone().into());
             o.insert("DDC_CostName".into(), mt.item.name.clone().into());
