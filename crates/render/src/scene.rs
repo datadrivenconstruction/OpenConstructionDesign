@@ -597,4 +597,16 @@ mod foliage_tests {
         let r = include_str!("renderer.rs");
         assert!(r.contains("key.samples == 1 && !self.cpu"));
     }
+
+    #[test]
+    fn realistic_highlight_is_a_microfacet_lobe_by_roughness() {
+        let r = include_str!("realistic.wgsl");
+        let f = &r[r.find("fn ggx_sun").unwrap()..r.find("fn fs_real").unwrap()];
+        assert!(f.contains("a2 / (3.14159265 * dd * dd)"), "GGX distribution");
+        assert!(f.contains("pow(1.0 - vh, 5.0)"), "Schlick Fresnel");
+        assert!(f.contains("smoothstep(0.0, 0.08, nl)"), "no blow-up at grazing sun");
+        let main = &r[r.find("fn fs_real").unwrap()..];
+        assert!(main.contains("ggx_sun(n, v, l, h, rough, mix(vec3<f32>(0.04), base, metal))"), "dielectric F0 0.04, metal takes its colour");
+        assert!(main.contains("* 0.3 * (1.0 - metal)"), "wide sheen for dielectrics");
+    }
 }

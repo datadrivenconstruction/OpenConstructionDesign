@@ -113,6 +113,25 @@ fn surface(tag: u32, uv: vec2<f32>) -> vec2<f32> {
     }
 }
 
+// Sun highlight from a microfacet model: GGX distribution, Smith visibility, Schlick Fresnel.
+// Returns the reflected radiance per unit of (n.l) lighting, so the caller multiplies by the
+// lit amount. A rough surface spreads a weak glow, a smooth one a tight bright spot.
+fn ggx_sun(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, h: vec3<f32>, rough: f32, f0: vec3<f32>) -> vec3<f32> {
+    let nl = max(dot(n, l), 1e-3);
+    let nv = max(dot(n, v), 1e-3);
+    let nh = clamp(dot(n, h), 0.0, 1.0);
+    let vh = clamp(dot(v, h), 0.0, 1.0);
+    let a = max(rough * rough, 0.04);
+    let a2 = a * a;
+    let dd = nh * nh * (a2 - 1.0) + 1.0;
+    let d = a2 / (3.14159265 * dd * dd);
+    let k = (rough + 1.0) * (rough + 1.0) * 0.125;
+    let g = (nl / (nl * (1.0 - k) + k)) * (nv / (nv * (1.0 - k) + k));
+    let f = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
+    // a sun grazing the surface lights nothing: the denominator would blow up there
+    return min(d * g * f / (4.0 * nl * nv), vec3<f32>(6.0)) * smoothstep(0.0, 0.08, nl);
+}
+
 // Foliage: a soft mass of leaves. Wrapped diffuse (light reaches past the terminator), no sun
 // highlight (roughness 0.9), light through the leaves when the crown is seen against the sun,
 // and a tone of its own per placement (hue towards yellow-green or blue-green, value).
@@ -237,9 +256,11 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
 
     // highlight and Fresnel sky reflection, both by roughness
     let h = normalize(l + v);
-    let power = mix(160.0, 12.0, rough);
     let spec_c = mix(vec3<f32>(1.0), base * 1.6, metal);
-    c += sun_c * spec_c * pow(max(dot(n, h), 0.0), power) * sun * (1.0 - rough) * 0.6;
+    let power = mix(160.0, 12.0, rough);
+    c += sun_c * ggx_sun(n, v, l, h, rough, mix(vec3<f32>(0.04), base, metal)) * sun * mix(1.0, ao, 0.7);
+    // a dielectric also keeps a wide soft sheen, so rough finishes do not go dead next to the sharp lobe
+    c += sun_c * spec_c * pow(max(dot(n, h), 0.0), power) * sun * (1.0 - rough) * 0.3 * (1.0 - metal);
     let fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
     let r = reflect(-v, n);
     let refl = sky_dir(r) * spec_c;
