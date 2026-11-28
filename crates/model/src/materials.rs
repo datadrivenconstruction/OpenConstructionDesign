@@ -247,6 +247,7 @@ pub(crate) fn migrate(db: &Connection, upgrading: bool) -> Result<(), Error> {
     db.execute_batch(DDL)?;
     crate::material_texture::migrate(db)?;
     crate::material_surface::migrate(db)?;
+    crate::material_rate::migrate(db)?;
     if existed == 0 {
         for b in BUILTIN_MATERIALS {
             insert_spec_ignore(db, &material_defaults(b))?;

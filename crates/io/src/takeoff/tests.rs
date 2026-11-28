@@ -176,3 +176,22 @@ fn layers_and_elements_carry_the_suggested_item_and_its_quantity() {
     assert_eq!(p["DDC_CostUnit"], "pcs");
     assert_eq!(p["DDC_CostQty"], 1.0);
 }
+
+#[test]
+fn rates_give_an_offline_estimate_and_name_what_is_unpriced() {
+    use ddc_model::MaterialRate;
+    let mut m = wall_model(true);
+    m.set_material_rate("brick", Some(&MaterialRate { value: 200.0, unit: "m3".into() })).unwrap();
+    m.set_material_rate("plaster", Some(&MaterialRate { value: 12.0, unit: "m2".into() })).unwrap();
+    // a rate per piece cannot price a layer: the material is listed, not silently zero
+    m.set_material_rate("insulation", Some(&MaterialRate { value: 5.0, unit: "pcs".into() })).unwrap();
+    let layers: Vec<LayerRow> = collect_layers_ro(&m).unwrap().into_iter().map(|x| x.1).collect();
+    let e = estimate(&m, &layers).unwrap();
+    assert_eq!(e.lines.len(), 2);
+    let net = 15.0 - 0.9 * 2.1;
+    assert!(near(e.lines[0].cost, net * 12.0), "{:?}", e.lines[0]);
+    assert!(near(e.lines[1].cost, layers[1].volume_m3 * 200.0), "{:?}", e.lines[1]);
+    assert!(near(e.total, e.lines[0].cost + e.lines[1].cost));
+    assert_eq!(e.unpriced, ["insulation"]);
+    assert!(near(e.by_storey_material()[&("EG".to_string(), "brick".to_string())], e.lines[1].cost));
+}

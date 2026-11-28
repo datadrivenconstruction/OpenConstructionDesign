@@ -5,12 +5,14 @@
 //! rows from here.
 
 mod cost_map;
+mod estimate;
 mod layers;
 
 #[cfg(test)]
 mod tests;
 
 pub use cost_map::{quantity_for_unit, CostItem, CostMatch, CostTable, MatchBy};
+pub use estimate::{estimate, Estimate, EstimateLine};
 pub use layers::{
     collect_layers, collect_layers_ro, layer_function, layers_json, CostSuggestion, LayerRow, LAYERS_FORMAT, LAYERS_PROP,
 };
@@ -22,14 +24,14 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-fn has_table(m: &Model, t: &str) -> bool {
+pub fn has_table(m: &Model, t: &str) -> bool {
     m.sql()
         .query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1", [t], |r| r.get::<_, i64>(0))
         .map(|n| n > 0)
         .unwrap_or(false)
 }
 
-pub pub fn run(m: &Model, sql: &str) -> Result<Vec<Vec<Value>>, String> {
+pub fn run(m: &Model, sql: &str) -> Result<Vec<Vec<Value>>, String> {
     let mut st = m.sql().prepare(sql).map_err(err)?;
     let n = st.column_count();
     let mut q = st.query([]).map_err(err)?;
