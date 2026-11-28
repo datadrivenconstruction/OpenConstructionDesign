@@ -79,7 +79,7 @@ const LANES: [&str; 17] = [
 ];
 
 /// Lower it whenever a gap goes; never raise it.
-const GAPS_CEILING: usize = 34;
+const GAPS_CEILING: usize = 28;
 
 /// (table, probe, group). Seeded from reading the code, before any run: the first build replaces it
 /// once with the output of `print_gaps`, after which it can only shrink.
@@ -90,7 +90,7 @@ pub(super) const GAPS: &[(&str, &str, &str)] = &[
     ("curtain_wall", "move", "E3"), ("curtain_wall", "copy", "E3"), ("curtain_wall", "rotate", "E3"), ("curtain_wall", "mirror", "E3"), ("curtain_wall", "array", "E3"),
     ("mep_run", "plan", "A1"), ("mep_run", "move", "A1"), ("mep_run", "copy", "A1"), ("mep_run", "rotate", "A1"), ("mep_run", "mirror", "A1"), ("mep_run", "array", "A1"),
     ("comp", "plan", "E4"),
-    ("rebar_set", "plan", "E6"), ("rebar_set", "3d", "E6"),
+    ("rebar_set", "3d", "E6"),
     ("analytical_adj", "plan", "E6"), ("analytical_adj", "3d", "E6"), ("analytical_adj", "props", "E6"), ("analytical_adj", "schedule", "E6"),
     ("solid", "plan", "E7"), ("solid", "move", "E7"), ("solid", "copy", "E7"), ("solid", "rotate", "E7"), ("solid", "mirror", "E7"), ("solid", "array", "E7"),
     ("anno", "3d", "E8"), ("anno", "grips", "E8"),
