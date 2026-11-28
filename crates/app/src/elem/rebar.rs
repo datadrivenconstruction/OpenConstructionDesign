@@ -535,10 +535,7 @@ fn release_row(
     let names: Vec<String> = opts.iter().map(|o| tr(release_key(*o), &[])).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut at = opts.iter().position(|o| *o == cur).unwrap_or(0);
-    let th = ddc_ui::theme::of(ui.ctx());
-    let changed = ui_kit::kv_widget(ui, label, |ui| {
-        ddc_ui::widgets::field::dropdown(ui, &th, salt, &mut at, &names, Some(ui_kit::WIDGET_W)).changed()
-    });
+    let changed = ui_kit::kv_dropdown(ui, label, salt, &mut at, &names).changed();
     changed.then(|| opts[at])
 }
 

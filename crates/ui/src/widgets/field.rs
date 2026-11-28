@@ -822,6 +822,29 @@ fn dropdown_rows_marked(
     picked
 }
 
+/// Control width that shows the widest label whole: the asked width grows to the label plus the
+/// frame and chevron, up to one and a half times the asked width and never past the room left.
+pub(crate) fn fit_width(asked: f32, widest_text: f32, room: f32) -> f32 {
+    let need = widest_text + 2.0 * space::LG + space::SM;
+    let cap = (asked * 1.5).min(room.max(asked));
+    asked.max(need.min(cap))
+}
+
+fn widest_label(ui: &Ui, th: &Theme, items: &[&str], cur: &str) -> f32 {
+    items
+        .iter()
+        .copied()
+        .chain(std::iter::once(cur))
+        .map(|t| ui.painter().layout_no_wrap(t.to_owned(), th.font(Role::Body), th.sem().text_primary).size().x)
+        .fold(0.0, f32::max)
+}
+
+/// Width a dropdown wants to show its widest label whole, for a host that hands out room by
+/// request (a key/value row): the asked width, or the label plus frame and chevron.
+pub fn dropdown_want(ui: &Ui, th: &Theme, items: &[&str], asked: f32) -> f32 {
+    asked.max(widest_label(ui, th, items, "") + 2.0 * space::LG + space::SM)
+}
+
 /// Dropdown over string items. Returns the response; `changed()` when the selection moved.
 pub fn dropdown(
     ui: &mut Ui,
@@ -877,9 +900,12 @@ pub fn dropdown_shown(
     mark: Option<RowMark<'_>>,
     closed: Option<&str>,
 ) -> Response {
-    let w = width.unwrap_or(control::DROPDOWN_W);
     let full = items.get(*selected).copied().unwrap_or("");
     let cur = closed.unwrap_or(full);
+    let w = {
+        let w = width.unwrap_or(control::DROPDOWN_W);
+        fit_width(w, widest_label(ui, th, items, cur), ui.available_width())
+    };
     let mut picked = None;
     let inner = ui
         .scope(|ui| {
@@ -1091,6 +1117,16 @@ pub fn slider(
 mod dropdown_tests {
     use super::*;
     use crate::{Density, Mode};
+
+    #[test]
+    fn a_long_label_widens_the_control_up_to_a_cap() {
+        let chrome = 2.0 * space::LG + space::SM;
+        assert_eq!(fit_width(120.0, 40.0, 500.0), 120.0);
+        assert_eq!(fit_width(120.0, 110.0, 500.0), 110.0 + chrome);
+        assert_eq!(fit_width(120.0, 400.0, 500.0), 180.0);
+        assert_eq!(fit_width(120.0, 400.0, 130.0), 130.0);
+        assert_eq!(fit_width(120.0, 400.0, 60.0), 120.0);
+    }
 
     const DENSITIES: [Density; 2] = [Density::Compact, Density::Comfortable];
 

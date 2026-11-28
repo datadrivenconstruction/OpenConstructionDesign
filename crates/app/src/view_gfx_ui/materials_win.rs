@@ -659,19 +659,10 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
                 ui.weak(t("view_gfx.mat.color_theme"));
             }
         });
-        ui_kit::kv_widget(ui, &t("view_gfx.mat.hatch"), |ui| {
-            let pick = widgets::dropdown(
-                ui,
-                &th,
-                "ux48e.mat.hatch",
-                &mut hatch_at,
-                &shown,
-                Some(ui_kit::WIDGET_W),
-            );
-            if pick.changed() {
-                d.hatch = opts[hatch_at].0.clone();
-            }
-        });
+        let pick = ui_kit::kv_dropdown(ui, &t("view_gfx.mat.hatch"), "ux48e.mat.hatch", &mut hatch_at, &shown);
+        if pick.changed() {
+            d.hatch = opts[hatch_at].0.clone();
+        }
         num_row(ui, "view_gfx.mat.density", "view_gfx.unit.density", &mut d.density);
         num_row(
             ui,
@@ -717,21 +708,12 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
             .position(|m| m.spec.name == *replace_to)
             .map_or(0, |i| i + 1);
         ui_kit::props(ui, "materials.mat.replace", |ui| {
-            ui_kit::kv_widget(ui, &t("materials.mat.replace_with"), |ui| {
-                let pick = widgets::dropdown(
-                    ui,
-                    &th,
-                    "ux48e.mat.replace_to",
-                    &mut at,
-                    &items,
-                    Some(ui_kit::WIDGET_W),
-                );
-                if pick.changed() {
-                    *replace_to = at
-                        .checked_sub(1)
-                        .map_or(String::new(), |i| others[i].spec.name.clone());
-                }
-            });
+            let pick = ui_kit::kv_dropdown(ui, &t("materials.mat.replace_with"), "ux48e.mat.replace_to", &mut at, &items);
+            if pick.changed() {
+                *replace_to = at
+                    .checked_sub(1)
+                    .map_or(String::new(), |i| others[i].spec.name.clone());
+            }
         });
         let can = !replace_to.is_empty();
         let label_replace = t("view_gfx.mat.replace");

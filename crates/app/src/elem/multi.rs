@@ -314,21 +314,14 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
                 _ => (vec![], None),
             };
             let mut chosen = None;
-            ui_kit::kv_widget(ui, &label, |ui| {
-                let th = ddc_ui::theme::of(ui.ctx());
-                let names: Vec<&str> = opts.iter().map(|(_, n)| n.as_str()).collect();
-                // different values: no row is current, the closed list says so
-                let at = opts.iter().position(|(o, _)| cur.is_some_and(|c| c as i64 == *o));
-                let mut sel = at.unwrap_or(usize::MAX);
-                let closed = if at.is_some() { name.as_deref() } else { Some(varies.as_str()) };
-                let w = Some(ui_kit::WIDGET_W);
-                let r = ddc_ui::widgets::field::dropdown_shown(
-                    ui, &th, id, &mut sel, &names, w, None, None, closed,
-                );
-                if r.changed() {
-                    chosen = opts.get(sel).map(|(o, _)| *o as f64);
-                }
-            });
+            let names: Vec<&str> = opts.iter().map(|(_, n)| n.as_str()).collect();
+            // different values: no row is current, the closed list says so
+            let at = opts.iter().position(|(o, _)| cur.is_some_and(|c| c as i64 == *o));
+            let mut sel = at.unwrap_or(usize::MAX);
+            let closed = if at.is_some() { name.as_deref() } else { Some(varies.as_str()) };
+            if ui_kit::kv_dropdown_shown(ui, &label, id, &mut sel, &names, closed).changed() {
+                chosen = opts.get(sel).map(|(o, _)| *o as f64);
+            }
             chosen.filter(|v| differs(cur, *v))
         }
     }

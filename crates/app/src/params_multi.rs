@@ -134,14 +134,12 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
                             3
                         }
                     };
-                    kit::kv_widget(ui, &key, |ui| {
-                        let w = ui.available_width().min(kit::WIDGET_W);
-                        let id = ("ddc.pparam.multi.yn", d.id);
-                        let c = ddc_ui::widgets::dropdown(ui, &th, id, &mut at, &names, Some(w));
-                        if c.changed() && at < 3 {
-                            commit = Some((d.id, crate::params_ui::yn_commit(at).to_string()));
-                        }
-                    });
+                    let items: Vec<&str> = names.clone();
+                    let id = ("ddc.pparam.multi.yn", d.id);
+                    let c = kit::kv_dropdown(ui, &key, id, &mut at, &items);
+                    if c.changed() && at < 3 {
+                        commit = Some((d.id, crate::params_ui::yn_commit(at).to_string()));
+                    }
                     continue;
                 }
                 let mut buf = match &focus {

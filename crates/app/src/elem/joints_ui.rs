@@ -274,20 +274,16 @@ fn add_row(ui: &mut egui::Ui, ed: &Editor, id: i64, todo: &mut Option<Act>) {
     let mut axis = ui.data(|d| d.get_temp::<Axis>(ak)).unwrap_or(Axis::Vertical);
     let th = ddc_ui::theme::of(ui.ctx());
     ui_kit::props(ui, &format!("param1.new_joint.{id}"), |ui| {
-        ui_kit::kv_widget(ui, &tr("features.new_kind", &[]), |ui| {
-            let labels: Vec<String> = JointKind::ALL.iter().map(|k| kind_label(*k)).collect();
-            let items: Vec<&str> = labels.iter().map(String::as_str).collect();
-            let mut sel = JointKind::ALL.iter().position(|k| *k == kind).unwrap_or(0);
-            ddc_ui::widgets::dropdown(ui, &th, kk, &mut sel, &items, None);
-            kind = JointKind::ALL[sel];
-        });
-        ui_kit::kv_widget(ui, &tr("features.new_axis", &[]), |ui| {
-            let labels: Vec<String> = Axis::ALL.iter().map(|a| a.label()).collect();
-            let items: Vec<&str> = labels.iter().map(String::as_str).collect();
-            let mut sel = Axis::ALL.iter().position(|a| *a == axis).unwrap_or(0);
-            ddc_ui::widgets::dropdown(ui, &th, ak, &mut sel, &items, None);
-            axis = Axis::ALL[sel];
-        });
+        let labels: Vec<String> = JointKind::ALL.iter().map(|k| kind_label(*k)).collect();
+        let items: Vec<&str> = labels.iter().map(String::as_str).collect();
+        let mut sel = JointKind::ALL.iter().position(|k| *k == kind).unwrap_or(0);
+        ui_kit::kv_dropdown(ui, &tr("features.new_kind", &[]), kk, &mut sel, &items);
+        kind = JointKind::ALL[sel];
+        let labels: Vec<String> = Axis::ALL.iter().map(|a| a.label()).collect();
+        let items: Vec<&str> = labels.iter().map(String::as_str).collect();
+        let mut sel = Axis::ALL.iter().position(|a| *a == axis).unwrap_or(0);
+        ui_kit::kv_dropdown(ui, &tr("features.new_axis", &[]), ak, &mut sel, &items);
+        axis = Axis::ALL[sel];
         let to = partner.map_or_else(|| tr("features.ground", &[]), |b| format!("#{b}"));
         ui_kit::kv(ui, &tr("features.new_partner", &[]), to);
     });

@@ -381,7 +381,8 @@ pub fn canvas_bar_pos(rect: egui::Rect, row: u8) -> egui::Pos2 {
 }
 
 pub fn dim(ui: &mut egui::Ui, t: &Tokens, text: impl Into<String>) {
-    ui.label(RichText::new(text.into()).color(t.text_dim));
+    let text: String = text.into();
+    ddc_ui::widgets::text::state_label(ui, &text, egui::TextStyle::Body.resolve(ui.style()), t.text_dim);
 }
 
 /// Distance from a galley's top to the middle of its lower-case letters (baseline less 3/8 of
@@ -570,14 +571,19 @@ pub fn empty_state_action(ui: &mut egui::Ui, what: &str, action_key: &str) -> bo
 /// Designed empty state of `empty_kind::Kind` in an explicit language; `with_action` adds the
 /// one-click way out `empty.<what>.action`. True when that action was clicked.
 pub fn empty_state_lang(ui: &mut egui::Ui, ru: bool, what: &str, with_action: bool) -> bool {
+    empty_state_args(ui, ru, what, with_action, &[])
+}
+
+/// As `empty_state_lang`, with `{name}` values for the title, hint and action.
+pub fn empty_state_args(ui: &mut egui::Ui, ru: bool, what: &str, with_action: bool, args: &[(&str, &str)]) -> bool {
     let th = ddc_ui::theme::of(ui.ctx());
-    let action = with_action.then(|| crate::tr_lang(ru, &format!("empty.{what}.action"), &[]));
+    let action = with_action.then(|| crate::tr_lang(ru, &format!("empty.{what}.action"), args));
     ddc_ui::widgets::empty_state(
         ui,
         &th,
         None,
-        &crate::tr_lang(ru, &format!("empty.{what}.title"), &[]),
-        &crate::tr_lang(ru, &format!("empty.{what}.hint"), &[]),
+        &crate::tr_lang(ru, &format!("empty.{what}.title"), args),
+        &crate::tr_lang(ru, &format!("empty.{what}.hint"), args),
         action.as_deref(),
     )
 }
@@ -675,25 +681,11 @@ pub fn hint_footer(ui: &mut egui::Ui) {
     // inside a scroll area there is no bottom to anchor to: the hint just follows the rows
     if !ui.max_rect().bottom().is_finite() || ui.max_rect().bottom() > 1e6 {
         ui.add_space(4.0);
-        ui.add(
-            egui::Label::new(
-                RichText::new(s)
-                    .color(c)
-                    .font(ddc_ui::typo::font(ddc_ui::theme::Role::Caption)),
-            )
-            .wrap(),
-        );
+        ddc_ui::widgets::text::state_label(ui, &s, ddc_ui::typo::font(ddc_ui::theme::Role::Caption), c);
         return;
     }
     ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-        ui.add(
-            egui::Label::new(
-                RichText::new(s)
-                    .color(c)
-                    .font(ddc_ui::typo::font(ddc_ui::theme::Role::Caption)),
-            )
-            .wrap(),
-        );
+        ddc_ui::widgets::text::state_label(ui, &s, ddc_ui::typo::font(ddc_ui::theme::Role::Caption), c);
         ui.add_space(4.0);
         let r = ui.available_rect_before_wrap();
         let y = (r.bottom() * ui.pixels_per_point()).round() / ui.pixels_per_point();
@@ -840,6 +832,37 @@ pub fn kv_widget_w<R>(
     ui.label("");
     ui.end_row();
     out
+}
+
+/// A dropdown row: the value grows left into the free label cell until its widest label shows
+/// whole (see `kv_widget_w`).
+pub fn kv_dropdown(
+    ui: &mut egui::Ui,
+    k: &str,
+    salt: impl std::hash::Hash,
+    sel: &mut usize,
+    items: &[&str],
+) -> egui::Response {
+    kv_dropdown_shown(ui, k, salt, sel, items, None)
+}
+
+/// As `kv_dropdown`; `closed` is the text the closed control shows for the selection (a list with
+/// no current row says so there).
+pub fn kv_dropdown_shown(
+    ui: &mut egui::Ui,
+    k: &str,
+    salt: impl std::hash::Hash,
+    sel: &mut usize,
+    items: &[&str],
+    closed: Option<&str>,
+) -> egui::Response {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let mut all = items.to_vec();
+    all.extend(closed);
+    let want = ddc_ui::widgets::field::dropdown_want(ui, &th, &all, WIDGET_W);
+    kv_widget_w(ui, k, want, |ui, w| {
+        ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed)
+    })
 }
 
 /// Test hook: where the value widget of row `k` ended up.
@@ -1654,6 +1677,25 @@ mod tests {
                 assert!((r.min.x - left).abs() < 0.5, "{k}: {} vs {left}", r.min.x);
             }
         }
+    }
+
+    #[test]
+    fn a_dropdown_row_grows_to_show_a_long_label_whole() {
+        let ctx = font_ctx();
+        let mut ix = 0usize;
+        let long = "A rather long hatch name that cannot fit the column";
+        let items = ["Rect", long];
+        frames(&ctx, |ui| {
+            props(ui, "col", |ui| {
+                kv_dropdown(ui, "short", "d1", &mut ix, &["Rect", "Round"]);
+                kv_dropdown(ui, "long", "d2", &mut ix, &items);
+            });
+        });
+        let short = probed(&ctx, "short").unwrap();
+        let wide = probed(&ctx, "long").unwrap();
+        assert!((short.width() - WIDGET_W).abs() < 0.5, "short {}", short.width());
+        assert!(wide.width() > WIDGET_W + 1.0, "long {}", wide.width());
+        assert!((wide.max.x - short.max.x).abs() < 0.5, "grows leftwards only");
     }
 
     #[test]

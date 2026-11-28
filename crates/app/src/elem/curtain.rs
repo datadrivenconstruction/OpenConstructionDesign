@@ -166,17 +166,12 @@ pub fn panel_section(ui: &mut egui::Ui, ed: &mut Editor, id: i64, k: u32) -> boo
                 ],
             ),
         );
-        ui_kit::kv_widget(ui, &tr("curtain_props.cw.kind", &[]), |ui| {
-            let th = ddc_ui::theme::of(ui.ctx());
-            let names: Vec<String> = PANEL_KINDS.iter().map(|k| kind_label(*k)).collect();
-            let names: Vec<&str> = names.iter().map(String::as_str).collect();
-            let mut sel = PANEL_KINDS.iter().position(|k| *k == p.kind).unwrap_or(0);
-            let w = Some(ui_kit::WIDGET_W);
-            if ddc_ui::widgets::field::dropdown(ui, &th, "sel.panel", &mut sel, &names, w).changed()
-            {
-                kind = PANEL_KINDS.get(sel).copied();
-            }
-        });
+        let names: Vec<String> = PANEL_KINDS.iter().map(|k| kind_label(*k)).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut sel = PANEL_KINDS.iter().position(|k| *k == p.kind).unwrap_or(0);
+        if ui_kit::kv_dropdown(ui, &tr("curtain_props.cw.kind", &[]), "sel.panel", &mut sel, &names).changed() {
+            kind = PANEL_KINDS.get(sel).copied();
+        }
         let name_label = tr("curtain_props.cw.name", &[]);
         ui_kit::kv_widget(ui, &name_label, |ui| {
             let editing: Option<String> = ui.data(|d| d.get_temp(name_key));

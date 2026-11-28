@@ -219,16 +219,16 @@ fn level_names(m: &Model) -> Vec<(i64, String)> {
 /// only when the user moved it.
 pub(crate) fn level_dropdown(
     ui: &mut egui::Ui,
+    label: &str,
     salt: impl std::hash::Hash,
     levels: &[(i64, String)],
     none: Option<&str>,
     cur: Option<i64>,
 ) -> Option<Option<i64>> {
-    let th = ddc_ui::theme::of(ui.ctx());
     let mut items: Vec<&str> = none.into_iter().collect();
     items.extend(levels.iter().map(|l| l.1.as_str()));
     let mut ix = level_row(levels, none.is_some(), cur);
-    let r = ddc_ui::widgets::dropdown(ui, &th, salt, &mut ix, &items, Some(crate::ui_kit::WIDGET_W));
+    let r = ui_kit::kv_dropdown(ui, label, salt, &mut ix, &items);
     if !r.changed() {
         return None;
     }
@@ -254,20 +254,22 @@ fn ramp_levels(ui: &mut egui::Ui, cat: &Catalog, m: &Model, id: i64) -> Option<C
     let s = m.ramp(id).ok()?;
     let levels = level_names(m);
     let mut next = s.clone();
-    ui_kit::kv_widget(ui, &cat.t("opt.level"), |ui| {
-        if let Some(Some(l)) =
-            level_dropdown(ui, ("ddc.f2.ramp_level", id), &levels, None, Some(s.level))
-        {
-            next.level = l;
-        }
-    });
+    if let Some(Some(l)) =
+        level_dropdown(ui, &cat.t("opt.level"), ("ddc.f2.ramp_level", id), &levels, None, Some(s.level))
+    {
+        next.level = l;
+    }
     let none = cat.t("core_tools.ramp.top_none");
-    ui_kit::kv_widget(ui, &cat.t("core_tools.ramp.top"), |ui| {
-        if let Some(t) = level_dropdown(ui, ("ddc.f2.ramp_top", id), &levels, Some(&none), s.top_level)
-        {
-            next.top_level = t;
-        }
-    });
+    if let Some(t) = level_dropdown(
+        ui,
+        &cat.t("core_tools.ramp.top"),
+        ("ddc.f2.ramp_top", id),
+        &levels,
+        Some(&none),
+        s.top_level,
+    ) {
+        next.top_level = t;
+    }
     (next != s).then_some(CoreEdit::Ramp(next))
 }
 
@@ -334,20 +336,21 @@ fn shaft_rows(ui: &mut egui::Ui, cat: &Catalog, m: &Model, id: i64, u: Units) ->
     }
     let levels = level_names(m);
     let mut next = s.clone();
-    ui_kit::kv_widget(ui, &cat.t("opt.level"), |ui| {
-        if let Some(Some(l)) =
-            level_dropdown(ui, ("ddc.d3x.shaft_level", id), &levels, None, Some(s.level))
-        {
-            next.level = l;
-        }
-    });
-    ui_kit::kv_widget(ui, &cat.t("shaft_tool.shaft.top"), |ui| {
-        if let Some(Some(l)) =
-            level_dropdown(ui, ("ddc.d3x.shaft_top", id), &levels, None, Some(s.top_level))
-        {
-            next.top_level = l;
-        }
-    });
+    if let Some(Some(l)) =
+        level_dropdown(ui, &cat.t("opt.level"), ("ddc.d3x.shaft_level", id), &levels, None, Some(s.level))
+    {
+        next.level = l;
+    }
+    if let Some(Some(l)) = level_dropdown(
+        ui,
+        &cat.t("shaft_tool.shaft.top"),
+        ("ddc.d3x.shaft_top", id),
+        &levels,
+        None,
+        Some(s.top_level),
+    ) {
+        next.top_level = l;
+    }
     (next != s).then_some(CoreEdit::Shaft(next))
 }
 
@@ -478,20 +481,29 @@ mod ux54d_tests {
         let l = levels();
         let none = cat.t("core_tools.ramp.top_none");
         let mut seen = 0;
-        let _ = ctx.run(Default::default(), |c| {
-            egui::CentralPanel::default().show(c, |ui| {
-                assert_eq!(level_dropdown(ui, "t1", &l, None, Some(9)), None);
-                assert_eq!(level_dropdown(ui, "t2", &l, Some(&none), None), None);
-                let names: Vec<String> = vec!["A".into(), "B".into()];
-                let head = cat.t("dwg_edit.layer_pick");
-                assert_eq!(
-                    crate::drawing::edit::layer_dropdown(ui, "t3", &names, "B", Some(&head)),
-                    None
-                );
-                assert_eq!(crate::drawing::edit::layer_dropdown(ui, "t4", &names, "A", None), None);
-                seen += 1;
+        let mut frame = |seen: &mut u32| {
+            let _ = ctx.run(Default::default(), |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    ui_kit::props(ui, "t.levels", |ui| {
+                        assert_eq!(level_dropdown(ui, "k1", "t1", &l, None, Some(9)), None);
+                        assert_eq!(level_dropdown(ui, "k2", "t2", &l, Some(&none), None), None);
+                    });
+                    let names: Vec<String> = vec!["A".into(), "B".into()];
+                    let head = cat.t("dwg_edit.layer_pick");
+                    assert_eq!(
+                        crate::drawing::edit::layer_dropdown(ui, "t3", &names, "B", Some(&head)),
+                        None
+                    );
+                    assert_eq!(crate::drawing::edit::layer_dropdown(ui, "t4", &names, "A", None), None);
+                    *seen += 1;
+                });
             });
-        });
+        };
+        // egui's Grid asks for a second pass the first time an id is laid out; a settled frame
+        // must take exactly one pass
+        frame(&mut seen);
+        seen = 0;
+        frame(&mut seen);
         assert_eq!(seen, 1);
         assert_ne!(none, "core_tools.ramp.top_none");
         assert_ne!(cat.t("dwg_edit.layer_pick"), "dwg_edit.layer_pick");

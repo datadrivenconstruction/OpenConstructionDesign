@@ -364,17 +364,7 @@ fn field(ui: &mut egui::Ui, cat: &Catalog, f: &Field, v: &mut f64, u: Units, id:
             let mut i = before;
             let items: Vec<String> = keys.iter().map(|k| cat.t(k)).collect();
             let items: Vec<&str> = items.iter().map(String::as_str).collect();
-            let th = ddc_ui::theme::of(ui.ctx());
-            ui_kit::kv_widget(ui, &name, |ui| {
-                ddc_ui::widgets::field::dropdown(
-                    ui,
-                    &th,
-                    ("g6.choice", f.key),
-                    &mut i,
-                    &items,
-                    Some(ui_kit::WIDGET_W),
-                );
-            });
+            ui_kit::kv_dropdown(ui, &name, ("g6.choice", f.key), &mut i, &items);
             *v = i as f64;
             i != before
         }

@@ -66,6 +66,20 @@ pub fn wrapped_label(ui: &mut Ui, text: &str, font: FontId, color: Color32, rows
     }
 }
 
+/// Centred multi-line state text. Right-to-left text is wrapped on the logical line and ordered per
+/// line (`rtl::display_wrapped`): egui wraps and draws left to right, so raw text would come out
+/// reversed word by word.
+pub fn state_label(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
+    let rt = |s: String| egui::RichText::new(s).font(font.clone()).color(color);
+    if !crate::rtl::contains_rtl(text) {
+        return ui.label(rt(text.to_owned()));
+    }
+    let max_w = ui.available_width().max(1.0);
+    let measure = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), color).size().x;
+    let shown = crate::rtl::display_wrapped(text, crate::i18n::rtl(), max_w, measure);
+    ui.add(egui::Label::new(rt(shown)).wrap_mode(egui::TextWrapMode::Extend))
+}
+
 /// Paints one line inside `rect`, vertically centred. Returns true if the text was elided.
 pub fn paint_in(
     ui: &Ui,
@@ -85,4 +99,32 @@ pub fn paint_in(
     let pos = egui::pos2(x, rect.center().y - g.size().y / 2.0);
     ui.painter().galley(pos, g, color);
     cut
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Arabic empty-state text wraps on whole words inside the box and is drawn shaped, not raw.
+    #[test]
+    fn state_label_wraps_right_to_left_text_in_the_box() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, crate::i18n::Lang::Ar));
+        let font = FontId::proportional(14.0);
+        let (mut one, mut many) = (0.0, 0.0);
+        let text = "لا يوجد تحديد حاليا في هذا المشروع";
+        for (w, out) in [(1000.0, &mut one), (80.0, &mut many)] {
+            // the first pass only builds the font atlas
+            for _ in 0..2 {
+                let _ = ctx.run(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0))), ..Default::default() }, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        *out = ui
+                            .allocate_ui(egui::vec2(w, 600.0), |ui| state_label(ui, text, font.clone(), Color32::WHITE).rect.height())
+                            .inner;
+                    });
+                });
+            }
+        }
+        assert!(many > one * 1.5, "narrow box must give several lines: {one} vs {many}");
+    }
 }
