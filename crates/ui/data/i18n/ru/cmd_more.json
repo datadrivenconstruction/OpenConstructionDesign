@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Однородные цвета",
  "cmd.view.style_shaded.short": "С рёбрами",
  "cmd.view.vg_3d.short": "Видимость в 3D",
- "cmd.view.zoom_sel_3d.short": "Выбранное в 3D",
+ "cmd.view.zoom_sel_3d.short": "Кадр в 3D",
  "cmd.data.src_reimport.short": "Импортировать снова",
  "cmd.view.drawing_set.short": "Комплект чертежей",
  "cmd.data.export_ifc.short": "IFC…",

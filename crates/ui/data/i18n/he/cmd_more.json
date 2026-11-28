@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "צבעים עקביים",
  "cmd.view.style_shaded.short": "צלול עם קצוות",
  "cmd.view.vg_3d.short": "נראות קטגוריות בתלת-מימד",
- "cmd.view.zoom_sel_3d.short": "זום לבחירה בתלת-מימד",
+ "cmd.view.zoom_sel_3d.short": "מסגור 3D",
  "cmd.data.src_reimport.short": "ייבא מחדש קובץ מעודכן",
  "cmd.view.drawing_set.short": "סט שרטוטים",
  "cmd.data.export_ifc.short": "IFC…",

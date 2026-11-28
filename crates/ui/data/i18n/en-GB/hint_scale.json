@@ -6,5 +6,6 @@
  "hint.scale.second": "Scale: pick the reference length · number — factor · Esc — cancel",
  "hint.scale.third": "Scale: pick the new length · number — factor · Esc — cancel",
  "scl.bad_factor": "Scale factor must be a number greater than zero",
- "scl.zero_ref": "The reference length is zero: pick a point away from the base"
+ "scl.zero_ref": "The reference length is zero: pick a point away from the base",
+ "scl.unsupported": "Scale does not resize this kind; use its handles or its properties"
 }

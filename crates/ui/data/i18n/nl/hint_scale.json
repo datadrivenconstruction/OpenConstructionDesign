@@ -6,5 +6,6 @@
  "hint.scale.second": "Schalen: kies de referentielengte · getal — factor · Esc — annuleren",
  "hint.scale.third": "Schalen: kies de nieuwe lengte · getal — factor · Esc — annuleren",
  "scl.bad_factor": "Schaalfactor moet een getal groter dan nul zijn",
- "scl.zero_ref": "De referentielengte is nul: kies een punt op afstand van het basispunt"
+ "scl.zero_ref": "De referentielengte is nul: kies een punt op afstand van het basispunt",
+ "scl.unsupported": "Schalen verandert de grootte van dit type niet; gebruik de grepen of eigenschappen"
 }

@@ -11,7 +11,7 @@
  "hint.rotate.first": "Aylantirish: birinchi nurni tanlang · Bo'shliq — yangi markaz · Esc — bekor qilish",
  "hint.rotate.second": "Aylantirish: ikkinchi nurni tanlang · raqam — burchak · Esc — bekor qilish",
  "hint.mirror.select": "Aks ettirish: elementlarni tanlang · Enter — tayyor",
- "hint.mirror.pick": "Aks ettirish: o'qni tanlang — devor yoki chiziq · Esc — bekor qilish",
+ "hint.mirror.pick": "Aks ettirish: o'qni tanlang, devor yoki chiziq · ikki nuqta: “Chiziq bo'yicha aks ettirish” dan foydalaning · Esc: bekor qilish",
  "hint.mirror_draw.select": "Aks ettirish: elementlarni tanlang · Enter — tayyor",
  "hint.mirror_draw.first": "Aks ettirish: o'q boshini tanlang · Esc — bekor qilish",
  "hint.mirror_draw.second": "Aks ettirish: o'q oxirini tanlang · Esc — bekor qilish",

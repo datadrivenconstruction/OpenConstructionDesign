@@ -733,7 +733,7 @@ fn mirror_array_strings_exist_in_both_languages() {
         }
     }
     for ru in [false, true] {
-        for k in ["x3d.axis.grid", "x3d.axis.wall", "e3d.hint.mirror", "e3d.hint.array"] {
+        for k in ["x3d.axis.grid", "x3d.axis.wall", "e3d.hint.mirror", "e3d.hint.mirror_second", "e3d.hint.array"] {
             assert_ne!(tr(ru, k), k, "{k}");
         }
     }
@@ -937,4 +937,36 @@ fn control_point_drag_weight_and_normal_moves_are_one_undo_step_each() {
     assert_eq!(t.ed.model.freeform(id).unwrap(), before);
     // no modifier: the grip as is
     assert_eq!(super::grips::variant(&t.ed.model, z0, &g, false, false).axis, g.axis);
+}
+
+/// Scale on a body is refused at the start, naming the kind, not after the points.
+#[test]
+fn scale_of_a_solid_is_refused_with_its_name() {
+    crate::lang_on_this_thread(false);
+    use ddc_geom::{arc::BulgeRing, v2};
+    use ddc_model::{SolidForm, SolidFrame, SolidSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let ring = |r: f64| BulgeRing {
+        pts: (0..8).map(|i| std::f64::consts::TAU * i as f64 / 8.0).map(|t| v2(r * t.cos(), r * t.sin())).collect(),
+        bulges: vec![0.0; 8],
+    };
+    let id = ed
+        .model
+        .add_solid(&SolidSpec {
+            level: ed.level,
+            name: "p".into(),
+            void: false,
+            material: "steel".into(),
+            frame: SolidFrame::default(),
+            form: SolidForm::Blend { bottom: ring(1.0), top: ring(0.8), height: 1.0 },
+            ifc: None,
+        })
+        .unwrap();
+    ed.reload().unwrap();
+    ed.selection = vec![crate::editor::Sel::Ext(crate::scene_ids::EXT_SOLID, id)];
+    assert!(!crate::interact::sessions::modify::start(&mut ed, crate::modify_tools::Op::Scale));
+    assert!(!crate::interact::sessions::modify::running(&ed));
+    let said = ed.status.clone().unwrap_or_default();
+    assert!(said.contains("Nothing changed"), "{said}");
+    assert!(!said.contains("not available for the selected"), "{said}");
 }

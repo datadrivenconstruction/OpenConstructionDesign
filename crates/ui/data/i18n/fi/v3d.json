@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Aloitus-3D-näkymä",
- "cmd.view.zoom_sel_3d": "Zoomaa valintaan 3D:ssä",
+ "cmd.view.zoom_sel_3d": "Rajaa valinta 3D-näkymään",
  "cmd.view.projection": "Perspektiivi / ortogonaalinen",
  "cmd.view.walk": "Kävely ja lento",
  "cmd.view.style_shaded": "Visuaalinen tyyli — varjostettu reunoilla",

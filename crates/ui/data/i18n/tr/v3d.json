@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Ana 3B görünüm",
- "cmd.view.zoom_sel_3d": "3B'de seçime yakınlaştır",
+ "cmd.view.zoom_sel_3d": "Seçimi 3D'de çerçevele",
  "cmd.view.projection": "Perspektif / ortografik",
  "cmd.view.walk": "Yürü ve uç",
  "cmd.view.style_shaded": "Görsel stil — kenarlı gölgeli",

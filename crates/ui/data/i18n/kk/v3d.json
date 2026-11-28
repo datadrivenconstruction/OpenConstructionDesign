@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "3D бастапқы көрініс",
- "cmd.view.zoom_sel_3d": "3D-де таңдауға жақындату",
+ "cmd.view.zoom_sel_3d": "3D-де таңдауды кадрлау",
  "cmd.view.projection": "Перспективалық / ортогональды",
  "cmd.view.walk": "Жүру және ұшу",
  "cmd.view.style_shaded": "Көрініс стилі — жиектері бар көлеңкеленген",

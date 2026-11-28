@@ -11,7 +11,7 @@
  "hint.rotate.first": "Drehen: ersten Strahl wählen · Space — neuer Mittelpunkt · Esc — abbrechen",
  "hint.rotate.second": "Drehen: zweiten Strahl wählen · Zahl — Winkel · Esc — abbrechen",
  "hint.mirror.select": "Spiegeln: Elemente wählen · Enter — fertig",
- "hint.mirror.pick": "Spiegeln: Achse wählen — Wand oder Linie · Esc — abbrechen",
+ "hint.mirror.pick": "Spiegeln: Achse wählen, Wand oder Linie · zwei Punkte: „Spiegeln an Linie“ verwenden · Esc: abbrechen",
  "hint.mirror_draw.select": "Spiegeln: Elemente wählen · Enter — fertig",
  "hint.mirror_draw.first": "Spiegeln: Anfang der Achse wählen · Esc — abbrechen",
  "hint.mirror_draw.second": "Spiegeln: Ende der Achse wählen · Esc — abbrechen",

@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "3D-Startansicht",
- "cmd.view.zoom_sel_3d": "In 3D auf Auswahl zoomen",
+ "cmd.view.zoom_sel_3d": "Auswahl in 3D einpassen",
  "cmd.view.projection": "Perspektive / Parallelprojektion",
  "cmd.view.walk": "Gehen und Fliegen",
  "cmd.view.style_shaded": "Darstellung — schattiert mit Kanten",

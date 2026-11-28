@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Vista 3D inicial",
- "cmd.view.zoom_sel_3d": "Ampliar seleção em 3D",
+ "cmd.view.zoom_sel_3d": "Enquadrar seleção em 3D",
  "cmd.view.projection": "Perspectiva / ortogonal",
  "cmd.view.walk": "Caminhar e voar",
  "cmd.view.style_shaded": "Estilo visual — sombreado com arestas",

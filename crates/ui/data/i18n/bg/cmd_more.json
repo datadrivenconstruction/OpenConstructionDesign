@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Съгласувани цветове",
  "cmd.view.style_shaded.short": "Засенчен с ръбове",
  "cmd.view.vg_3d.short": "Видимост на категориите в 3D",
- "cmd.view.zoom_sel_3d.short": "Увеличи до избраното в 3D",
+ "cmd.view.zoom_sel_3d.short": "Кадър 3D",
  "cmd.data.src_reimport.short": "Импортирай отново обновения файл",
  "cmd.view.drawing_set.short": "Комплект чертежи",
  "cmd.data.export_ifc.short": "IFC…",

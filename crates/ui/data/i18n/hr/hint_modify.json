@@ -11,7 +11,7 @@
  "hint.rotate.first": "Zakreni: odaberi prvu zraku · Space — novo središte · Esc — odustani",
  "hint.rotate.second": "Zakreni: odaberi drugu zraku · broj — kut · Esc — odustani",
  "hint.mirror.select": "Zrcalo: odaberi elemente · Enter — gotovo",
- "hint.mirror.pick": "Zrcalo: odaberi os — zid ili linija · Esc — odustani",
+ "hint.mirror.pick": "Zrcalo: odaberi os, zid ili linija · dvije točke: koristi „Zrcali po liniji“ · Esc: odustani",
  "hint.mirror_draw.select": "Zrcalo: odaberi elemente · Enter — gotovo",
  "hint.mirror_draw.first": "Zrcalo: odaberi početak osi · Esc — odustani",
  "hint.mirror_draw.second": "Zrcalo: odaberi kraj osi · Esc — odustani",

@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Culori consecvente",
  "cmd.view.style_shaded.short": "Umbrit cu muchii",
  "cmd.view.vg_3d.short": "Vizibilitatea categoriilor în 3D",
- "cmd.view.zoom_sel_3d.short": "Zoom la selecție în 3D",
+ "cmd.view.zoom_sel_3d.short": "Cadru 3D",
  "cmd.data.src_reimport.short": "Reimportă fișierul actualizat",
  "cmd.view.drawing_set.short": "Set de desene",
  "cmd.data.export_ifc.short": "IFC…",

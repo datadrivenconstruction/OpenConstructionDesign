@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "3D 기본 뷰",
- "cmd.view.zoom_sel_3d": "3D에서 선택 요소로 확대",
+ "cmd.view.zoom_sel_3d": "3D에서 선택 항목 맞춤",
  "cmd.view.projection": "원근 / 직교",
  "cmd.view.walk": "걷기 및 비행",
  "cmd.view.style_shaded": "시각 스타일 — 모서리 포함 음영",

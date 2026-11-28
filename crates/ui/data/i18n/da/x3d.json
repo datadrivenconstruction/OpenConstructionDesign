@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Klik på en gitterlinje eller en væg som akse, eller to punkter på arbejdsplanet · Alt — fri akse · Esc afslutter",
+ "e3d.hint.mirror": "Klik på en gitterlinje eller en væg som akse · Alt+klik på to punkter i arbejdsplanet for en fri akse · Esc afslutter",
  "e3d.hint.array": "Klik på basispunktet, flyt derefter eller skriv: værdi, eller antal og værdi (6 2.5; 4;300 når trinnet har tre cifre, da 4 300 læses som 4300) · Enter anvender · Esc afslutter",
  "e3d.err.array_max": "Et array kan højst have 200 placeringer.",
  "x3d.op.mirror": "Spejl",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "elementet er allerede væk eller kan ikke slettes",
  "edit3d.del.no_family": "denne kategori har endnu ingen sletning",
  "edit3d.paste.placed": "{n} kopier placeret ved markøren",
- "edit3d.paste.offset": "{n} kopier placeret ét gittertrin til siden, så de ikke dækker originalerne"
+ "edit3d.paste.offset": "{n} kopier placeret ét gittertrin til siden, så de ikke dækker originalerne",
+ "e3d.hint.mirror_second": "Klik på aksens andet punkt · Esc fjerner det første punkt"
 }

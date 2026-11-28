@@ -6,5 +6,6 @@
  "hint.scale.second": "Masshtab: havola uzunligini tanlang · son — koeffitsient · Esc — bekor qilish",
  "hint.scale.third": "Masshtab: yangi uzunlikni tanlang · son — koeffitsient · Esc — bekor qilish",
  "scl.bad_factor": "Masshtab koeffitsienti noldan katta son bo'lishi kerak",
- "scl.zero_ref": "Havola uzunligi nol: bazadan uzoqroq nuqtani tanlang"
+ "scl.zero_ref": "Havola uzunligi nol: bazadan uzoqroq nuqtani tanlang",
+ "scl.unsupported": "Masshtab bu turning o'lchamini o'zgartirmaydi; uning tutqichlari yoki xossalaridan foydalaning"
 }

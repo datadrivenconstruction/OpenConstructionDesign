@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "یکساں رنگ",
  "cmd.view.style_shaded.short": "سایہ دار کناروں کے ساتھ",
  "cmd.view.vg_3d.short": "3D میں زمرے کی مرئیت",
- "cmd.view.zoom_sel_3d.short": "3D میں منتخب پر زوم",
+ "cmd.view.zoom_sel_3d.short": "3D فریم",
  "cmd.data.src_reimport.short": "اپ ڈیٹ شدہ فائل دوبارہ درآمد کریں",
  "cmd.view.drawing_set.short": "ڈرائنگ سیٹ",
  "cmd.data.export_ifc.short": "IFC…",

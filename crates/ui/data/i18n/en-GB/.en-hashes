@@ -69,5 +69,8 @@
 "type_dialog.warn.m.volume": "b5ac6b7c",
 "unit_fmt.unit.kg": "88d8a89a",
 "unit_fmt.unit.m": "7eb19209",
-"unit_fmt.unit.t": "85969618"
+"unit_fmt.unit.t": "85969618",
+"e3d.hint.mirror": "e932435e",
+"e3d.hint.mirror_second": "99c94c40",
+"scl.unsupported": "6dc2ccb2"
 }

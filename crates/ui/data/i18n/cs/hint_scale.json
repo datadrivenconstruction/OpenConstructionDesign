@@ -6,5 +6,6 @@
  "hint.scale.second": "Měřítko: vyberte referenční délku · číslo — koeficient · Esc — zrušit",
  "hint.scale.third": "Měřítko: vyberte novou délku · číslo — koeficient · Esc — zrušit",
  "scl.bad_factor": "Koeficient měřítka musí být číslo větší než nula",
- "scl.zero_ref": "Referenční délka je nulová: vyberte bod mimo základní bod"
+ "scl.zero_ref": "Referenční délka je nulová: vyberte bod mimo základní bod",
+ "scl.unsupported": "Měřítko tento druh nezmění; použijte jeho úchyty nebo vlastnosti"
 }

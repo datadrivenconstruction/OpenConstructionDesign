@@ -11,7 +11,7 @@
  "hint.rotate.first": "रोटेट: पहली किरण चुनें · Space — नया केंद्र · Esc — रद्द करें",
  "hint.rotate.second": "रोटेट: दूसरी किरण चुनें · संख्या — कोण · Esc — रद्द करें",
  "hint.mirror.select": "मिरर: तत्व चुनें · Enter — पूर्ण",
- "hint.mirror.pick": "मिरर: अक्ष चुनें — दीवार या रेखा · Esc — रद्द करें",
+ "hint.mirror.pick": "मिरर: अक्ष चुनें, दीवार या रेखा · दो बिंदु: «रेखा से मिरर» का उपयोग करें · Esc: रद्द करें",
  "hint.mirror_draw.select": "मिरर: तत्व चुनें · Enter — पूर्ण",
  "hint.mirror_draw.first": "मिरर: अक्ष का प्रारंभ चुनें · Esc — रद्द करें",
  "hint.mirror_draw.second": "मिरर: अक्ष का अंत चुनें · Esc — रद्द करें",

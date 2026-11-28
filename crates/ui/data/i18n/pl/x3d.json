@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Kliknij linię siatki lub ścianę jako oś albo dwa punkty na płaszczyźnie roboczej · Alt — swobodna oś · Esc wychodzi",
+ "e3d.hint.mirror": "Kliknij linię siatki lub ścianę jako oś · Alt+klik na dwóch punktach płaszczyzny roboczej dla osi dowolnej · Esc kończy",
  "e3d.hint.array": "Kliknij punkt bazowy, potem przesuń lub wpisz: wartość, albo liczbę i wartość (6 2.5; 4;300, gdy krok ma trzy cyfry, bo 4 300 czyta się jako 4300) · Enter stosuje · Esc wychodzi",
  "e3d.err.array_max": "Tablica może zawierać najwyżej 200 umieszczeń.",
  "x3d.op.mirror": "Odbicie lustrzane",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "element już zniknął lub nie można go usunąć",
  "edit3d.del.no_family": "ta kategoria nie ma jeszcze usuwania",
  "edit3d.paste.placed": "Umieszczono {n} kopii przy kursorze",
- "edit3d.paste.offset": "Umieszczono {n} kopii przesuniętych o jeden krok siatki, aby nie zasłaniały oryginałów"
+ "edit3d.paste.offset": "Umieszczono {n} kopii przesuniętych o jeden krok siatki, aby nie zasłaniały oryginałów",
+ "e3d.hint.mirror_second": "Kliknij drugi punkt osi · Esc odrzuca pierwszy punkt"
 }

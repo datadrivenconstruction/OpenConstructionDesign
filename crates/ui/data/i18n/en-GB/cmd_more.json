@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Consistent colours",
  "cmd.view.style_shaded.short": "Shaded with edges",
  "cmd.view.vg_3d.short": "Category visibility in 3D",
- "cmd.view.zoom_sel_3d.short": "Zoom to selection in 3D",
+ "cmd.view.zoom_sel_3d.short": "Frame in 3D",
  "cmd.data.src_reimport.short": "Re-import updated file",
  "cmd.view.drawing_set.short": "Drawing set",
  "cmd.data.export_ifc.short": "IFC…",

@@ -11,7 +11,7 @@
  "hint.rotate.first": "Rotire: alege prima rază · Spațiu — centru nou · Esc — anulare",
  "hint.rotate.second": "Rotire: alege a doua rază · număr — unghi · Esc — anulare",
  "hint.mirror.select": "Oglindă: selectează elementele · Enter — gata",
- "hint.mirror.pick": "Oglindă: alege o axă — perete sau linie · Esc — anulare",
+ "hint.mirror.pick": "Oglindă: alege o axă, perete sau linie · două puncte: folosește „Oglindește după linie” · Esc: anulare",
  "hint.mirror_draw.select": "Oglindă: selectează elementele · Enter — gata",
  "hint.mirror_draw.first": "Oglindă: alege începutul axei · Esc — anulare",
  "hint.mirror_draw.second": "Oglindă: alege sfârșitul axei · Esc — anulare",

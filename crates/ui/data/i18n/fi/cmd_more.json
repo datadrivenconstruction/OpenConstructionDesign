@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Yhtenäiset värit",
  "cmd.view.style_shaded.short": "Varjostettu",
  "cmd.view.vg_3d.short": "Luokkien näkyvyys 3D-näkymässä",
- "cmd.view.zoom_sel_3d.short": "Zoomaa valintaan 3D-näkymässä",
+ "cmd.view.zoom_sel_3d.short": "Rajaa 3D:ssä",
  "cmd.data.src_reimport.short": "Tuo päivitetty tiedosto uudelleen",
  "cmd.view.drawing_set.short": "Piirustussarja",
  "cmd.data.export_ifc.short": "IFC…",

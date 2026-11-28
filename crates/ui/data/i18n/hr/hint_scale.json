@@ -6,5 +6,6 @@
  "hint.scale.second": "Skaliranje: odaberite referentnu duljinu · broj — faktor · Esc — odustani",
  "hint.scale.third": "Skaliranje: odaberite novu duljinu · broj — faktor · Esc — odustani",
  "scl.bad_factor": "Faktor skaliranja mora biti broj veći od nule",
- "scl.zero_ref": "Referentna duljina je nula: odaberite točku udaljenu od početne"
+ "scl.zero_ref": "Referentna duljina je nula: odaberite točku udaljenu od početne",
+ "scl.unsupported": "Skaliranje ne mijenja veličinu ove vrste; koristite njezine ručke ili svojstva"
 }

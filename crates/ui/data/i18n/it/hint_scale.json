@@ -6,5 +6,6 @@
  "hint.scale.second": "Scala: scegli la lunghezza di riferimento · numero — fattore · Esc — annulla",
  "hint.scale.third": "Scala: scegli la nuova lunghezza · numero — fattore · Esc — annulla",
  "scl.bad_factor": "Il fattore di scala deve essere un numero maggiore di zero",
- "scl.zero_ref": "La lunghezza di riferimento è zero: scegli un punto lontano dal punto base"
+ "scl.zero_ref": "La lunghezza di riferimento è zero: scegli un punto lontano dal punto base",
+ "scl.unsupported": "La scala non ridimensiona questo tipo; usa le sue maniglie o le sue proprietà"
 }

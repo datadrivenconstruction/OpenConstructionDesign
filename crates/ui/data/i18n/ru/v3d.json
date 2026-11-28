@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Домашний 3D-вид",
- "cmd.view.zoom_sel_3d": "Показать выбранное в 3D",
+ "cmd.view.zoom_sel_3d": "Кадрировать выбор в 3D",
  "cmd.view.projection": "Перспектива / ортогональная",
  "cmd.view.walk": "Обход и полёт",
  "cmd.view.style_shaded": "Стиль отображения — тонирование с рёбрами",

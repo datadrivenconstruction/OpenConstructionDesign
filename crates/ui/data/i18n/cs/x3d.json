@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Klikněte na osu nebo stěnu jako osu zrcadlení, případně na dva body v pracovní rovině · Alt — volná osa · Esc ukončí",
+ "e3d.hint.mirror": "Klikněte na čáru mřížky nebo zeď jako osu · Alt+klik na dva body pracovní roviny pro volnou osu · Esc ukončí",
  "e3d.hint.array": "Klikněte na základní bod, poté pohybujte nebo zadejte: hodnotu, nebo počet a hodnotu (6 2.5; 4;300, pokud má krok tři číslice, protože 4 300 by se četlo jako 4300) · Enter použije · Esc ukončí",
  "e3d.err.array_max": "Pole může mít nejvýše 200 umístění.",
  "x3d.op.mirror": "Zrcadlit",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "prvek již neexistuje nebo jej nelze smazat",
  "edit3d.del.no_family": "tato kategorie zatím nemá mazání",
  "edit3d.paste.placed": "{n} kopií umístěno na kurzor",
- "edit3d.paste.offset": "{n} kopií umístěno o jeden krok rastru stranou, aby nezakrývaly originály"
+ "edit3d.paste.offset": "{n} kopií umístěno o jeden krok rastru stranou, aby nezakrývaly originály",
+ "e3d.hint.mirror_second": "Klikněte na druhý bod osy · Esc zahodí první bod"
 }

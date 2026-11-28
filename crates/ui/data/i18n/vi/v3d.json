@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Góc nhìn 3D gốc",
- "cmd.view.zoom_sel_3d": "Phóng tới vùng chọn trong 3D",
+ "cmd.view.zoom_sel_3d": "Căn khung vùng chọn trong 3D",
  "cmd.view.projection": "Phối cảnh / trực giao",
  "cmd.view.walk": "Đi bộ và bay",
  "cmd.view.style_shaded": "Kiểu hiển thị — tô bóng có cạnh",

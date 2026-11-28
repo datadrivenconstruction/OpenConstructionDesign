@@ -11,7 +11,7 @@
  "hint.rotate.first": "회전: 첫 번째 기준선 선택 · Space — 새 중심 · Esc — 취소",
  "hint.rotate.second": "회전: 두 번째 기준선 선택 · 숫자 — 각도 · Esc — 취소",
  "hint.mirror.select": "대칭: 요소 선택 · Enter — 완료",
- "hint.mirror.pick": "대칭: 축 선택 — 벽 또는 선 · Esc — 취소",
+ "hint.mirror.pick": "대칭: 축 선택, 벽 또는 선 · 두 점: \"선 대칭\" 사용 · Esc: 취소",
  "hint.mirror_draw.select": "대칭: 요소 선택 · Enter — 완료",
  "hint.mirror_draw.first": "대칭: 축 시작점 선택 · Esc — 취소",
  "hint.mirror_draw.second": "대칭: 축 끝점 선택 · Esc — 취소",

@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Бірыңғай түстер",
  "cmd.view.style_shaded.short": "Көлеңкеленген, жиектермен",
  "cmd.view.vg_3d.short": "3D-дағы санат көрінісі",
- "cmd.view.zoom_sel_3d.short": "3D-да таңдалғанға масштабтау",
+ "cmd.view.zoom_sel_3d.short": "3D кадр",
  "cmd.data.src_reimport.short": "Жаңартылған файлды қайта импорттау",
  "cmd.view.drawing_set.short": "Сызбалар жиыны",
  "cmd.data.export_ifc.short": "IFC…",

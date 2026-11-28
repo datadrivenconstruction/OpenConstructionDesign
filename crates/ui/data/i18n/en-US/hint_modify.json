@@ -11,7 +11,7 @@
  "hint.rotate.first": "Rotate: pick the first ray · Space — new center · Esc — cancel",
  "hint.rotate.second": "Rotate: pick the second ray · number — angle · Esc — cancel",
  "hint.mirror.select": "Mirror: select elements · Enter — done",
- "hint.mirror.pick": "Mirror: pick an axis — wall or line · Esc — cancel",
+ "hint.mirror.pick": "Mirror: pick a wall or line as the axis · for two points use Mirror by line · Esc to cancel",
  "hint.mirror_draw.select": "Mirror: select elements · Enter — done",
  "hint.mirror_draw.first": "Mirror: pick the axis start · Esc — cancel",
  "hint.mirror_draw.second": "Mirror: pick the axis end · Esc — cancel",

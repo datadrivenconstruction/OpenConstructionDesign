@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Clique em uma linha de grade ou em uma parede como eixo, ou em dois pontos no plano de trabalho · Alt — eixo livre · Esc sai",
+ "e3d.hint.mirror": "Clique em uma linha da grade ou em uma parede como eixo · Alt+clique em dois pontos do plano de trabalho para um eixo livre · Esc sai",
  "e3d.hint.array": "Clique no ponto-base e depois mova ou digite: valor, ou quantidade e valor (6 2.5; 4;300 quando o passo tem três dígitos, pois 4 300 é lido como 4300) · Enter aplica · Esc sai",
  "e3d.err.array_max": "Uma matriz aceita no máximo 200 posições.",
  "x3d.op.mirror": "Espelhar",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "o elemento já foi removido ou não pode ser excluído",
  "edit3d.del.no_family": "esta categoria ainda não tem exclusão",
  "edit3d.paste.placed": "{n} cópias colocadas no cursor",
- "edit3d.paste.offset": "{n} cópias colocadas a um passo de grade de distância, para não cobrir os originais"
+ "edit3d.paste.offset": "{n} cópias colocadas a um passo de grade de distância, para não cobrir os originais",
+ "e3d.hint.mirror_second": "Clique no segundo ponto do eixo · Esc descarta o primeiro ponto"
 }

@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Συνεπή χρώματα",
  "cmd.view.style_shaded.short": "Σκιασμένο με ακμές",
  "cmd.view.vg_3d.short": "Ορατότητα κατηγοριών σε 3D",
- "cmd.view.zoom_sel_3d.short": "Ζουμ στην επιλογή σε 3D",
+ "cmd.view.zoom_sel_3d.short": "Κάδρο 3D",
  "cmd.data.src_reimport.short": "Επανεισαγωγή ενημερωμένου αρχείου",
  "cmd.view.drawing_set.short": "Σύνολο σχεδίων",
  "cmd.data.export_ifc.short": "IFC…",

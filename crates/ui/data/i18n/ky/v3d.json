@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "3D негизги көрүнүш",
- "cmd.view.zoom_sel_3d": "3Dде тандалганга жакындатуу",
+ "cmd.view.zoom_sel_3d": "3D-де тандалганды кадрлоо",
  "cmd.view.projection": "Перспектива / ортогоналдык",
  "cmd.view.walk": "Басуу жана учуу",
  "cmd.view.style_shaded": "Визуалдык стиль — четтери менен боелгон",

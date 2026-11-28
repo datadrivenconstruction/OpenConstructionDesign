@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "رنگ‌های یکدست",
  "cmd.view.style_shaded.short": "سایه‌دار با لبه",
  "cmd.view.vg_3d.short": "نمایش دسته در سه‌بعدی",
- "cmd.view.zoom_sel_3d.short": "زوم به انتخاب در سه‌بعدی",
+ "cmd.view.zoom_sel_3d.short": "قاب سه‌بعدی",
  "cmd.data.src_reimport.short": "ورود مجدد فایل به‌روزشده",
  "cmd.view.drawing_set.short": "مجموعه‌ی نقشه",
  "cmd.data.export_ifc.short": "IFC…",

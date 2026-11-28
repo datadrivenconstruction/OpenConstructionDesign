@@ -6,5 +6,6 @@
  "hint.scale.second": "Skaler: velg referanselengde · tall — faktor · Esc — avbryt",
  "hint.scale.third": "Skaler: velg ny lengde · tall — faktor · Esc — avbryt",
  "scl.bad_factor": "Skaleringsfaktoren må være et tall større enn null",
- "scl.zero_ref": "Referanselengden er null: velg et punkt bort fra basispunktet"
+ "scl.zero_ref": "Referanselengden er null: velg et punkt bort fra basispunktet",
+ "scl.unsupported": "Skalering endrer ikke størrelsen på denne typen; bruk håndtakene eller egenskapene"
 }

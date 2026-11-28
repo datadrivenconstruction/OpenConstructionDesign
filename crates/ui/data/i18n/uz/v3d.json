@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "3D bosh ko'rinish",
- "cmd.view.zoom_sel_3d": "3D da tanlovga yaqinlashtirish",
+ "cmd.view.zoom_sel_3d": "3D da tanlovni kadrlash",
  "cmd.view.projection": "Perspektiv / ortografik",
  "cmd.view.walk": "Yurish va uchish",
  "cmd.view.style_shaded": "Vizual uslub — qirralari bilan soyalangan",

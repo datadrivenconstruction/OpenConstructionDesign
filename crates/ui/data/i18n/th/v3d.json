@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "มุมมอง 3 มิติเริ่มต้น",
- "cmd.view.zoom_sel_3d": "ซูมไปยังที่เลือกใน 3 มิติ",
+ "cmd.view.zoom_sel_3d": "จัดเฟรมส่วนที่เลือกใน 3D",
  "cmd.view.projection": "ทัศนียภาพ / ออร์โธกราฟิก",
  "cmd.view.walk": "เดินและบิน",
  "cmd.view.style_shaded": "รูปแบบภาพ — แรเงาพร้อมขอบ",

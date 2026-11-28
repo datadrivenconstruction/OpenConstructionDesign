@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Enhetliga färger",
  "cmd.view.style_shaded.short": "Skuggad med kanter",
  "cmd.view.vg_3d.short": "Kategorisynlighet i 3D",
- "cmd.view.zoom_sel_3d.short": "Zooma till markering i 3D",
+ "cmd.view.zoom_sel_3d.short": "Rama in i 3D",
  "cmd.data.src_reimport.short": "Importera uppdaterad fil igen",
  "cmd.view.drawing_set.short": "Ritningsuppsättning",
  "cmd.data.export_ifc.short": "IFC…",

@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Nhấp đường lưới hoặc tường làm trục, hoặc hai điểm trên mặt làm việc · Alt — trục tự do · Esc thoát",
+ "e3d.hint.mirror": "Nhấp vào đường lưới hoặc tường làm trục · Alt+nhấp hai điểm trên mặt phẳng làm việc để tạo trục tự do · Esc để thoát",
  "e3d.hint.array": "Nhấp điểm gốc, rồi di chuyển hoặc nhập: giá trị, hoặc số lượng và giá trị (6 2.5; 4;300 khi bước có ba chữ số, vì 4 300 được đọc là 4300) · Enter áp dụng · Esc thoát",
  "e3d.err.array_max": "Mảng có tối đa 200 vị trí.",
  "x3d.op.mirror": "Đối xứng",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "cấu kiện đã mất hoặc không thể xóa",
  "edit3d.del.no_family": "danh mục này chưa có lệnh xóa",
  "edit3d.paste.placed": "Đã đặt {n} bản sao tại con trỏ",
- "edit3d.paste.offset": "Đã đặt {n} bản sao lệch một bước lưới để không che bản gốc"
+ "edit3d.paste.offset": "Đã đặt {n} bản sao lệch một bước lưới để không che bản gốc",
+ "e3d.hint.mirror_second": "Nhấp vào điểm thứ hai của trục · Esc bỏ điểm đầu"
 }

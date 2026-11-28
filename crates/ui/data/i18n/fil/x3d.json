@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "I-click ang grid line o pader bilang axis, o dalawang punto sa work plane · Alt — malayang axis · Esc para lumabas",
+ "e3d.hint.mirror": "I-click ang grid line o pader bilang axis · Alt+click sa dalawang punto sa work plane para sa libreng axis · Esc para lumabas",
  "e3d.hint.array": "I-click ang base point, saka ilipat o i-type: value, o count at value (6 2.5; 4;300 kapag may tatlong digit ang step, dahil ang 4 300 ay binabasang 4300) · Enter para ilapat · Esc para lumabas",
  "e3d.err.array_max": "Hanggang 200 placement lang ang array.",
  "x3d.op.mirror": "Salamin",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "wala na ang elemento o hindi ito mabubura",
  "edit3d.del.no_family": "wala pang pambura ang kategoryang ito",
  "edit3d.paste.placed": "{n} na kopyang inilagay sa cursor",
- "edit3d.paste.offset": "{n} na kopya ang inilagay na isang grid step ang layo, para hindi matakpan ang mga orihinal"
+ "edit3d.paste.offset": "{n} na kopya ang inilagay na isang grid step ang layo, para hindi matakpan ang mga orihinal",
+ "e3d.hint.mirror_second": "I-click ang ikalawang punto ng axis · Esc para itapon ang unang punto"
 }

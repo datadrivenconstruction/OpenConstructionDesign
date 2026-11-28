@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Consistente kleuren",
  "cmd.view.style_shaded.short": "Gearceerd met randen",
  "cmd.view.vg_3d.short": "Categoriezichtbaarheid in 3D",
- "cmd.view.zoom_sel_3d.short": "Zoomen naar selectie in 3D",
+ "cmd.view.zoom_sel_3d.short": "Kadreer in 3D",
  "cmd.data.src_reimport.short": "Bijgewerkt bestand opnieuw importeren",
  "cmd.view.drawing_set.short": "Tekenset",
  "cmd.data.export_ifc.short": "IFC…",

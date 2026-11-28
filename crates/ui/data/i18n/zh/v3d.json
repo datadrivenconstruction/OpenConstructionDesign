@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "三维初始视图",
- "cmd.view.zoom_sel_3d": "在三维中缩放至所选",
+ "cmd.view.zoom_sel_3d": "在3D中框选显示所选对象",
  "cmd.view.projection": "透视 / 正交",
  "cmd.view.walk": "漫游与飞行",
  "cmd.view.style_shaded": "视觉样式 — 带边线的着色",

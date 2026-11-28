@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Bir xil ranglar",
  "cmd.view.style_shaded.short": "Qirralari bilan soyalangan",
  "cmd.view.vg_3d.short": "3D da toifalar ko'rinishi",
- "cmd.view.zoom_sel_3d.short": "3D da tanlovga yaqinlashtirish",
+ "cmd.view.zoom_sel_3d.short": "3D kadr",
  "cmd.data.src_reimport.short": "Yangilangan faylni qayta import qilish",
  "cmd.view.drawing_set.short": "Chizmalar to'plami",
  "cmd.data.export_ifc.short": "IFC…",

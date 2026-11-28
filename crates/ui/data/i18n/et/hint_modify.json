@@ -11,7 +11,7 @@
  "hint.rotate.first": "Pööra: vali esimene kiir · tühik — uus keskpunkt · Esc — tühista",
  "hint.rotate.second": "Pööra: vali teine kiir · arv — nurk · Esc — tühista",
  "hint.mirror.select": "Peegelda: vali elemendid · Enter — valmis",
- "hint.mirror.pick": "Peegelda: vali telg — sein või joon · Esc — tühista",
+ "hint.mirror.pick": "Peegelda: vali telg, sein või joon · kaks punkti: kasuta „Peegelda joone järgi“ · Esc: tühista",
  "hint.mirror_draw.select": "Peegelda: vali elemendid · Enter — valmis",
  "hint.mirror_draw.first": "Peegelda: vali telje algus · Esc — tühista",
  "hint.mirror_draw.second": "Peegelda: vali telje lõpp · Esc — tühista",

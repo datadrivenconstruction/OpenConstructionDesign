@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Click a grid line or a wall as the axis, or two points on the work plane · Alt — free axis · Esc exits",
+ "e3d.hint.mirror": "Click a grid line or a wall as the axis · Alt+click two points on the work plane for a free axis · Esc exits",
  "e3d.hint.array": "Click the base point, then move or type: value, or count and value (6 2.5; 4;300 when the step has three digits, since 4 300 reads as 4300) · Enter applies · Esc exits",
  "e3d.err.array_max": "An array takes at most 200 placements.",
  "x3d.op.mirror": "Mirror",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "the element is already gone or cannot be deleted",
  "edit3d.del.no_family": "this category has no delete yet",
  "edit3d.paste.placed": "{n} copies placed at the cursor",
- "edit3d.paste.offset": "{n} copies placed one grid step aside, so they do not cover the originals"
+ "edit3d.paste.offset": "{n} copies placed one grid step aside, so they do not cover the originals",
+ "e3d.hint.mirror_second": "Click the second point of the axis · Esc drops the first point"
 }

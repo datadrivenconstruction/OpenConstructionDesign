@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Початковий 3D-вигляд",
- "cmd.view.zoom_sel_3d": "Масштабувати до виділення у 3D",
+ "cmd.view.zoom_sel_3d": "Кадрувати вибране в 3D",
  "cmd.view.projection": "Перспектива / ортогональна",
  "cmd.view.walk": "Прогулянка та політ",
  "cmd.view.style_shaded": "Візуальний стиль — затінений з ребрами",

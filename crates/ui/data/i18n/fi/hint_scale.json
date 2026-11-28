@@ -6,5 +6,6 @@
  "hint.scale.second": "Mittakaava: valitse vertailupituus · luku — kerroin · Esc — peruuta",
  "hint.scale.third": "Mittakaava: valitse uusi pituus · luku — kerroin · Esc — peruuta",
  "scl.bad_factor": "Mittakaavakertoimen on oltava luku, joka on suurempi kuin nolla",
- "scl.zero_ref": "Vertailupituus on nolla: valitse piste kaukana perustepisteestä"
+ "scl.zero_ref": "Vertailupituus on nolla: valitse piste kaukana perustepisteestä",
+ "scl.unsupported": "Skaalaus ei muuta tämän lajin kokoa; käytä sen kahvoja tai ominaisuuksia"
 }

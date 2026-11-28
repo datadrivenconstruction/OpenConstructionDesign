@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "축으로 그리드선이나 벽을 클릭하거나, 작업 평면의 두 점 클릭 · Alt — 자유 축 · Esc 종료",
+ "e3d.hint.mirror": "축으로 사용할 격자선이나 벽을 클릭 · 자유 축은 작업 평면의 두 점을 Alt+클릭 · Esc로 종료",
  "e3d.hint.array": "기준점을 클릭한 뒤 이동하거나 입력: 값, 또는 개수와 값 (6 2.5; 4;300 — 단계에 숫자가 세 자리일 때, 4 300은 4300으로 읽히므로) · Enter 적용 · Esc 종료",
  "e3d.err.array_max": "배열은 최대 200개 배치까지 가능합니다.",
  "x3d.op.mirror": "대칭",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "요소가 이미 없거나 삭제할 수 없습니다",
  "edit3d.del.no_family": "이 카테고리는 아직 삭제를 지원하지 않습니다",
  "edit3d.paste.placed": "{n}개 사본을 커서 위치에 배치했습니다",
- "edit3d.paste.offset": "{n}개 사본을 그리드 한 칸 옆에 배치해 원본을 가리지 않게 했습니다"
+ "edit3d.paste.offset": "{n}개 사본을 그리드 한 칸 옆에 배치해 원본을 가리지 않게 했습니다",
+ "e3d.hint.mirror_second": "축의 두 번째 점을 클릭 · Esc로 첫 번째 점 취소"
 }

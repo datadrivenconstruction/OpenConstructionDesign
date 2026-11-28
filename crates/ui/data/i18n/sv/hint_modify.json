@@ -11,7 +11,7 @@
  "hint.rotate.first": "Rotera: välj den första strålen · Space — nytt centrum · Esc — avbryt",
  "hint.rotate.second": "Rotera: välj den andra strålen · siffra — vinkel · Esc — avbryt",
  "hint.mirror.select": "Spegla: välj element · Enter — klar",
- "hint.mirror.pick": "Spegla: välj en axel — vägg eller linje · Esc — avbryt",
+ "hint.mirror.pick": "Spegla: välj en axel, vägg eller linje · två punkter: använd ”Spegla kring linje” · Esc: avbryt",
  "hint.mirror_draw.select": "Spegla: välj element · Enter — klar",
  "hint.mirror_draw.first": "Spegla: välj axelns start · Esc — avbryt",
  "hint.mirror_draw.second": "Spegla: välj axelns slut · Esc — avbryt",

@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Ühtlased värvid",
  "cmd.view.style_shaded.short": "Varjutatud servadega",
  "cmd.view.vg_3d.short": "Kategooria nähtavus 3D-s",
- "cmd.view.zoom_sel_3d.short": "Suumi valikule 3D-s",
+ "cmd.view.zoom_sel_3d.short": "Kaader 3D-s",
  "cmd.data.src_reimport.short": "Impordi uuendatud fail uuesti",
  "cmd.view.drawing_set.short": "Jooniste komplekt",
  "cmd.data.export_ifc.short": "IFC…",

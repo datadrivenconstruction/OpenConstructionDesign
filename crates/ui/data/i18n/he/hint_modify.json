@@ -11,7 +11,7 @@
  "hint.rotate.first": "סיבוב: בחר את הקרן הראשונה · רווח — מרכז חדש · Esc — ביטול",
  "hint.rotate.second": "סיבוב: בחר את הקרן השנייה · מספר — זווית · Esc — ביטול",
  "hint.mirror.select": "שיקוף: בחר אלמנטים · Enter — סיום",
- "hint.mirror.pick": "שיקוף: בחר ציר — קיר או קו · Esc — ביטול",
+ "hint.mirror.pick": "שיקוף: בחר ציר, קיר או קו · שתי נקודות: השתמש ב״שיקוף לפי קו״ · Esc: ביטול",
  "hint.mirror_draw.select": "שיקוף: בחר אלמנטים · Enter — סיום",
  "hint.mirror_draw.first": "שיקוף: בחר את תחילת הציר · Esc — ביטול",
  "hint.mirror_draw.second": "שיקוף: בחר את סוף הציר · Esc — ביטול",

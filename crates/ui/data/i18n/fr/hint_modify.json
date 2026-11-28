@@ -11,7 +11,7 @@
  "hint.rotate.first": "Pivoter : choisir le premier rayon · Espace — nouveau centre · Échap — annuler",
  "hint.rotate.second": "Pivoter : choisir le second rayon · nombre — angle · Échap — annuler",
  "hint.mirror.select": "Symétrie : sélectionner les éléments · Entrée — terminer",
- "hint.mirror.pick": "Symétrie : choisir un axe — mur ou ligne · Échap — annuler",
+ "hint.mirror.pick": "Symétrie : choisir un axe, mur ou ligne · deux points : utiliser « Symétrie par ligne » · Échap: annuler",
  "hint.mirror_draw.select": "Symétrie : sélectionner les éléments · Entrée — terminer",
  "hint.mirror_draw.first": "Symétrie : choisir le début de l’axe · Échap — annuler",
  "hint.mirror_draw.second": "Symétrie : choisir la fin de l’axe · Échap — annuler",

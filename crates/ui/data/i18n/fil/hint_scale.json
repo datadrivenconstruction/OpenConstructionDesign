@@ -6,5 +6,6 @@
  "hint.scale.second": "Scale: pumili ng reference length · numero — factor · Esc — kanselahin",
  "hint.scale.third": "Scale: pumili ng bagong haba · numero — factor · Esc — kanselahin",
  "scl.bad_factor": "Dapat numerong higit sa zero ang scale factor",
- "scl.zero_ref": "Zero ang reference length: pumili ng point na malayo sa base"
+ "scl.zero_ref": "Zero ang reference length: pumili ng point na malayo sa base",
+ "scl.unsupported": "Hindi binabago ng Scale ang laki ng uri na ito; gamitin ang mga handle o properties nito"
 }

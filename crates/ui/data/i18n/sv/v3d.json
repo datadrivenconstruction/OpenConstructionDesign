@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "3D-startvy",
- "cmd.view.zoom_sel_3d": "Zooma till markering i 3D",
+ "cmd.view.zoom_sel_3d": "Rama in markeringen i 3D",
  "cmd.view.projection": "Perspektiv / parallellprojektion",
  "cmd.view.walk": "Gå och flyg",
  "cmd.view.style_shaded": "Visuell stil — skuggad med kanter",

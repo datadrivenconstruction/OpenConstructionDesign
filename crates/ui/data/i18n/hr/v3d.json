@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Početni 3D pogled",
- "cmd.view.zoom_sel_3d": "Uvećaj na odabir u 3D",
+ "cmd.view.zoom_sel_3d": "Kadriraj odabir u 3D-u",
  "cmd.view.projection": "Perspektiva / ortogonalno",
  "cmd.view.walk": "Hodanje i letenje",
  "cmd.view.style_shaded": "Vizualni stil — sjenčano s rubovima",

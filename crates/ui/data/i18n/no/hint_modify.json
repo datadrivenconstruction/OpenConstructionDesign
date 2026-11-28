@@ -11,7 +11,7 @@
  "hint.rotate.first": "Roter: velg den første strålen · Mellomrom — nytt senter · Esc — avbryt",
  "hint.rotate.second": "Roter: velg den andre strålen · tall — vinkel · Esc — avbryt",
  "hint.mirror.select": "Speil: velg elementer · Enter — ferdig",
- "hint.mirror.pick": "Speil: velg en akse — vegg eller linje · Esc — avbryt",
+ "hint.mirror.pick": "Speil: velg en akse, vegg eller linje · to punkter: bruk «Speil etter linje» · Esc: avbryt",
  "hint.mirror_draw.select": "Speil: velg elementer · Enter — ferdig",
  "hint.mirror_draw.first": "Speil: velg aksens startpunkt · Esc — avbryt",
  "hint.mirror_draw.second": "Speil: velg aksens sluttpunkt · Esc — avbryt",

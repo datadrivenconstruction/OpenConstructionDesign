@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "عرض ثلاثي الأبعاد الرئيسي",
- "cmd.view.zoom_sel_3d": "تكبير التحديد في ثلاثي الأبعاد",
+ "cmd.view.zoom_sel_3d": "إطار التحديد في 3D",
  "cmd.view.projection": "منظور / تعامدي",
  "cmd.view.walk": "المشي والطيران",
  "cmd.view.style_shaded": "النمط المرئي — مظلل مع الحواف",

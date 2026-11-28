@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Vedere 3D inițială",
- "cmd.view.zoom_sel_3d": "Mărește la selecție în 3D",
+ "cmd.view.zoom_sel_3d": "Încadrează selecția în 3D",
  "cmd.view.projection": "Perspectivă / ortogonal",
  "cmd.view.walk": "Plimbare și zbor",
  "cmd.view.style_shaded": "Stil vizual — umbrit cu muchii",

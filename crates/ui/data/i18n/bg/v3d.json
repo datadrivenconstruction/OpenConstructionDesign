@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Начален 3D изглед",
- "cmd.view.zoom_sel_3d": "Приближи избраното в 3D",
+ "cmd.view.zoom_sel_3d": "Кадриране на избраното в 3D",
  "cmd.view.projection": "Перспективна / ортогонална",
  "cmd.view.walk": "Ходене и полет",
  "cmd.view.style_shaded": "Визуален стил — засенчен с ръбове",

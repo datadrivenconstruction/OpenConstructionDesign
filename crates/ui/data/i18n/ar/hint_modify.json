@@ -11,7 +11,7 @@
  "hint.rotate.first": "تدوير: اختر الشعاع الأول · Space — مركز جديد · Esc — إلغاء",
  "hint.rotate.second": "تدوير: اختر الشعاع الثاني · رقم — الزاوية · Esc — إلغاء",
  "hint.mirror.select": "مرآة: حدد العناصر · Enter — تم",
- "hint.mirror.pick": "مرآة: اختر محوراً — جدار أو خط · Esc — إلغاء",
+ "hint.mirror.pick": "مرآة: اختر محوراً، جدار أو خط · نقطتان: استخدم «مرآة حسب خط» · Esc: إلغاء",
  "hint.mirror_draw.select": "مرآة: حدد العناصر · Enter — تم",
  "hint.mirror_draw.first": "مرآة: اختر بداية المحور · Esc — إلغاء",
  "hint.mirror_draw.second": "مرآة: اختر نهاية المحور · Esc — إلغاء",

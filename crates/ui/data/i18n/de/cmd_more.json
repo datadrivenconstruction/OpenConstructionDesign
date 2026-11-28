@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Einheitliche Farben",
  "cmd.view.style_shaded.short": "Schattiert mit Kanten",
  "cmd.view.vg_3d.short": "Kategoriesichtbarkeit in 3D",
- "cmd.view.zoom_sel_3d.short": "Auf Auswahl in 3D zoomen",
+ "cmd.view.zoom_sel_3d.short": "In 3D einpassen",
  "cmd.data.src_reimport.short": "Aktualisierte Datei neu importieren",
  "cmd.view.drawing_set.short": "Zeichnungssatz",
  "cmd.data.export_ifc.short": "IFC…",

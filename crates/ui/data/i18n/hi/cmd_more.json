@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "एकसमान रंग",
  "cmd.view.style_shaded.short": "किनारों सहित छायांकित",
  "cmd.view.vg_3d.short": "3D में श्रेणी दृश्यता",
- "cmd.view.zoom_sel_3d.short": "3D में चयन पर ज़ूम करें",
+ "cmd.view.zoom_sel_3d.short": "3D फ्रेम",
  "cmd.data.src_reimport.short": "अद्यतन फ़ाइल फिर से आयात करें",
  "cmd.view.drawing_set.short": "ड्रॉइंग सेट",
  "cmd.data.export_ifc.short": "IFC…",

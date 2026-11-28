@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "3D のホームビュー",
- "cmd.view.zoom_sel_3d": "3D で選択にズーム",
+ "cmd.view.zoom_sel_3d": "3Dで選択範囲をフレーミング",
  "cmd.view.projection": "透視図 / 平行投影",
  "cmd.view.walk": "歩行と飛行",
  "cmd.view.style_shaded": "ビジュアルスタイル — エッジ付きシェード",

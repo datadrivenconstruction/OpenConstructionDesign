@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Ensartede farver",
  "cmd.view.style_shaded.short": "Skyggelagt med kanter",
  "cmd.view.vg_3d.short": "Kategoriers synlighed i 3D",
- "cmd.view.zoom_sel_3d.short": "Zoom til valg i 3D",
+ "cmd.view.zoom_sel_3d.short": "Indram i 3D",
  "cmd.data.src_reimport.short": "Importér opdateret fil igen",
  "cmd.view.drawing_set.short": "Tegningssæt",
  "cmd.data.export_ifc.short": "IFC…",

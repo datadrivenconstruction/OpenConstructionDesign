@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Simetri ekseni olarak bir ızgara çizgisine veya duvara ya da çalışma düzleminde iki noktaya tıklayın · Alt — serbest eksen · Esc çıkar",
+ "e3d.hint.mirror": "Eksen olarak bir ızgara çizgisine veya duvara tıklayın · Serbest eksen için çalışma düzleminde iki noktaya Alt+tıklayın · Esc çıkar",
  "e3d.hint.array": "Taban noktasına tıklayın, sonra taşıyın veya yazın: değer, ya da adet ve değer (6 2.5; 4;300 adım üç basamaklıysa, çünkü 4 300 4300 gibi okunur) · Enter uygular · Esc çıkar",
  "e3d.err.array_max": "Dizi en fazla 200 yerleştirme alabilir.",
  "x3d.op.mirror": "Simetri",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "öğe zaten yok ya da silinemez",
  "edit3d.del.no_family": "bu kategori için henüz silme yok",
  "edit3d.paste.placed": "{n} kopya imlece yerleştirildi",
- "edit3d.paste.offset": "{n} kopya bir ızgara adımı kenara yerleştirildi, orijinallerin üstünü kapatmasın diye"
+ "edit3d.paste.offset": "{n} kopya bir ızgara adımı kenara yerleştirildi, orijinallerin üstünü kapatmasın diye",
+ "e3d.hint.mirror_second": "Eksenin ikinci noktasına tıklayın · Esc ilk noktayı bırakır"
 }

@@ -11,7 +11,7 @@
  "hint.rotate.first": "Ruota: scegli la prima semiretta · Spazio — nuovo centro · Esc — annulla",
  "hint.rotate.second": "Ruota: scegli la seconda semiretta · numero — angolo · Esc — annulla",
  "hint.mirror.select": "Specchio: seleziona elementi · Invio — fine",
- "hint.mirror.pick": "Specchio: scegli un asse — muro o linea · Esc — annulla",
+ "hint.mirror.pick": "Specchio: scegli un asse, muro o linea · due punti: usa «Specchio per linea» · Esc: annulla",
  "hint.mirror_draw.select": "Specchio: seleziona elementi · Invio — fine",
  "hint.mirror_draw.first": "Specchio: scegli l'inizio dell'asse · Esc — annulla",
  "hint.mirror_draw.second": "Specchio: scegli la fine dell'asse · Esc — annulla",

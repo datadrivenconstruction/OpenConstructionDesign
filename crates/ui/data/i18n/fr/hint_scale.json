@@ -6,5 +6,6 @@
  "hint.scale.second": "Échelle : choisissez la longueur de référence · nombre — facteur · Échap — annuler",
  "hint.scale.third": "Échelle : choisissez la nouvelle longueur · nombre — facteur · Échap — annuler",
  "scl.bad_factor": "Le facteur d'échelle doit être un nombre supérieur à zéro",
- "scl.zero_ref": "La longueur de référence est nulle : choisissez un point éloigné du point de base"
+ "scl.zero_ref": "La longueur de référence est nulle : choisissez un point éloigné du point de base",
+ "scl.unsupported": "La mise à l'échelle ne redimensionne pas ce type ; utilisez ses poignées ou ses propriétés"
 }

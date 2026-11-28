@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Egységes színek",
  "cmd.view.style_shaded.short": "Árnyalt élekkel",
  "cmd.view.vg_3d.short": "Kategórialáthatóság 3D-ben",
- "cmd.view.zoom_sel_3d.short": "Nagyítás a kijelölésre 3D-ben",
+ "cmd.view.zoom_sel_3d.short": "Kadrír 3D-ben",
  "cmd.data.src_reimport.short": "Frissített fájl újraimportálása",
  "cmd.view.drawing_set.short": "Rajzkészlet",
  "cmd.data.export_ifc.short": "IFC…",

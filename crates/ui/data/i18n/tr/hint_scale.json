@@ -6,5 +6,6 @@
  "hint.scale.second": "Ölçekle: referans uzunluğu seçin · sayı — çarpan · Esc — iptal",
  "hint.scale.third": "Ölçekle: yeni uzunluğu seçin · sayı — çarpan · Esc — iptal",
  "scl.bad_factor": "Ölçek çarpanı sıfırdan büyük bir sayı olmalı",
- "scl.zero_ref": "Referans uzunluğu sıfır: temel noktadan uzak bir nokta seçin"
+ "scl.zero_ref": "Referans uzunluğu sıfır: temel noktadan uzak bir nokta seçin",
+ "scl.unsupported": "Ölçek bu türün boyutunu değiştirmez; tutamaçlarını veya özelliklerini kullanın"
 }

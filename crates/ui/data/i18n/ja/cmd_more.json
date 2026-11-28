@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "一貫した色",
  "cmd.view.style_shaded.short": "エッジ付きシェード",
  "cmd.view.vg_3d.short": "3D でのカテゴリの表示",
- "cmd.view.zoom_sel_3d.short": "3D で選択にズーム",
+ "cmd.view.zoom_sel_3d.short": "3Dフレーム",
  "cmd.data.src_reimport.short": "更新したファイルを再読み込み",
  "cmd.view.drawing_set.short": "図面セット",
  "cmd.data.export_ifc.short": "IFC…",

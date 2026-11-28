@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Hjemvisning 3D",
- "cmd.view.zoom_sel_3d": "Zoom til utvalget i 3D",
+ "cmd.view.zoom_sel_3d": "Innram utvalget i 3D",
  "cmd.view.projection": "Perspektiv / ortogonal",
  "cmd.view.walk": "Gå og fly",
  "cmd.view.style_shaded": "Visuell stil – skyggelagt med kanter",

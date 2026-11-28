@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Home 3D view",
- "cmd.view.zoom_sel_3d": "Zoom to selection in 3D",
+ "cmd.view.zoom_sel_3d": "Frame selection in 3D",
  "cmd.view.projection": "Perspective / orthographic",
  "cmd.view.walk": "Walk and fly",
  "cmd.view.style_shaded": "Visual style — shaded with edges",

@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Couleurs cohérentes",
  "cmd.view.style_shaded.short": "Ombré avec arêtes",
  "cmd.view.vg_3d.short": "Visibilité des catégories en 3D",
- "cmd.view.zoom_sel_3d.short": "Zoom sur la sélection en 3D",
+ "cmd.view.zoom_sel_3d.short": "Cadrer en 3D",
  "cmd.data.src_reimport.short": "Réimporter le fichier mis à jour",
  "cmd.view.drawing_set.short": "Jeu de plans",
  "cmd.data.export_ifc.short": "IFC…",

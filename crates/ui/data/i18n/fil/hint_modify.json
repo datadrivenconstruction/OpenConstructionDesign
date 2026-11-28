@@ -11,7 +11,7 @@
  "hint.rotate.first": "Rotate: piliin ang unang ray · Space — bagong center · Esc — kanselahin",
  "hint.rotate.second": "Rotate: piliin ang pangalawang ray · numero — anggulo · Esc — kanselahin",
  "hint.mirror.select": "Mirror: pumili ng mga elemento · Enter — tapos na",
- "hint.mirror.pick": "Mirror: pumili ng axis — pader o linya · Esc — kanselahin",
+ "hint.mirror.pick": "Mirror: pumili ng axis, pader o linya · dalawang punto: gamitin ang “I-mirror ayon sa linya” · Esc: kanselahin",
  "hint.mirror_draw.select": "Mirror: pumili ng mga elemento · Enter — tapos na",
  "hint.mirror_draw.first": "Mirror: piliin ang simula ng axis · Esc — kanselahin",
  "hint.mirror_draw.second": "Mirror: piliin ang dulo ng axis · Esc — kanselahin",

@@ -11,7 +11,7 @@
  "hint.rotate.first": "Putar: pilih sinar pertama · Spasi — pusat baru · Esc — batal",
  "hint.rotate.second": "Putar: pilih sinar kedua · angka — sudut · Esc — batal",
  "hint.mirror.select": "Cermin: pilih elemen · Enter — selesai",
- "hint.mirror.pick": "Cermin: pilih sumbu — dinding atau garis · Esc — batal",
+ "hint.mirror.pick": "Cermin: pilih sumbu, dinding atau garis · dua titik: gunakan “Cermin dengan garis” · Esc: batal",
  "hint.mirror_draw.select": "Cermin: pilih elemen · Enter — selesai",
  "hint.mirror_draw.first": "Cermin: pilih awal sumbu · Esc — batal",
  "hint.mirror_draw.second": "Cermin: pilih akhir sumbu · Esc — batal",

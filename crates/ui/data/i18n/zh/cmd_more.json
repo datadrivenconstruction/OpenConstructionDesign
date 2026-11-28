@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "一致颜色",
  "cmd.view.style_shaded.short": "带边着色",
  "cmd.view.vg_3d.short": "三维中的类别可见性",
- "cmd.view.zoom_sel_3d.short": "在三维中缩放到所选",
+ "cmd.view.zoom_sel_3d.short": "3D框选显示",
  "cmd.data.src_reimport.short": "重新导入更新的文件",
  "cmd.view.drawing_set.short": "图纸集",
  "cmd.data.export_ifc.short": "IFC…",

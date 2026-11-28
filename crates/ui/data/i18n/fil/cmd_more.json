@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Pare-parehong kulay",
  "cmd.view.style_shaded.short": "May shading",
  "cmd.view.vg_3d.short": "Visibility ng kategorya sa 3D",
- "cmd.view.zoom_sel_3d.short": "I-zoom sa pinili sa 3D",
+ "cmd.view.zoom_sel_3d.short": "I-frame sa 3D",
  "cmd.data.src_reimport.short": "I-import muli ang na-update na file",
  "cmd.view.drawing_set.short": "Set ng drawing",
  "cmd.data.export_ifc.short": "IFC…",

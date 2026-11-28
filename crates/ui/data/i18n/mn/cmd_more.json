@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Тогтвортой өнгө",
  "cmd.view.style_shaded.short": "Сүүдэртэй, контуртай",
  "cmd.view.vg_3d.short": "3D-д ангиллын харагдац",
- "cmd.view.zoom_sel_3d.short": "3D-д сонголтод ойртуулах",
+ "cmd.view.zoom_sel_3d.short": "3D кадр",
  "cmd.data.src_reimport.short": "Шинэчилсэн файлыг дахин импортлох",
  "cmd.view.drawing_set.short": "Зургийн багц",
  "cmd.data.export_ifc.short": "IFC…",

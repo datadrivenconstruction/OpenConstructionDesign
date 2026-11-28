@@ -1557,6 +1557,12 @@ impl Model {
         })
     }
 
+    /// The targets of `ts` a plan scale does not take (a body, a mass, a terrain, a hosted part
+    /// without its host): the whole scale is refused while there is one.
+    pub fn unscalable(&self, ts: &[Target]) -> Vec<Target> {
+        ts.iter().copied().filter(|&t| scalable(&self.db, t, ts).is_err()).collect()
+    }
+
     /// Linear array: `count` instances including the original, no group.
     pub fn array_linear(
         &mut self,

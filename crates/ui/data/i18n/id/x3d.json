@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Klik garis grid atau dinding sebagai sumbu, atau dua titik pada bidang kerja · Alt — sumbu bebas · Esc keluar",
+ "e3d.hint.mirror": "Klik garis grid atau dinding sebagai sumbu · Alt+klik dua titik pada bidang kerja untuk sumbu bebas · Esc keluar",
  "e3d.hint.array": "Klik titik dasar, lalu geser atau ketik: nilai, atau jumlah dan nilai (6 2.5; 4;300 jika langkah memiliki tiga digit, karena 4 300 dibaca sebagai 4300) · Enter menerapkan · Esc keluar",
  "e3d.err.array_max": "Array maksimal 200 penempatan.",
  "x3d.op.mirror": "Cermin",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "elemen sudah hilang atau tidak dapat dihapus",
  "edit3d.del.no_family": "kategori ini belum punya fitur hapus",
  "edit3d.paste.placed": "{n} salinan ditempatkan di kursor",
- "edit3d.paste.offset": "{n} salinan ditempatkan satu langkah grid ke samping, agar tidak menutupi aslinya"
+ "edit3d.paste.offset": "{n} salinan ditempatkan satu langkah grid ke samping, agar tidak menutupi aslinya",
+ "e3d.hint.mirror_second": "Klik titik kedua sumbu · Esc membuang titik pertama"
 }

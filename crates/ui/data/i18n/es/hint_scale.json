@@ -6,5 +6,6 @@
  "hint.scale.second": "Escalar: elija la longitud de referencia · número — factor · Esc — cancelar",
  "hint.scale.third": "Escalar: elija la nueva longitud · número — factor · Esc — cancelar",
  "scl.bad_factor": "El factor de escala debe ser un número mayor que cero",
- "scl.zero_ref": "La longitud de referencia es cero: elija un punto alejado de la base"
+ "scl.zero_ref": "La longitud de referencia es cero: elija un punto alejado de la base",
+ "scl.unsupported": "La escala no cambia el tamaño de este tipo; usa sus tiradores o sus propiedades"
 }

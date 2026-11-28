@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "ألوان متسقة",
  "cmd.view.style_shaded.short": "مظلل مع الحواف",
  "cmd.view.vg_3d.short": "ظهور الفئات في ثلاثي الأبعاد",
- "cmd.view.zoom_sel_3d.short": "تكبير التحديد في ثلاثي الأبعاد",
+ "cmd.view.zoom_sel_3d.short": "إطار 3D",
  "cmd.data.src_reimport.short": "إعادة استيراد الملف المحدَّث",
  "cmd.view.drawing_set.short": "مجموعة المخططات",
  "cmd.data.export_ifc.short": "IFC…",

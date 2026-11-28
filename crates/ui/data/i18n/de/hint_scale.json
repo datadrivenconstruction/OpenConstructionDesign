@@ -6,5 +6,6 @@
  "hint.scale.second": "Skalieren: Bezugslänge wählen · Zahl — Faktor · Esc — abbrechen",
  "hint.scale.third": "Skalieren: neue Länge wählen · Zahl — Faktor · Esc — abbrechen",
  "scl.bad_factor": "Der Skalierungsfaktor muss eine Zahl größer als null sein",
- "scl.zero_ref": "Die Bezugslänge ist null: Wählen Sie einen Punkt abseits des Basispunkts"
+ "scl.zero_ref": "Die Bezugslänge ist null: Wählen Sie einen Punkt abseits des Basispunkts",
+ "scl.unsupported": "Skalieren ändert die Größe dieser Art nicht; Griffe oder Eigenschaften verwenden"
 }

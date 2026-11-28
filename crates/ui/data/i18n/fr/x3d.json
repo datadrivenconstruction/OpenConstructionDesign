@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Cliquez une ligne de trame ou un mur comme axe, ou deux points sur le plan de travail · Alt — axe libre · Échap quitte",
+ "e3d.hint.mirror": "Cliquez sur une ligne de grille ou un mur comme axe · Alt+clic sur deux points du plan de travail pour un axe libre · Échap quitte",
  "e3d.hint.array": "Cliquez le point de base, puis déplacez ou saisissez : valeur, ou nombre et valeur (6 2.5 ; 4;300 quand le pas a trois chiffres, car 4 300 se lit 4300) · Entrée applique · Échap quitte",
  "e3d.err.array_max": "Un réseau comporte au plus 200 positions.",
  "x3d.op.mirror": "Miroir",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "l'élément est déjà supprimé ou ne peut pas l'être",
  "edit3d.del.no_family": "cette catégorie n'a pas encore de suppression",
  "edit3d.paste.placed": "{n} copies placées au curseur",
- "edit3d.paste.offset": "{n} copies placées à un pas de trame de côté, pour ne pas recouvrir les originaux"
+ "edit3d.paste.offset": "{n} copies placées à un pas de trame de côté, pour ne pas recouvrir les originaux",
+ "e3d.hint.mirror_second": "Cliquez sur le second point de l'axe · Échap abandonne le premier point"
 }

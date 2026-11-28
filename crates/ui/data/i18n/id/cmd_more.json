@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Warna konsisten",
  "cmd.view.style_shaded.short": "Diberi bayangan dengan tepi",
  "cmd.view.vg_3d.short": "Visibilitas kategori di 3D",
- "cmd.view.zoom_sel_3d.short": "Zoom ke pilihan di 3D",
+ "cmd.view.zoom_sel_3d.short": "Bingkai 3D",
  "cmd.data.src_reimport.short": "Impor ulang file yang diperbarui",
  "cmd.view.drawing_set.short": "Set gambar",
  "cmd.data.export_ifc.short": "IFC…",

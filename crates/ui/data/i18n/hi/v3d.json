@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "होम 3D दृश्य",
- "cmd.view.zoom_sel_3d": "3D में चयन पर ज़ूम",
+ "cmd.view.zoom_sel_3d": "3D में चयन को फ्रेम करें",
  "cmd.view.projection": "परिप्रेक्ष्य / ऑर्थोग्राफ़िक",
  "cmd.view.walk": "चलना और उड़ना",
  "cmd.view.style_shaded": "दृश्य शैली — किनारों सहित छायांकित",

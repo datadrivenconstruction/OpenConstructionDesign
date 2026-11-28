@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Spójne kolory",
  "cmd.view.style_shaded.short": "Cieniowany z krawędziami",
  "cmd.view.vg_3d.short": "Widoczność kategorii w 3D",
- "cmd.view.zoom_sel_3d.short": "Powiększ do zaznaczenia w 3D",
+ "cmd.view.zoom_sel_3d.short": "Kadr w 3D",
  "cmd.data.src_reimport.short": "Ponownie importuj zaktualizowany plik",
  "cmd.view.drawing_set.short": "Zestaw rysunków",
  "cmd.data.export_ifc.short": "IFC…",

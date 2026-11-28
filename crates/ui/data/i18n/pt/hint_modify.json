@@ -11,7 +11,7 @@
  "hint.rotate.first": "Girar: escolha o primeiro raio · Espaço — novo centro · Esc — cancelar",
  "hint.rotate.second": "Girar: escolha o segundo raio · número — ângulo · Esc — cancelar",
  "hint.mirror.select": "Espelhar: selecione elementos · Enter — concluir",
- "hint.mirror.pick": "Espelhar: escolha um eixo — parede ou linha · Esc — cancelar",
+ "hint.mirror.pick": "Espelhar: escolha um eixo, parede ou linha · dois pontos: use «Espelhar por linha» · Esc: cancelar",
  "hint.mirror_draw.select": "Espelhar: selecione elementos · Enter — concluir",
  "hint.mirror_draw.first": "Espelhar: escolha o início do eixo · Esc — cancelar",
  "hint.mirror_draw.second": "Espelhar: escolha o fim do eixo · Esc — cancelar",

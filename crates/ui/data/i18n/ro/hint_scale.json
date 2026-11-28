@@ -6,5 +6,6 @@
  "hint.scale.second": "Scară: alegeți lungimea de referință · număr — factor · Esc — anulează",
  "hint.scale.third": "Scară: alegeți noua lungime · număr — factor · Esc — anulează",
  "scl.bad_factor": "Factorul de scară trebuie să fie un număr mai mare decât zero",
- "scl.zero_ref": "Lungimea de referință este zero: alegeți un punct departe de bază"
+ "scl.zero_ref": "Lungimea de referință este zero: alegeți un punct departe de bază",
+ "scl.unsupported": "Scalarea nu redimensionează acest tip; folosiți mânerele sau proprietățile lui"
 }

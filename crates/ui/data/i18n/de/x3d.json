@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Klicken Sie auf eine Rasterlinie oder eine Wand als Achse oder auf zwei Punkte in der Arbeitsebene · Alt — freie Achse · Esc beendet",
+ "e3d.hint.mirror": "Rasterlinie oder Wand als Achse anklicken · Alt+Klick auf zwei Punkte der Arbeitsebene für eine freie Achse · Esc beendet",
  "e3d.hint.array": "Klicken Sie auf den Basispunkt, dann bewegen oder eingeben: Wert oder Anzahl und Wert (6 2.5; 4;300, wenn der Schritt drei Stellen hat, da 4 300 als 4300 gelesen wird) · Enter übernimmt · Esc beendet",
  "e3d.err.array_max": "Eine Anordnung umfasst höchstens 200 Platzierungen.",
  "x3d.op.mirror": "Spiegeln",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "das Element ist bereits weg oder kann nicht gelöscht werden",
  "edit3d.del.no_family": "für diese Kategorie gibt es noch kein Löschen",
  "edit3d.paste.placed": "{n} Kopien am Cursor platziert",
- "edit3d.paste.offset": "{n} Kopien um einen Rasterschritt versetzt platziert, damit sie die Originale nicht verdecken"
+ "edit3d.paste.offset": "{n} Kopien um einen Rasterschritt versetzt platziert, damit sie die Originale nicht verdecken",
+ "e3d.hint.mirror_second": "Zweiten Achsenpunkt anklicken · Esc verwirft den ersten Punkt"
 }

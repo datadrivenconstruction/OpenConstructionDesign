@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "일관된 색상",
  "cmd.view.style_shaded.short": "음영 및 모서리",
  "cmd.view.vg_3d.short": "3D 카테고리 가시성",
- "cmd.view.zoom_sel_3d.short": "3D에서 선택 확대",
+ "cmd.view.zoom_sel_3d.short": "3D 맞춤",
  "cmd.data.src_reimport.short": "업데이트된 파일 다시 가져오기",
  "cmd.view.drawing_set.short": "도면 세트",
  "cmd.data.export_ifc.short": "IFC…",

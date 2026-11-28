@@ -4,7 +4,7 @@
 //! scale, offset, trim, extend, split, align) owns the input under `Scope::Moving`, in any view
 //! that gives a plan point. Pick-first and tool-first are the same session: with a selection
 //! the `select` step is skipped. Bridge: `ModTool` commits through the editor itself.
-use crate::editor::Editor;
+use crate::editor::{Editor, Sel};
 use crate::interact::{Btn, Cx, End, Hint, Input, Interaction, Key, Preview, Scope, Step, ToolId, ToolSession};
 use crate::modify_tools::{gate_for, ModTool, Op, Out};
 use crate::status::Severity;
@@ -122,6 +122,17 @@ pub fn start(ed: &mut Editor, op: Op) -> bool {
                 held = kinds;
             }
             Gate::All => {}
+        }
+    }
+    if op == Op::Scale {
+        let of = |s: &Sel| crate::modify_tools::target(*s);
+        let all: Vec<_> = run.iter().filter_map(of).collect();
+        let bad = ed.model.unscalable(&all);
+        if !bad.is_empty() {
+            let named: Vec<Sel> = run.iter().copied().filter(|s| of(s).is_some_and(|t| bad.contains(&t))).collect();
+            let kinds = crate::elem::panel_rule::kinds(ed, &named);
+            ed.refuse(crate::refusals::xform_not_allowed("scl.unsupported", &kinds));
+            return false;
         }
     }
     let mut t = ModTool::new(op, &run);

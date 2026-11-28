@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "3D-startweergave",
- "cmd.view.zoom_sel_3d": "In 3D zoomen naar selectie",
+ "cmd.view.zoom_sel_3d": "Selectie in beeld brengen in 3D",
  "cmd.view.projection": "Perspectief / orthografisch",
  "cmd.view.walk": "Lopen en vliegen",
  "cmd.view.style_shaded": "Visuele stijl — gearceerd met randen",

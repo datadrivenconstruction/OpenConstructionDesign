@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Màu nhất quán",
  "cmd.view.style_shaded.short": "Tô bóng kèm cạnh",
  "cmd.view.vg_3d.short": "Hiển thị loại trong 3D",
- "cmd.view.zoom_sel_3d.short": "Phóng tới vùng chọn trong 3D",
+ "cmd.view.zoom_sel_3d.short": "Căn khung 3D",
  "cmd.data.src_reimport.short": "Nhập lại tệp đã cập nhật",
  "cmd.view.drawing_set.short": "Bộ bản vẽ",
  "cmd.data.export_ifc.short": "IFC…",

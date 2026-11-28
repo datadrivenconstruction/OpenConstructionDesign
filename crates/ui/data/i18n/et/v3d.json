@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Algne 3D-vaade",
- "cmd.view.zoom_sel_3d": "Suumi valikule 3D-s",
+ "cmd.view.zoom_sel_3d": "Kaadreeri valik 3D-s",
  "cmd.view.projection": "Perspektiiv / ortogonaalne",
  "cmd.view.walk": "Kõnni ja lenda",
  "cmd.view.style_shaded": "Visuaalne stiil — varjutatud servadega",

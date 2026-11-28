@@ -6,5 +6,6 @@
  "hint.scale.second": "Skala: wskaż długość odniesienia · liczba — współczynnik · Esc — anuluj",
  "hint.scale.third": "Skala: wskaż nową długość · liczba — współczynnik · Esc — anuluj",
  "scl.bad_factor": "Współczynnik skali musi być liczbą większą od zera",
- "scl.zero_ref": "Długość odniesienia wynosi zero: wskaż punkt z dala od bazy"
+ "scl.zero_ref": "Długość odniesienia wynosi zero: wskaż punkt z dala od bazy",
+ "scl.unsupported": "Skalowanie nie zmienia rozmiaru tego rodzaju; użyj jego uchwytów lub właściwości"
 }

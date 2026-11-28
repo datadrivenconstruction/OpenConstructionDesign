@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "สีสม่ำเสมอ",
  "cmd.view.style_shaded.short": "แรเงาพร้อมขอบ",
  "cmd.view.vg_3d.short": "การมองเห็นหมวดใน 3D",
- "cmd.view.zoom_sel_3d.short": "ซูมไปยังที่เลือกใน 3D",
+ "cmd.view.zoom_sel_3d.short": "เฟรม 3D",
  "cmd.data.src_reimport.short": "นำเข้าไฟล์ที่อัปเดตใหม่",
  "cmd.view.drawing_set.short": "ชุดแบบ",
  "cmd.data.export_ifc.short": "IFC…",

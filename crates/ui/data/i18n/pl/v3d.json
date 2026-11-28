@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Widok początkowy 3D",
- "cmd.view.zoom_sel_3d": "Przybliż do zaznaczenia w 3D",
+ "cmd.view.zoom_sel_3d": "Kadruj zaznaczenie w 3D",
  "cmd.view.projection": "Perspektywa / rzut prostokątny",
  "cmd.view.walk": "Chodzenie i latanie",
  "cmd.view.style_shaded": "Styl wizualny — cieniowany z krawędziami",

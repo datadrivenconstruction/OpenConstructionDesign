@@ -149,7 +149,7 @@ fn own_3d_tools_and_idle_are_not_routed() {
     crate::interact::Interaction::refresh(&mut r.ed);
     assert!(super::live(&r.ed));
     let raised = WorkPlane::level(r.ed.level, 2.0);
-    assert_eq!(super::plane_for(&r.ed, raised).z(), 0.0);
+    assert_eq!(super::plane_for(&r.ed, raised, None).z(), 0.0);
 }
 
 /// The scene of the editor's model, so 3D picks meet its bodies.
@@ -224,4 +224,46 @@ fn ribbon_component_stands_on_the_face_clicked_in_3d() {
         .unwrap();
     assert!((x - 2.0).abs() < 0.05 && (y - 2.0).abs() < 0.05, "the point on the face, not the level plane behind it: {x}, {y}");
     assert!(slab.is_some(), "hosted by the floor clicked");
+}
+
+/// Move in 3D on a raised element: the first point is the one seen on the element and the
+/// second click lands on the horizontal plane through it, so the shift is what the cursor
+/// shows, not the level-plane parallax.
+#[test]
+fn move_in_3d_points_on_the_height_of_the_element() {
+    use crate::editor::{bodies::BodyKind, Sel};
+    use ddc_model::{BeamJoin, BeamSpec, Just};
+    let mut r = Rig::new();
+    let mt = r.ed.model.add_catalog_member_type("R 400x400").unwrap();
+    let id = r
+        .ed
+        .model
+        .add_beam(&BeamSpec {
+            level: r.ed.level,
+            member_type: mt,
+            a: (0.0, 0.0, 4.8),
+            b: (6.0, 0.0, 4.8),
+            bulge: 0.0,
+            yjust: Just::Center,
+            zjust: Just::Center,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::default(),
+            join_end: BeamJoin::default(),
+        })
+        .unwrap();
+    r.ed.reload().unwrap();
+    r.scene = crate::edit3d::scene3d::compose(&mut r.ed).0;
+    r.frame(vec![]);
+    r.ed.selection = vec![Sel::Body(BodyKind::Beam, id)];
+    assert!(crate::interact::sessions::modify::start(&mut r.ed, crate::modify_tools::Op::Move));
+    r.frame(vec![]);
+    let (a, b) = (r.screen(1.0, 0.0, 4.8), r.screen(3.0, 0.0, 4.8));
+    r.click(a);
+    assert!(super::points(&r.ed) > 0, "the first point is set");
+    r.click(b);
+    let moved = r.ed.model.beam(id).unwrap();
+    assert!((moved.a.0 - 2.0).abs() < 0.35 && moved.a.1.abs() < 0.35, "{:?}", moved.a);
+    assert!((moved.a.2 - 4.8).abs() < 1e-6, "height kept: {:?}", moved.a);
 }

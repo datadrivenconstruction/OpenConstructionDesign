@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Узгоджені кольори",
  "cmd.view.style_shaded.short": "Із затінням і ребрами",
  "cmd.view.vg_3d.short": "Видимість категорій у 3D",
- "cmd.view.zoom_sel_3d.short": "Масштабувати до вибірки в 3D",
+ "cmd.view.zoom_sel_3d.short": "Кадр у 3D",
  "cmd.data.src_reimport.short": "Повторно імпортувати оновлений файл",
  "cmd.view.drawing_set.short": "Комплект креслень",
  "cmd.data.export_ifc.short": "IFC…",

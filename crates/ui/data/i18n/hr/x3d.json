@@ -1,5 +1,5 @@
 {
- "e3d.hint.mirror": "Kliknite liniju mreže ili zid kao os, ili dvije točke na radnoj ravnini · Alt — slobodna os · Esc izlazi",
+ "e3d.hint.mirror": "Kliknite liniju mreže ili zid kao os · Alt+klik na dvije točke radne ravnine za slobodnu os · Esc izlazi",
  "e3d.hint.array": "Kliknite osnovnu točku, zatim pomaknite ili upišite: vrijednost, ili broj i vrijednost (6 2.5; 4;300 kada korak ima tri znamenke, jer se 4 300 čita kao 4300) · Enter primjenjuje · Esc izlazi",
  "e3d.err.array_max": "Niz može imati najviše 200 postavljanja.",
  "x3d.op.mirror": "Zrcali",
@@ -28,5 +28,6 @@
  "edit3d.del.nothing": "element je već nestao ili se ne može izbrisati",
  "edit3d.del.no_family": "ova kategorija još nema brisanje",
  "edit3d.paste.placed": "{n} kopija postavljeno na kursor",
- "edit3d.paste.offset": "{n} kopija postavljeno je korak mreže u stranu, pa ne prekrivaju originale"
+ "edit3d.paste.offset": "{n} kopija postavljeno je korak mreže u stranu, pa ne prekrivaju originale",
+ "e3d.hint.mirror_second": "Kliknite drugu točku osi · Esc odbacuje prvu točku"
 }

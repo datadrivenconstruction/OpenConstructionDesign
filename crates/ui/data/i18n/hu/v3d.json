@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Kezdő 3D-nézet",
- "cmd.view.zoom_sel_3d": "Nagyítás a kijelölésre 3D-ben",
+ "cmd.view.zoom_sel_3d": "Kijelölés kadrírozása 3D-ben",
  "cmd.view.projection": "Perspektivikus / merőleges",
  "cmd.view.walk": "Séta és repülés",
  "cmd.view.style_shaded": "Vizuális stílus — árnyalt élekkel",

@@ -6,5 +6,6 @@
  "hint.scale.second": "Skala: pilih panjang referensi · angka — faktor · Esc — batal",
  "hint.scale.third": "Skala: pilih panjang baru · angka — faktor · Esc — batal",
  "scl.bad_factor": "Faktor skala harus angka lebih dari nol",
- "scl.zero_ref": "Panjang referensi nol: pilih titik yang jauh dari dasar"
+ "scl.zero_ref": "Panjang referensi nol: pilih titik yang jauh dari dasar",
+ "scl.unsupported": "Skala tidak mengubah ukuran jenis ini; gunakan handle atau propertinya"
 }

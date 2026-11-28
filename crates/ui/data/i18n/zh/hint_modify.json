@@ -11,7 +11,7 @@
  "hint.rotate.first": "旋转：选取第一条射线 · 空格 — 新中心 · Esc — 取消",
  "hint.rotate.second": "旋转：选取第二条射线 · 数字 — 角度 · Esc — 取消",
  "hint.mirror.select": "镜像：选择构件 · Enter — 完成",
- "hint.mirror.pick": "镜像：选取轴线 — 墙或线 · Esc — 取消",
+ "hint.mirror.pick": "镜像：选取轴线，墙或线 · 两点：使用“按线镜像” · Esc: 取消",
  "hint.mirror_draw.select": "镜像：选择构件 · Enter — 完成",
  "hint.mirror_draw.first": "镜像：选取轴线起点 · Esc — 取消",
  "hint.mirror_draw.second": "镜像：选取轴线终点 · Esc — 取消",

@@ -231,6 +231,8 @@ pub struct Edit3d {
     /// position of the last move sent to it.
     plan_tool: Option<create::Kind>,
     plan_last: Option<[f32; 2]>,
+    /// Model elevation of the first point of the running modify session (move, rotate…).
+    plan_z: Option<f64>,
     /// Picks of the attach and join/cut tools.
     host: host3d::State,
 }
@@ -690,7 +692,7 @@ impl Edit3d {
             .input(|i| i.pointer.hover_pos())
             .filter(|p| rect.contains(*p) && ui.rect_contains_pointer(rect));
         let z0 = ed.elevation;
-        let ad = adapter(&view.camera, rect, z0, &plan_route::plane_for(ed, self.plane));
+        let ad = adapter(&view.camera, rect, z0, &plan_route::plane_for(ed, self.plane, self.plan_z));
         self.pointer = pointer.map(|p| crate::interact::ViewAdapter::pointer(&ad, [p.x, p.y]));
 
         // Tab cycles candidates in place; moving the cursor resets that first
@@ -1334,12 +1336,34 @@ impl Edit3d {
             Tool::Select if routed => {
                 if let Some(p) = self.pointer {
                     let placing = matches!(ed.ix.scope().kind(), crate::interact::ScopeKind::Placing);
-                    let face = ray.as_ref().filter(|_| placing).and_then(|r| {
+                    let n0 = plan_route::points(ed);
+                    let first = n0 == 0 && matches!(ed.ix.scope().kind(), crate::interact::ScopeKind::Moving);
+                    let face = ray.as_ref().filter(|_| placing || first).and_then(|r| {
                         let hits = bodies.hits_in(scene, r, if pending { &exact } else { &q });
                         hits.into_iter().filter(|h| h.target.cat != Cat::Room).min_by(|a, b| a.t.total_cmp(&b.t))
                     });
-                    let p = plan_route::on_face(p, face.map(|h| face_of(&h, z0)));
+                    let p = if first {
+                        plan_route::at_height(p, face.map(|h| face_of(&h, z0).0))
+                    } else {
+                        plan_route::on_face(p, face.map(|h| face_of(&h, z0)))
+                    };
+                    let base = p.plane.origin.z;
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
+                    if click && first && plan_route::points(ed) > 0 {
+                        self.plan_z = Some(base);
+                    }
+                }
+                // the selection's ghost at the cursor, and for a move the vector with its length
+                if let Some((ts, x, vector)) = plan_route::ghost(ed, z0, self.plan_z) {
+                    let idx: Vec<usize> = ts.iter().filter_map(|t| bodies.of(*t)).collect();
+                    mirror_array::draw_ghost(&painter, &cam, bodies, scene, &idx, &[x], ov.preview);
+                    if let Some((a, b, len)) = vector {
+                        paint::dashed(&painter, &cam, a, b, Stroke::new(1.5, ov.snap));
+                        if let Some(m) = cam.to_screen((a + b) * 0.5) {
+                            let txt = fmt_len(len, ed);
+                            paint::label(&painter, m + Vec2::new(12.0, -18.0), &txt, fg, bg, Some(ov.snap));
+                        }
+                    }
                 }
                 crate::tools::options_3d(ui, under_bar(ui.ctx(), rect), ed, view.dark);
             }
@@ -1506,7 +1530,7 @@ impl Edit3d {
         let prims = ed.preview_prims();
         if !prims.0.is_empty() {
             let units = ed.tool.units;
-            let ad = adapter(&view.camera, rect, z0, &plan_route::plane_for(ed, self.plane));
+            let ad = adapter(&view.camera, rect, z0, &plan_route::plane_for(ed, self.plane, self.plan_z));
             let draws = crate::interact::preview::draws(&prims.0, &ad);
             crate::overlay::paint_preview(&painter, &draws, ov, &|v| {
                 crate::units::display_length(v, units)
@@ -1525,7 +1549,12 @@ impl Edit3d {
         if let (Some(t), Some(p), None) = (&self.typing, pointer, &self.edit_dim) {
             paint::input_box(&painter, p, t, ov);
         }
-        let hint = self.t(&format!("e3d.hint.{}", self.tool.key()));
+        let hint_key = if self.tool == Tool::Mirror && self.ma.has_point() {
+            "e3d.hint.mirror_second".to_string()
+        } else {
+            format!("e3d.hint.{}", self.tool.key())
+        };
+        let hint = self.t(&hint_key);
         if self.tool != Tool::Select || self.gizmo {
             paint::note(
                 &painter,

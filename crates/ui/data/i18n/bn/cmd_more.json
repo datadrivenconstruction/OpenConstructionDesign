@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "একরকম রং",
  "cmd.view.style_shaded.short": "প্রান্তসহ ছায়াযুক্ত",
  "cmd.view.vg_3d.short": "৩D-তে বিভাগের দৃশ্যমানতা",
- "cmd.view.zoom_sel_3d.short": "৩D-তে নির্বাচনে জুম",
+ "cmd.view.zoom_sel_3d.short": "3D ফ্রেম",
  "cmd.data.src_reimport.short": "আপডেট ফাইল আবার আমদানি",
  "cmd.view.drawing_set.short": "ড্রয়িং সেট",
  "cmd.data.export_ifc.short": "IFC…",

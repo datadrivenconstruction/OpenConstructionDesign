@@ -11,7 +11,7 @@
  "hint.rotate.first": "Draaien: kies de eerste straal · Spatie — nieuw middelpunt · Esc — annuleren",
  "hint.rotate.second": "Draaien: kies de tweede straal · getal — hoek · Esc — annuleren",
  "hint.mirror.select": "Spiegelen: selecteer elementen · Enter — klaar",
- "hint.mirror.pick": "Spiegelen: kies een as — wand of lijn · Esc — annuleren",
+ "hint.mirror.pick": "Spiegelen: kies een as, wand of lijn · twee punten: gebruik “Spiegelen op lijn” · Esc: annuleren",
  "hint.mirror_draw.select": "Spiegelen: selecteer elementen · Enter — klaar",
  "hint.mirror_draw.first": "Spiegelen: kies het begin van de as · Esc — annuleren",
  "hint.mirror_draw.second": "Spiegelen: kies het eind van de as · Esc — annuleren",

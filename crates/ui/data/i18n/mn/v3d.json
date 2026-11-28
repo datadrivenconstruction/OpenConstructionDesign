@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "3D анхны харагдац",
- "cmd.view.zoom_sel_3d": "3D-д сонголтод ойртуулах",
+ "cmd.view.zoom_sel_3d": "3D-д сонголтыг кадрлах",
  "cmd.view.projection": "Перспектив / ортографик",
  "cmd.view.walk": "Алхах ба нисэх",
  "cmd.view.style_shaded": "Харагдацын хэв маяг — ирмэгтэй сүүдэрлэсэн",

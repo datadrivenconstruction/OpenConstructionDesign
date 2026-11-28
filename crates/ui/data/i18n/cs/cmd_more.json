@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Jednotné barvy",
  "cmd.view.style_shaded.short": "Stínovaný s hranami",
  "cmd.view.vg_3d.short": "Viditelnost kategorií ve 3D",
- "cmd.view.zoom_sel_3d.short": "Přiblížit na výběr ve 3D",
+ "cmd.view.zoom_sel_3d.short": "Rám ve 3D",
  "cmd.data.src_reimport.short": "Znovu importovat aktualizovaný soubor",
  "cmd.view.drawing_set.short": "Sada výkresů",
  "cmd.data.export_ifc.short": "IFC…",

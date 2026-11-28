@@ -11,7 +11,7 @@
  "hint.rotate.first": "หมุน: เลือกเส้นแรก · Space — จุดศูนย์กลางใหม่ · Esc — ยกเลิก",
  "hint.rotate.second": "หมุน: เลือกเส้นที่สอง · ตัวเลข — มุม · Esc — ยกเลิก",
  "hint.mirror.select": "สะท้อน: เลือกส่วนประกอบ · Enter — เสร็จ",
- "hint.mirror.pick": "สะท้อน: เลือกแกน — ผนังหรือเส้น · Esc — ยกเลิก",
+ "hint.mirror.pick": "สะท้อน: เลือกแกน, ผนังหรือเส้น · สองจุด: ใช้ “สะท้อนตามเส้น” · Esc: ยกเลิก",
  "hint.mirror_draw.select": "สะท้อน: เลือกส่วนประกอบ · Enter — เสร็จ",
  "hint.mirror_draw.first": "สะท้อน: เลือกจุดเริ่มของแกน · Esc — ยกเลิก",
  "hint.mirror_draw.second": "สะท้อน: เลือกจุดปลายของแกน · Esc — ยกเลิก",

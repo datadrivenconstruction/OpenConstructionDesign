@@ -12,6 +12,7 @@ use super::Key3;
 use crate::editor::Editor;
 use crate::interact::{Btn, Feat, HostHit, Input, Interaction, Key, Mods, Pointer, Scope, ScopeKind, Target};
 use ddc_geom::V3;
+use ddc_render::glam::Vec3;
 
 /// Plan tool of a 3D creation kind (hotkey of the ribbon).
 pub fn hotkey(k: Kind) -> &'static str {
@@ -43,13 +44,59 @@ pub fn takes_pointer(ed: &Editor) -> bool {
     live(ed) && !crate::interact::sessions::modify::tool(ed).is_some_and(|t| t.selecting)
 }
 
-/// Work plane a live plan tool points on: the active level, whatever plane 3D tools use.
-pub fn plane_for(ed: &Editor, own: WorkPlane) -> WorkPlane {
+/// Work plane a live plan tool points on: the active level, whatever plane 3D tools use. A
+/// modify session past its first point points on the horizontal plane through that point
+/// (`base_z`, model elevation), so a click above the level lands where the cursor is.
+pub fn plane_for(ed: &Editor, own: WorkPlane, base_z: Option<f64>) -> WorkPlane {
     if live(ed) {
-        WorkPlane::level(ed.level, 0.0)
+        let z = base_z.filter(|_| points(ed) > 0).map_or(0.0, |z| z - ed.elevation);
+        WorkPlane::level(ed.level, z as f32)
     } else {
         own
     }
+}
+
+/// What the running move, copy, rotate or draw-mirror session would do with its selection at
+/// the cursor, for the 3D ghost: the picked targets, the transform in scene coordinates (`z0` is
+/// the active level's elevation) and, for a move, the vector line with its length.
+pub fn ghost(ed: &Editor, z0: f64, base_z: Option<f64>) -> Option<(Vec<super::pick::Target>, super::xform::Xform, Option<(Vec3, Vec3, f32)>)> {
+    use crate::modify_tools::Op;
+    use super::xform::Xform;
+    let t = crate::interact::sessions::modify::tool(ed).filter(|t| !t.selecting)?;
+    let ts: Vec<_> = t.targets.iter().filter_map(|s| super::pick::Target::from_sel(*s)).collect();
+    let apply = t.xf(ed)?;
+    let zs = (base_z.unwrap_or(z0) - z0) as f32;
+    let at = |p: ddc_geom::V2| Vec3::new(p.x as f32, p.y as f32, zs);
+    let o = ddc_geom::v2(0.0, 0.0);
+    let x = match (t.op, t.pts.as_slice()) {
+        (Op::Move | Op::Copy, [p0]) => {
+            let d = apply(o) - o;
+            let (a, b) = (at(*p0), at(*p0 + d));
+            return Some((ts, Xform::Move(Vec3::new(d.x as f32, d.y as f32, 0.0)), Some((a, b, d.len() as f32))));
+        }
+        (Op::Rotate, [c, _]) => {
+            let u = apply(*c + ddc_geom::v2(1.0, 0.0)) - apply(*c);
+            Xform::Rotate { pivot: at(*c), axis: Vec3::Z, angle: u.y.atan2(u.x) as f32 }
+        }
+        (Op::MirrorDraw, [a]) => Xform::Mirror { a: at(*a), b: at(t.cursor) },
+        _ => return None,
+    };
+    Some((ts, x, None))
+}
+
+/// Points the running modify session has collected.
+pub fn points(ed: &Editor) -> usize {
+    crate::interact::sessions::modify::tool(ed).map_or(0, |t| t.pts.len())
+}
+
+/// A pointer for the first point of a modify session: its work plane runs through the point of
+/// the element under the ray (model coordinates), so the plan point is the one seen, not the
+/// level-plane point behind it.
+pub fn at_height(mut p: Pointer, hit: Option<V3>) -> Pointer {
+    if let (Some(at), true) = (hit, p.plane.is_horizontal()) {
+        p.plane.origin = at;
+    }
+    p
 }
 
 /// A placing tool points at the face under the ray (model point, normal facing the ray, the

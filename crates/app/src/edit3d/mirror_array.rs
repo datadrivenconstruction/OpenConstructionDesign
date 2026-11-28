@@ -106,6 +106,11 @@ impl State {
         self.bar = None;
     }
 
+    /// The first point is placed.
+    pub fn has_point(&self) -> bool {
+        !self.pts.is_empty()
+    }
+
     /// Esc: forget the first point or the typed text; false when there was nothing.
     pub fn clear_points(&mut self) -> bool {
         let had = !self.pts.is_empty() || !self.val.is_empty();
@@ -605,7 +610,7 @@ fn seg_dist_px(p: Pos2, a: Pos2, b: Pos2) -> f32 {
 
 // ---- ghost ----
 
-fn draw_ghost(
+pub(super) fn draw_ghost(
     painter: &egui::Painter,
     cam: &Cam,
     bodies: &mut Bodies,

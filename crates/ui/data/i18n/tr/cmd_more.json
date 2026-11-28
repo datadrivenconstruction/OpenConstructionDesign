@@ -18,7 +18,7 @@
  "cmd.view.style_consistent.short": "Tutarlı renkler",
  "cmd.view.style_shaded.short": "Kenarlı gölgeli",
  "cmd.view.vg_3d.short": "3D'de kategori görünürlüğü",
- "cmd.view.zoom_sel_3d.short": "3D'de seçime yakınlaş",
+ "cmd.view.zoom_sel_3d.short": "3D'de çerçevele",
  "cmd.data.src_reimport.short": "Güncellenmiş dosyayı yeniden içe aktar",
  "cmd.view.drawing_set.short": "Çizim takımı",
  "cmd.data.export_ifc.short": "IFC…",

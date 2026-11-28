@@ -11,7 +11,7 @@
  "hint.rotate.first": "Forgatás: válassza ki az első sugarat · Szóköz — új középpont · Esc — mégse",
  "hint.rotate.second": "Forgatás: válassza ki a második sugarat · szám — szög · Esc — mégse",
  "hint.mirror.select": "Tükrözés: jelölje ki az elemeket · Enter — kész",
- "hint.mirror.pick": "Tükrözés: válasszon tengelyt — fal vagy vonal · Esc — mégse",
+ "hint.mirror.pick": "Tükrözés: válasszon tengelyt, fal vagy vonal · két pont: használja a „Tükrözés vonallal” parancsot · Esc: mégse",
  "hint.mirror_draw.select": "Tükrözés: jelölje ki az elemeket · Enter — kész",
  "hint.mirror_draw.first": "Tükrözés: válassza ki a tengely kezdőpontját · Esc — mégse",
  "hint.mirror_draw.second": "Tükrözés: válassza ki a tengely végpontját · Esc — mégse",

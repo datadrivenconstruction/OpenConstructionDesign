@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "Výchozí 3D pohled",
- "cmd.view.zoom_sel_3d": "Přiblížit na výběr ve 3D",
+ "cmd.view.zoom_sel_3d": "Zarámovat výběr ve 3D",
  "cmd.view.projection": "Perspektiva / ortogonální",
  "cmd.view.walk": "Chůze a let",
  "cmd.view.style_shaded": "Vizuální styl — stínovaný s hranami",

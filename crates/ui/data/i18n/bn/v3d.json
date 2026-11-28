@@ -1,6 +1,6 @@
 {
  "cmd.view.home_3d": "হোম 3D ভিউ",
- "cmd.view.zoom_sel_3d": "3D-তে নির্বাচনে জুম",
+ "cmd.view.zoom_sel_3d": "3D-তে নির্বাচন ফ্রেম করুন",
  "cmd.view.projection": "পার্সপেকটিভ / অর্থোগ্রাফিক",
  "cmd.view.walk": "হাঁটা ও উড়া",
  "cmd.view.style_shaded": "ভিজ্যুয়াল স্টাইল — কিনারাসহ ছায়াযুক্ত",

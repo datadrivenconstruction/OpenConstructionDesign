@@ -11,7 +11,7 @@
  "hint.rotate.first": "回転: 1本目の線を指定 · Space — 新しい中心 · Esc — キャンセル",
  "hint.rotate.second": "回転: 2本目の線を指定 · 数値 — 角度 · Esc — キャンセル",
  "hint.mirror.select": "鏡像: 要素を選択 · Enter — 完了",
- "hint.mirror.pick": "鏡像: 軸を指定 — 壁または線 · Esc — キャンセル",
+ "hint.mirror.pick": "鏡像: 軸を指定、壁または線 · 2点指定: 「線で鏡像」を使用 · Esc: キャンセル",
  "hint.mirror_draw.select": "鏡像: 要素を選択 · Enter — 完了",
  "hint.mirror_draw.first": "鏡像: 軸の始点を指定 · Esc — キャンセル",
  "hint.mirror_draw.second": "鏡像: 軸の終点を指定 · Esc — キャンセル",

@@ -11,7 +11,7 @@
  "hint.rotate.first": "Obróć: wskaż pierwszy promień · Spacja — nowy środek · Esc — anuluj",
  "hint.rotate.second": "Obróć: wskaż drugi promień · liczba — kąt · Esc — anuluj",
  "hint.mirror.select": "Odbicie: zaznacz elementy · Enter — gotowe",
- "hint.mirror.pick": "Odbicie: wskaż oś — ścianę lub linię · Esc — anuluj",
+ "hint.mirror.pick": "Odbicie: wskaż oś, ścianę lub linię · dwa punkty: użyj „Odbij względem linii” · Esc: anuluj",
  "hint.mirror_draw.select": "Odbicie: zaznacz elementy · Enter — gotowe",
  "hint.mirror_draw.first": "Odbicie: wskaż początek osi · Esc — anuluj",
  "hint.mirror_draw.second": "Odbicie: wskaż koniec osi · Esc — anuluj",

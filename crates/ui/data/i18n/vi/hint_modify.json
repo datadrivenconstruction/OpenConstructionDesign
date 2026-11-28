@@ -11,7 +11,7 @@
  "hint.rotate.first": "Xoay: chọn tia thứ nhất · Space — tâm mới · Esc — hủy",
  "hint.rotate.second": "Xoay: chọn tia thứ hai · số — góc · Esc — hủy",
  "hint.mirror.select": "Đối xứng: chọn phần tử · Enter — xong",
- "hint.mirror.pick": "Đối xứng: chọn trục — tường hoặc đường · Esc — hủy",
+ "hint.mirror.pick": "Đối xứng: chọn trục, tường hoặc đường · hai điểm: dùng “Đối xứng theo đường” · Esc: hủy",
  "hint.mirror_draw.select": "Đối xứng: chọn phần tử · Enter — xong",
  "hint.mirror_draw.first": "Đối xứng: chọn điểm đầu của trục · Esc — hủy",
  "hint.mirror_draw.second": "Đối xứng: chọn điểm cuối của trục · Esc — hủy",
