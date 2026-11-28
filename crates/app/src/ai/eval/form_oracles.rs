@@ -287,7 +287,10 @@ impl Oracle for Form {
                 // elements: members, walls and solids (a masonry or cast tower), any other point on its own
                 let mut elems: Vec<Vec<P3>> = f.members.iter().map(|m| vec![m.a, m.b]).collect();
                 let ends: Vec<P3> = elems.iter().flatten().copied().collect();
-                elems.extend(f.points.iter().filter(|p| !ends.contains(*p)).map(|p| vec![*p]));
+                // a solid counts by its mesh: its box corner stands off a round body (4 m ring, 5.7 m corner)
+                let boxes: std::collections::HashSet<[u64; 3]> = f.box_pts.iter().map(|p| p.map(f64::to_bits)).collect();
+                let boxed = |p: &P3| boxes.contains(&p.map(f64::to_bits));
+                elems.extend(f.points.iter().filter(|p| !ends.contains(*p) && !boxed(p)).map(|p| vec![*p]));
                 elems.extend(f.masses.iter().cloned());
                 let bands = num(p, "bands").unwrap_or(10.0) as usize;
                 // radii about the tower's own axis, not the centre of everything around it

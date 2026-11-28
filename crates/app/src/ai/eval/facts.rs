@@ -184,6 +184,8 @@ pub struct Facts {
     pub walls: Vec<(String, String)>,
     /// Every point of the structure: member ends, shell nodes and solid box corners (no mep points).
     pub points: Vec<P3>,
+    /// The solid box corners among `points`: off the body of a round solid, whose mesh is in `masses`.
+    pub box_pts: Vec<P3>,
     /// Gridshell nodes only.
     pub shell_pts: Vec<P3>,
     /// Walls and solids, one group of points per element: a wall's ends at its foot and head,
@@ -500,8 +502,9 @@ impl Facts {
                 let sql = "SELECT q.x0, q.y0, q.z0, q.x1, q.y1, q.z1 FROM solid_qty q JOIN solid s ON s.id = q.solid \
                            WHERE s.void = 0 AND q.error IS NULL";
                 for b in rows(db, sql, |r| (0..6usize).map(|i| r.get::<_, f64>(i)).collect::<rusqlite::Result<Vec<f64>>>())? {
-                    f.points.extend([[b[0], b[1], b[2]], [b[3], b[4], b[5]]]);
+                    f.box_pts.extend([[b[0], b[1], b[2]], [b[3], b[4], b[5]]]);
                 }
+                f.points.extend(f.box_pts.iter().copied());
             }
         }
         if f.has("freeform") {
