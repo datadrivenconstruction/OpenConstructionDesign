@@ -1,0 +1,61 @@
+name: ifc-validate
+on:
+  push:
+    branches: [main]
+    paths: ["crates/io/src/ifc/**", "crates/cli/**", "examples/**", "tools/validate_ifc.py", ".github/workflows/ifc-validate.yml"]
+  pull_request:
+    paths: ["crates/io/src/ifc/**", "crates/cli/**", "examples/**", "tools/validate_ifc.py", ".github/workflows/ifc-validate.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ifc-validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+
+jobs:
+  validate:
+    name: IFC exports against an independent validator
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ifc-validate
+          cache-on-failure: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: validator
+        run: python -m pip install ifcopenshell
+      - name: build ddc
+        run: cargo build -p ddc-cli --locked
+      - name: export every example in every IFC schema
+        run: |
+          mkdir -p out
+          for s in examples/*.lua; do
+            n=$(basename "$s" .lua)
+            ./target/debug/ddc run --new "$s" --out "out/$n.ddc" --quiet
+            for f in ifc2x3 ifc4 ifc4x3; do
+              ./target/debug/ddc open "out/$n.ddc" --export "$f" "out/$n.$f.ifc" --quiet
+            done
+          done
+          ls out/*.ifc
+      - name: validate IFC4 and IFC4x3
+        env:
+          DDC_IFC_TOOLKIT: ifcopenshell
+        run: python tools/validate_ifc.py --require-external out/*.ifc4.ifc out/*.ifc4x3.ifc
+      # IFC2x3 files carry two unreferenced local placements each: reported, not yet a gate
+      - name: validate IFC2x3 (advisory)
+        continue-on-error: true
+        env:
+          DDC_IFC_TOOLKIT: ifcopenshell
+        run: python tools/validate_ifc.py --require-external out/*.ifc2x3.ifc
