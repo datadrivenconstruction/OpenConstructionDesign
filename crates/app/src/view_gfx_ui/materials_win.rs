@@ -361,7 +361,7 @@ fn paint_swatch(ui: &egui::Ui, rect: egui::Rect, name: &str, color: Option<u32>,
     match super::mat_swatch::look_swatch(ui.ctx(), name, color) {
         Some(id) => {
             let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-            ui.painter().image(id, rect, uv, egui::Color32::WHITE);
+            ui.painter().image(id, rect, uv, egui::Color32::WHITE); // design-lint: data
         }
         None => {
             let fill = color.map_or(v.widgets.inactive.bg_fill, color_of);

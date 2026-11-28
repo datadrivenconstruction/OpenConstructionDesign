@@ -80,7 +80,7 @@ pub fn material_row(ui: &mut egui::Ui, key: &str, name: &str) {
             match look_swatch(ui.ctx(), name, None) {
                 Some(id) => {
                     let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                    ui.painter().image(id, rect, uv, egui::Color32::WHITE);
+                    ui.painter().image(id, rect, uv, egui::Color32::WHITE); // design-lint: data
                 }
                 None => {
                     ui.painter().rect_filled(rect, 0.0, ui.visuals().widgets.inactive.bg_fill);

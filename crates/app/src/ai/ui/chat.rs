@@ -1311,7 +1311,7 @@ fn status_line(
     let font = th.font(Role::Caption);
     let width = |t: &str| {
         ui.painter()
-            .layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::WHITE)
+            .layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::WHITE) // design-lint: data
             .size()
             .x
     };
