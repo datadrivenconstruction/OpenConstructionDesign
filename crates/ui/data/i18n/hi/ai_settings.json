@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "सेकंड",
  "ai.settings.limits_defaults": "डिफ़ॉल्ट सीमाएँ: प्रति टर्न {tokens} टोकन और {secs} से, लागत की कोई सीमा नहीं। कमांड लाइन में: ddc ai --max-tokens, --max-time-s, --budget-usd।",
  "ai.settings.unit_price": "प्रति 10 लाख टोकन",
- "ai.settings.limits_hint": "0 का अर्थ है कोई सीमा नहीं। अस्वीकृत मान पिछली सीमा ही रखता है।"
+ "ai.settings.limits_hint": "0 का अर्थ है कोई सीमा नहीं। अस्वीकृत मान पिछली सीमा ही रखता है।",
+ "ai.settings.play_build": "लागू करने के बाद निर्माण चलाएँ",
+ "ai.settings.play_build_hint": "नए तत्वों को बनते हुए दिखाता है, कैमरा उनका पीछा करता है। डिफ़ॉल्ट रूप से बंद।"
 }

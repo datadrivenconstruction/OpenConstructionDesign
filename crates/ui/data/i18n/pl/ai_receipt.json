@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Zamienia rodzinę szkicu w roboczą (jeden krok cofania)",
  "ai.receipt.promoted": "Rodzina jest teraz robocza",
  "ai.receipt.promote_failed": "Nie udało się zrobić z rodziny roboczej",
- "cmd.ai.receipt_undo": "Cofnij ostatni plan AI"
+ "cmd.ai.receipt_undo": "Cofnij ostatni plan AI",
+ "ai.receipt.play": "Odtwórz budowę",
+ "ai.receipt.play.tip": "Zobacz, jak to zastosowanie jest budowane, kamera podąża"
 }

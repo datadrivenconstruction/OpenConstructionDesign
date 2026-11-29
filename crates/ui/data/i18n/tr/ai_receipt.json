@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Taslak aileyi çalışan bir aileye çevirir (tek geri alma adımı)",
  "ai.receipt.promoted": "Aile artık çalışıyor",
  "ai.receipt.promote_failed": "Aile çalışır hale getirilemedi",
- "cmd.ai.receipt_undo": "Son yapay zeka planını geri al"
+ "cmd.ai.receipt_undo": "Son yapay zeka planını geri al",
+ "ai.receipt.play": "Yapımı oynat",
+ "ai.receipt.play.tip": "Bu uygulamanın nasıl inşa edildiğini izleyin, kamera takip eder"
 }

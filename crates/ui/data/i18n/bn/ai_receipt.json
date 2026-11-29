@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "ড্রাফট ফ্যামিলিকে কার্যকর ফ্যামিলিতে রূপান্তর করুন (এক পূর্বাবস্থা ধাপ)",
  "ai.receipt.promoted": "ফ্যামিলি এখন কার্যকর",
  "ai.receipt.promote_failed": "ফ্যামিলিটি কার্যকর করা যায়নি",
- "cmd.ai.receipt_undo": "শেষ AI প্ল্যান পূর্বাবস্থা"
+ "cmd.ai.receipt_undo": "শেষ AI প্ল্যান পূর্বাবস্থা",
+ "ai.receipt.play": "বিল্ড চালান",
+ "ai.receipt.play.tip": "এই প্রয়োগ কীভাবে তৈরি হচ্ছে দেখুন, ক্যামেরা অনুসরণ করে"
 }

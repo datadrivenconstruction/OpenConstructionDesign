@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "ثانیه",
  "ai.settings.limits_defaults": "محدودیت‌های پیش‌فرض: {tokens} توکن و {secs} ثانیه برای هر نوبت، بدون سقف هزینه. در خط فرمان: ddc ai --max-tokens، --max-time-s، --budget-usd.",
  "ai.settings.unit_price": "برای هر ۱ میلیون توکن",
- "ai.settings.limits_hint": "۰ یعنی بدون محدودیت. مقداری که پذیرفته نشود، محدودیت قبلی را نگه می‌دارد."
+ "ai.settings.limits_hint": "۰ یعنی بدون محدودیت. مقداری که پذیرفته نشود، محدودیت قبلی را نگه می‌دارد.",
+ "ai.settings.play_build": "پخش ساخت پس از اعمال",
+ "ai.settings.play_build_hint": "ساخته شدن عناصر جدید را با دنبال کردن دوربین نشان می‌دهد. به‌طور پیش‌فرض خاموش است."
 }

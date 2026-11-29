@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Muuta luonnoksen perhe käytettäväksi (yksi kumoamisaskel)",
  "ai.receipt.promoted": "Perhe on nyt käytettävissä",
  "ai.receipt.promote_failed": "Perhettä ei voitu tehdä käytettäväksi",
- "cmd.ai.receipt_undo": "Kumoa viimeisin AI-suunnitelma"
+ "cmd.ai.receipt_undo": "Kumoa viimeisin AI-suunnitelma",
+ "ai.receipt.play": "Toista rakennus",
+ "ai.receipt.play.tip": "Katso, kuinka tämä käyttöönotto rakennetaan, kamera seuraa"
 }

@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Die Entwurfsfamilie in eine arbeitsfähige umwandeln (ein Rückgängig-Schritt)",
  "ai.receipt.promoted": "Die Familie ist jetzt arbeitsfähig",
  "ai.receipt.promote_failed": "Die Familie konnte nicht arbeitsfähig gemacht werden",
- "cmd.ai.receipt_undo": "Letzten KI-Plan rückgängig machen"
+ "cmd.ai.receipt_undo": "Letzten KI-Plan rückgängig machen",
+ "ai.receipt.play": "Aufbau abspielen",
+ "ai.receipt.play.tip": "Sieh zu, wie diese Anwendung aufgebaut wird, die Kamera folgt"
 }

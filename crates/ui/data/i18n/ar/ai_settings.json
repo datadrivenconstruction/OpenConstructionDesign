@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "ثوانٍ",
  "ai.settings.limits_defaults": "الحدود الافتراضية: {tokens} رمز و{secs} ث لكل دورة، دون حد للتكلفة. في سطر الأوامر: ddc ai --max-tokens، --max-time-s، --budget-usd.",
  "ai.settings.unit_price": "لكل مليون رمز",
- "ai.settings.limits_hint": "0 تعني بلا حد. القيمة المرفوضة تُبقي الحد السابق كما هو."
+ "ai.settings.limits_hint": "0 تعني بلا حد. القيمة المرفوضة تُبقي الحد السابق كما هو.",
+ "ai.settings.play_build": "تشغيل البناء بعد التطبيق",
+ "ai.settings.play_build_hint": "يعرض العناصر الجديدة أثناء بنائها مع تتبع الكاميرا. متوقف افتراضيًا."
 }

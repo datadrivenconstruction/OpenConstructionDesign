@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "секунд",
  "ai.settings.limits_defaults": "Демейки чектөөлөр: бир айлампага {tokens} токен жана {secs} с, чыгымга чек жок. Буйрук сабында: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "1M токенге",
- "ai.settings.limits_hint": "0 — чек жок. Четке кагылган маани мурунку чекти калтырат."
+ "ai.settings.limits_hint": "0 — чек жок. Четке кагылган маани мурунку чекти калтырат.",
+ "ai.settings.play_build": "Колдонгондон кийин курулушту ойнотуу",
+ "ai.settings.play_build_hint": "Жаңы элементтердин курулушун камера ээрчип көрсөтөт. Демейки боюнча өчүк."
 }

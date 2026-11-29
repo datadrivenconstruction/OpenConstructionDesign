@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Transforme la famille du brouillon en famille active (une seule étape d'annulation)",
  "ai.receipt.promoted": "La famille est maintenant active",
  "ai.receipt.promote_failed": "La famille n'a pas pu être rendue active",
- "cmd.ai.receipt_undo": "Annuler le dernier plan IA"
+ "cmd.ai.receipt_undo": "Annuler le dernier plan IA",
+ "ai.receipt.play": "Lire la construction",
+ "ai.receipt.play.tip": "Regardez cette application se construire, la caméra suit"
 }

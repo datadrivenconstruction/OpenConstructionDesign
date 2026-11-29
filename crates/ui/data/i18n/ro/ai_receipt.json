@@ -22,5 +22,7 @@
  "ai.receipt.promote.tip": "Transformă familia din ciornă într-una de lucru (un singur pas de anulare)",
  "ai.receipt.promoted": "Familia este acum de lucru",
  "ai.receipt.promote_failed": "Familia nu a putut fi făcută de lucru",
- "cmd.ai.receipt_undo": "Anulează ultimul plan AI"
+ "cmd.ai.receipt_undo": "Anulează ultimul plan AI",
+ "ai.receipt.play": "Redă construcția",
+ "ai.receipt.play.tip": "Urmăriți cum este construită această aplicare, camera urmărește"
 }

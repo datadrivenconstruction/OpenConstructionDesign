@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "sekundy",
  "ai.settings.limits_defaults": "Výchozí limity: {tokens} tokenů a {secs} s na tah, bez limitu nákladů. V příkazové řádce: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "za 1 M tokenů",
- "ai.settings.limits_hint": "0 znamená bez limitu. Odmítnutá hodnota ponechá předchozí limit."
+ "ai.settings.limits_hint": "0 znamená bez limitu. Odmítnutá hodnota ponechá předchozí limit.",
+ "ai.settings.play_build": "Přehrát stavbu po použití",
+ "ai.settings.play_build_hint": "Ukáže, jak se nové prvky staví, kamera je sleduje. Ve výchozím stavu vypnuto."
 }

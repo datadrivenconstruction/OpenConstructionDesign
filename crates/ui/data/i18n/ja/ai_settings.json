@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "秒",
  "ai.settings.limits_defaults": "既定の制限:1ターンあたり{tokens}トークンと{secs}秒、コスト上限なし。コマンドラインでは ddc ai --max-tokens、--max-time-s、--budget-usd。",
  "ai.settings.unit_price": "100万トークンあたり",
- "ai.settings.limits_hint": "0 は上限なしを意味します。拒否された値の場合は、前の上限が維持されます。"
+ "ai.settings.limits_hint": "0 は上限なしを意味します。拒否された値の場合は、前の上限が維持されます。",
+ "ai.settings.play_build": "適用後に施工を再生",
+ "ai.settings.play_build_hint": "新しい要素が作られる様子をカメラが追従して表示します。初期設定ではオフです。"
 }

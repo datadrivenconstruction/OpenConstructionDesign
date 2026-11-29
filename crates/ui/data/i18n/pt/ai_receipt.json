@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Transforma a família em rascunho em uma de trabalho (um passo de desfazer)",
  "ai.receipt.promoted": "A família agora é de trabalho",
  "ai.receipt.promote_failed": "Não foi possível tornar a família de trabalho",
- "cmd.ai.receipt_undo": "Undo last AI plan"
+ "cmd.ai.receipt_undo": "Undo last AI plan",
+ "ai.receipt.play": "Reproduzir construção",
+ "ai.receipt.play.tip": "Veja esta aplicação a ser construída, a câmara acompanha"
 }

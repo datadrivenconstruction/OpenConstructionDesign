@@ -91,11 +91,22 @@ pub fn from_elem_diffs(d: &[crate::ai::plan::ElemDiff]) -> Vec<Step> {
         .collect()
 }
 
+/// Steps that build exactly these elements one after another (a receipt's touched elements).
+pub fn steps_of_ids(ids: &[ElKey]) -> Vec<Step> {
+    ids.iter().map(|k| Step::new(k.clone(), Change::Added)).collect()
+}
+
 /// Request to show steps: the plan card and merge window buttons do not hold `EditorApp`, so they
 /// put the steps here and `controls` picks them up on the frame. `preview` is what was added but is not yet in the model;
 /// it is drawn as one plan-preview mesh and appears all at once.
 pub fn request(steps: Vec<Step>, preview: bool) {
     REQUEST.with(|r| *r.borrow_mut() = Some((steps, preview)));
+}
+
+/// The queued request, taken out (tests read what a button asked for).
+#[cfg(test)]
+pub fn take_request() -> Option<(Vec<Step>, bool)> {
+    REQUEST.with(|r| r.borrow_mut().take())
 }
 
 thread_local! {

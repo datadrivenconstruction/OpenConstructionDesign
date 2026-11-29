@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "секунд",
  "ai.settings.limits_defaults": "Үндсэн хязгаар: нэг эргэлтэд {tokens} токен, {secs} с, зардлын хязгааргүй. Тушаалын мөрөнд: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "1М токенд",
- "ai.settings.limits_hint": "0 нь хязгааргүй гэсэн үг. Татгалзсан утга өмнөх хязгаарыг хэвээр үлдээнэ."
+ "ai.settings.limits_hint": "0 нь хязгааргүй гэсэн үг. Татгалзсан утга өмнөх хязгаарыг хэвээр үлдээнэ.",
+ "ai.settings.play_build": "Хэрэглэсний дараа барилгыг тоглуулах",
+ "ai.settings.play_build_hint": "Шинэ элементүүд баригдаж буйг камер дагаж харуулна. Анхдагчаар унтраалттай."
 }

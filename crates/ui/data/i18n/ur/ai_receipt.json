@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "مسودہ فیملی کو کارآمد فیملی میں بدلیں (ایک undo مرحلہ)",
  "ai.receipt.promoted": "فیملی اب کارآمد ہے",
  "ai.receipt.promote_failed": "فیملی کارآمد نہیں بن سکی",
- "cmd.ai.receipt_undo": "آخری AI پلان واپس لیں"
+ "cmd.ai.receipt_undo": "آخری AI پلان واپس لیں",
+ "ai.receipt.play": "تعمیر چلائیں",
+ "ai.receipt.play.tip": "دیکھیں یہ اطلاق کیسے بنتا ہے، کیمرا ساتھ چلتا ہے"
 }

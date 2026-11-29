@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Gør udkastfamilien til en aktiv (ét fortrydelsestrin)",
  "ai.receipt.promoted": "Familien er nu aktiv",
  "ai.receipt.promote_failed": "Familien kunne ikke gøres aktiv",
- "cmd.ai.receipt_undo": "Fortryd sidste AI-plan"
+ "cmd.ai.receipt_undo": "Fortryd sidste AI-plan",
+ "ai.receipt.play": "Afspil opbygning",
+ "ai.receipt.play.tip": "Se denne ændring blive bygget, kameraet følger med"
 }

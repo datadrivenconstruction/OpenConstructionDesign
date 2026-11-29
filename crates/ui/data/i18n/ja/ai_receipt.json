@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "ドラフトのファミリを作業用のファミリに変えます（元に戻すは 1 回）",
  "ai.receipt.promoted": "ファミリは作業用になりました",
  "ai.receipt.promote_failed": "ファミリを作業用にできませんでした",
- "cmd.ai.receipt_undo": "直前のAIプランを元に戻す"
+ "cmd.ai.receipt_undo": "直前のAIプランを元に戻す",
+ "ai.receipt.play": "施工を再生",
+ "ai.receipt.play.tip": "この適用が作られる様子を見る(カメラが追従)"
 }

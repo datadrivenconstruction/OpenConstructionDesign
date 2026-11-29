@@ -208,6 +208,8 @@ pub enum Action {
     ContinueTurn { raise: bool },
     /// Continue by itself after a stop at steps, calls, tokens or time.
     AutoContinue(bool),
+    /// Play the build of an applied plan, camera following.
+    PlayBuild(Vec<ElKey>),
     /// The mode chip: how far one turn may go in this project.
     SetReach(ddc_ai::limits::Reach),
     /// The project may send to the active connection without asking, granted ahead of the card.
@@ -1141,6 +1143,11 @@ impl PanelUi {
                     })
                 });
                 let has_receipt = receipt.is_some();
+                if connect::policy_flag(&app.ed.model, connect::PLAY_BUILD_KEY, false) {
+                    if let Some(r) = &receipt {
+                        receipt::play_build(&r.ids);
+                    }
+                }
                 self.log.push(match receipt {
                     Some(r) => Entry::Applied(r),
                     None => Entry::Note("ai.plan.applied"),
@@ -1372,6 +1379,11 @@ impl PanelUi {
             }
             Action::ShowApplied(ids) => {
                 if receipt::show(app, &ids) {
+                    self.pinned = ids;
+                }
+            }
+            Action::PlayBuild(ids) => {
+                if receipt::play_build(&ids) {
                     self.pinned = ids;
                 }
             }

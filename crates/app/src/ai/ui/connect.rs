@@ -326,6 +326,8 @@ pub const MODE_KEY: &str = "limits.mode";
 pub const PROJECT_COST_KEY: &str = "limits.project_cost";
 pub const SPENT_KEY: &str = "limits.spent";
 pub const AUTO_CONTINUE_KEY: &str = "limits.auto_continue";
+/// The project plays the build of an apply right after it (off unless the person turns it on).
+pub const PLAY_BUILD_KEY: &str = "ai.play_build";
 /// Sent as the next turn when the person continues a turn that a limit stopped.
 pub const CONTINUE_TEXT: &str = "Continue from where you stopped. Do not redo what is already in the draft; finish what is missing and say what is still open.";
 

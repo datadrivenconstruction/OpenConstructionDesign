@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Trasforma la famiglia in bozza in una operativa (un solo passo di annullamento)",
  "ai.receipt.promoted": "La famiglia è ora operativa",
  "ai.receipt.promote_failed": "Impossibile rendere operativa la famiglia",
- "cmd.ai.receipt_undo": "Annulla ultimo piano IA"
+ "cmd.ai.receipt_undo": "Annulla ultimo piano IA",
+ "ai.receipt.play": "Riproduci costruzione",
+ "ai.receipt.play.tip": "Guarda come viene costruita questa applicazione, la telecamera segue"
 }

@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "sekunder",
  "ai.settings.limits_defaults": "Standardgrenser: {tokens} tokens og {secs} s per tur, ingen kostnadsgrense. På kommandolinjen: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "per 1 M tokens",
- "ai.settings.limits_hint": "0 betyr ingen grense. En verdi som avvises, beholder den forrige grensen."
+ "ai.settings.limits_hint": "0 betyr ingen grense. En verdi som avvises, beholder den forrige grensen.",
+ "ai.settings.play_build": "Spill av byggingen etter Bruk",
+ "ai.settings.play_build_hint": "Viser de nye elementene bli bygget mens kameraet følger med. Av som standard."
 }

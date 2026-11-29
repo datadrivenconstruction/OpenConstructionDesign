@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "секунди",
  "ai.settings.limits_defaults": "Стандартни лимити: {tokens} токена и {secs} с на ход, без лимит на разходите. В командния ред: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "за 1M токена",
- "ai.settings.limits_hint": "0 означава без лимит. Отхвърлена стойност оставя предишния лимит."
+ "ai.settings.limits_hint": "0 означава без лимит. Отхвърлена стойност оставя предишния лимит.",
+ "ai.settings.play_build": "Пускай изграждането след Приложи",
+ "ai.settings.play_build_hint": "Показва новите елементи как се изграждат, камерата ги следва. По подразбиране е изключено."
 }

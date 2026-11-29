@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Maakt de conceptfamilie een werkende familie (één ongedaan-stap)",
  "ai.receipt.promoted": "De familie is nu werkend",
  "ai.receipt.promote_failed": "De familie kon niet werkend worden gemaakt",
- "cmd.ai.receipt_undo": "Laatste AI-plan ongedaan maken"
+ "cmd.ai.receipt_undo": "Laatste AI-plan ongedaan maken",
+ "ai.receipt.play": "Opbouw afspelen",
+ "ai.receipt.play.tip": "Bekijk hoe deze toepassing wordt opgebouwd, de camera volgt"
 }

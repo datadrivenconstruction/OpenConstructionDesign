@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "초",
  "ai.settings.limits_defaults": "기본 한도: 턴당 {tokens}토큰과 {secs}초, 비용 한도 없음. 명령줄에서는 ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "100만 토큰당",
- "ai.settings.limits_hint": "0은 한도 없음을 뜻합니다. 거부된 값은 이전 한도를 그대로 둡니다."
+ "ai.settings.limits_hint": "0은 한도 없음을 뜻합니다. 거부된 값은 이전 한도를 그대로 둡니다.",
+ "ai.settings.play_build": "적용 후 빌드 재생",
+ "ai.settings.play_build_hint": "새 요소가 만들어지는 과정을 카메라가 따라가며 보여 줍니다. 기본값은 꺼짐입니다."
 }

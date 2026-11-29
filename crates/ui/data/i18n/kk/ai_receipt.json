@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Жоба отбасын жұмысшыға айналдыру (бір қайтару қадамы)",
  "ai.receipt.promoted": "Отбасы енді жұмысшы",
  "ai.receipt.promote_failed": "Отбасын жұмысшы ету мүмкін болмады",
- "cmd.ai.receipt_undo": "Соңғы AI жоспарын болдырмау"
+ "cmd.ai.receipt_undo": "Соңғы AI жоспарын болдырмау",
+ "ai.receipt.play": "Құрылысты ойнату",
+ "ai.receipt.play.tip": "Осы қолданудың салынуын қараңыз, камера ілеседі"
 }

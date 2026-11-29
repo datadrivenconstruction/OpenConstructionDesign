@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Ubah famili draf menjadi famili kerja (satu langkah urung)",
  "ai.receipt.promoted": "Famili kini berstatus kerja",
  "ai.receipt.promote_failed": "Famili tidak dapat dijadikan kerja",
- "cmd.ai.receipt_undo": "Urungkan rencana AI terakhir"
+ "cmd.ai.receipt_undo": "Urungkan rencana AI terakhir",
+ "ai.receipt.play": "Putar pembangunan",
+ "ai.receipt.play.tip": "Lihat penerapan ini dibangun, kamera mengikuti"
 }

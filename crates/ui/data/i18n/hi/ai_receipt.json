@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "ड्राफ़्ट फ़ैमिली को कार्यशील बनाएँ (एक पूर्ववत-चरण)",
  "ai.receipt.promoted": "फ़ैमिली अब कार्यशील है",
  "ai.receipt.promote_failed": "फ़ैमिली को कार्यशील नहीं बनाया जा सका",
- "cmd.ai.receipt_undo": "अंतिम AI योजना वापस लें"
+ "cmd.ai.receipt_undo": "अंतिम AI योजना वापस लें",
+ "ai.receipt.play": "निर्माण चलाएँ",
+ "ai.receipt.play.tip": "देखें यह बदलाव कैसे बन रहा है, कैमरा साथ चलता है"
 }

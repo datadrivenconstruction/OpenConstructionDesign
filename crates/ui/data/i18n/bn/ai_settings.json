@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "সেকেন্ড",
  "ai.settings.limits_defaults": "ডিফল্ট সীমা: প্রতি পালায় {tokens} টোকেন ও {secs} সে, খরচের সীমা নেই। কমান্ড লাইনে: ddc ai --max-tokens, --max-time-s, --budget-usd।",
  "ai.settings.unit_price": "প্রতি ১০ লাখ টোকেন",
- "ai.settings.limits_hint": "0 মানে কোনো সীমা নেই। প্রত্যাখ্যাত মান হলে আগের সীমা বজায় থাকে।"
+ "ai.settings.limits_hint": "0 মানে কোনো সীমা নেই। প্রত্যাখ্যাত মান হলে আগের সীমা বজায় থাকে।",
+ "ai.settings.play_build": "প্রয়োগের পরে বিল্ড চালান",
+ "ai.settings.play_build_hint": "নতুন উপাদান তৈরি হওয়া দেখায়, ক্যামেরা অনুসরণ করে। ডিফল্টভাবে বন্ধ।"
 }

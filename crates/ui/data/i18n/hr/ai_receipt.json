@@ -22,5 +22,7 @@
  "ai.receipt.promote.tip": "Pretvara obitelj nacrta u radnu (jedan korak poništavanja)",
  "ai.receipt.promoted": "Obitelj je sada radna",
  "ai.receipt.promote_failed": "Obitelj se nije mogla učiniti radnom",
- "cmd.ai.receipt_undo": "Poništi posljednji AI plan"
+ "cmd.ai.receipt_undo": "Poništi posljednji AI plan",
+ "ai.receipt.play": "Reproduciraj gradnju",
+ "ai.receipt.play.tip": "Gledajte kako se ova primjena gradi, kamera prati"
 }

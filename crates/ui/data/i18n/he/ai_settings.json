@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "שניות",
  "ai.settings.limits_defaults": "מגבלות ברירת מחדל: {tokens} טוקנים ו-{secs} שנ׳ לתור, ללא מגבלת עלות. בשורת הפקודה: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "ל-1M טוקנים",
- "ai.settings.limits_hint": "0 פירושו ללא מגבלה. ערך שנדחה משאיר את המגבלה הקודמת במקומה."
+ "ai.settings.limits_hint": "0 פירושו ללא מגבלה. ערך שנדחה משאיר את המגבלה הקודמת במקומה.",
+ "ai.settings.play_build": "הפעל בנייה אחרי החלה",
+ "ai.settings.play_build_hint": "מציג את בניית האלמנטים החדשים כשהמצלמה עוקבת. כבוי כברירת מחדל."
 }

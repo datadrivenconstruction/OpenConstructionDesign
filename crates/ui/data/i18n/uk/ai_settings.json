@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "секунди",
  "ai.settings.limits_defaults": "Ліміти за замовчуванням: {tokens} токенів і {secs} с за хід, без ліміту вартості. У командному рядку: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "за 1 млн токенів",
- "ai.settings.limits_hint": "0 означає без ліміту. Відхилене значення залишає попередній ліміт."
+ "ai.settings.limits_hint": "0 означає без ліміту. Відхилене значення залишає попередній ліміт.",
+ "ai.settings.play_build": "Показувати збирання після «Застосувати»",
+ "ai.settings.play_build_hint": "Показує, як будуються нові елементи, камера слідує за ними. За замовчуванням вимкнено."
 }

@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Muudab mustandi perekonna töötavaks (üks tagasivõtu samm)",
  "ai.receipt.promoted": "Perekond on nüüd töötav",
  "ai.receipt.promote_failed": "Perekonda ei saanud töötavaks muuta",
- "cmd.ai.receipt_undo": "Tühista viimane AI plaan"
+ "cmd.ai.receipt_undo": "Tühista viimane AI plaan",
+ "ai.receipt.play": "Esita ehitus",
+ "ai.receipt.play.tip": "Vaata, kuidas see rakendus ehitatakse, kaamera jälgib"
 }

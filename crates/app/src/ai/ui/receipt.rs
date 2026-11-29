@@ -183,6 +183,17 @@ pub fn show(app: &mut EditorApp, ids: &[ElKey]) -> bool {
     true
 }
 
+/// Play build: runs the reveal of exactly this apply, the camera follows the batch being built.
+/// False when no touched element can be shown.
+pub fn play_build(ids: &[ElKey]) -> bool {
+    let steps = crate::reveal::steps_of_ids(ids);
+    if selection_of(ids).is_empty() {
+        return false;
+    }
+    crate::reveal::request(steps, false);
+    true
+}
+
 /// The newest receipt that has not been undone.
 pub fn latest(log: &[Entry]) -> Option<i64> {
     log.iter().rev().find_map(|e| match e {
@@ -329,6 +340,16 @@ pub fn card(
             if b.clicked() {
                 acts.push(Action::ShowApplied(r.ids.clone()));
             }
+            let play_tip = cat.t("ai.receipt.play.tip");
+            if Button::secondary(&cat.t("ai.receipt.play"))
+                .small()
+                .enabled(can_show)
+                .tooltip(&play_tip, "")
+                .show(ui, th)
+                .clicked()
+            {
+                acts.push(Action::PlayBuild(r.ids.clone()));
+            }
             // a later edit on top: the exact undo is off, the rollback takes its place
             let gate = r.gate(top);
             let (label, tip, act) = match gate {
@@ -454,6 +475,28 @@ mod tests {
         assert_eq!(r.n, 1);
         assert_eq!(r.cats, vec![("col".to_string(), 1)]);
         assert_eq!(r.ids, vec![("col".to_string(), 7)]);
+    }
+
+    #[test]
+    fn play_build_queues_a_build_of_exactly_the_touched_elements() {
+        let _ = crate::reveal::take_request();
+        assert!(!play_build(&[("roof".to_string(), 5)]), "nothing selectable, nothing to play");
+        assert!(crate::reveal::take_request().is_none());
+        let ids = vec![("wall".to_string(), 3), ("opening".to_string(), 4)];
+        assert!(play_build(&ids));
+        let (steps, preview) = crate::reveal::take_request().expect("queued");
+        assert!(!preview, "the elements are in the model already");
+        let keys: Vec<_> = steps.iter().map(|s| s.key.clone()).collect();
+        assert_eq!(keys, ids);
+        assert!(steps.iter().all(|s| format!("{:?}", s.change) == "Added"));
+    }
+
+    #[test]
+    fn play_build_is_off_after_apply_unless_the_project_says_so() {
+        let a = app();
+        assert!(!super::super::connect::policy_flag(&a.ed.model, super::super::connect::PLAY_BUILD_KEY, false));
+        a.ed.model.set_ai_policy(super::super::connect::PLAY_BUILD_KEY, "1").unwrap();
+        assert!(super::super::connect::policy_flag(&a.ed.model, super::super::connect::PLAY_BUILD_KEY, false));
     }
 
     #[test]

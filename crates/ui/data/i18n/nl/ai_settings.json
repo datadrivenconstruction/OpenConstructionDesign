@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "seconden",
  "ai.settings.limits_defaults": "Standaardlimieten: {tokens} tokens en {secs} s per beurt, geen kostenlimiet. Op de opdrachtregel: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "per 1 miljoen tokens",
- "ai.settings.limits_hint": "0 betekent geen limiet. Een geweigerde waarde laat de vorige limiet staan."
+ "ai.settings.limits_hint": "0 betekent geen limiet. Een geweigerde waarde laat de vorige limiet staan.",
+ "ai.settings.play_build": "Opbouw afspelen na Toepassen",
+ "ai.settings.play_build_hint": "Toont hoe de nieuwe elementen worden opgebouwd, met een volgende camera. Standaard uit."
 }

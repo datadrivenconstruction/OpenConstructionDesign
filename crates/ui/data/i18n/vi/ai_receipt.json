@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "Biến họ bản nháp thành họ đang làm việc (một bước hoàn tác)",
  "ai.receipt.promoted": "Họ hiện đã đang làm việc",
  "ai.receipt.promote_failed": "Không thể chuyển họ thành đang làm việc",
- "cmd.ai.receipt_undo": "Hoàn tác kế hoạch AI gần nhất"
+ "cmd.ai.receipt_undo": "Hoàn tác kế hoạch AI gần nhất",
+ "ai.receipt.play": "Phát quá trình dựng",
+ "ai.receipt.play.tip": "Xem lần áp dụng này được dựng ra sao, camera đi theo"
 }

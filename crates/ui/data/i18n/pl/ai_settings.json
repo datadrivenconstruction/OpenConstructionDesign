@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "sekundy",
  "ai.settings.limits_defaults": "Domyślne limity: {tokens} tokenów i {secs} s na turę, bez limitu kosztów. W wierszu poleceń: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "za 1 mln tokenów",
- "ai.settings.limits_hint": "0 oznacza brak limitu. Odrzucona wartość zostawia poprzedni limit."
+ "ai.settings.limits_hint": "0 oznacza brak limitu. Odrzucona wartość zostawia poprzedni limit.",
+ "ai.settings.play_build": "Odtwórz budowę po Zastosuj",
+ "ai.settings.play_build_hint": "Pokazuje budowanie nowych elementów, a kamera za nimi podąża. Domyślnie wyłączone."
 }

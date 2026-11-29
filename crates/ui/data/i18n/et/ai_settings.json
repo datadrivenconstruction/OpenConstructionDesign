@@ -7,5 +7,7 @@
  "ai.settings.unit_secs": "sekundit",
  "ai.settings.limits_defaults": "Vaikepiirangud: {tokens} tokenit ja {secs} s sammu kohta, kulupiirangut pole. Käsurealt: ddc ai --max-tokens, --max-time-s, --budget-usd.",
  "ai.settings.unit_price": "1M žetooni kohta",
- "ai.settings.limits_hint": "0 tähendab piiranguta. Tagasilükatud väärtus jätab eelmise piirangu alles."
+ "ai.settings.limits_hint": "0 tähendab piiranguta. Tagasilükatud väärtus jätab eelmise piirangu alles.",
+ "ai.settings.play_build": "Esita ehitus pärast rakendamist",
+ "ai.settings.play_build_hint": "Näitab uute elementide ehitamist, kaamera jälgib neid. Vaikimisi väljas."
 }

@@ -21,5 +21,7 @@
  "ai.receipt.promote.tip": "초안 패밀리를 작업용으로 전환합니다 (실행 취소 한 단계)",
  "ai.receipt.promoted": "패밀리가 이제 작업용입니다",
  "ai.receipt.promote_failed": "패밀리를 작업용으로 만들 수 없음",
- "cmd.ai.receipt_undo": "마지막 AI 계획 실행 취소"
+ "cmd.ai.receipt_undo": "마지막 AI 계획 실행 취소",
+ "ai.receipt.play": "빌드 재생",
+ "ai.receipt.play.tip": "이 적용이 만들어지는 과정을 봅니다. 카메라가 따라갑니다"
 }
