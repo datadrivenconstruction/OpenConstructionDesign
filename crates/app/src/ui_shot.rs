@@ -38,6 +38,7 @@
 //!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
 //!   shots N [EXTRA]   N frames into the sequence      ai-wait [MAXSEC [EVERYSEC]]  until the assistant settles
 //!   ai-apply          review and apply the plan of the assistant      save FILE.ddc   write the project
+//!   assert KIND [>=|<=]N   selected, walls, doors, windows, slabs, rooms, curtains; a miss exits non-zero
 use crate::shell::EditorApp;
 use crate::RenderState;
 use eframe::egui;
@@ -90,6 +91,7 @@ const ACTIONS: &[&str] = &[
     "frames",
     "shot",
     "wait",
+    "assert",
 ];
 
 /// Lines into steps; an unknown verb or a setup line after an action is an error with its line.
@@ -596,6 +598,7 @@ pub fn run(
                     return Err(err("the plan was not applied"));
                 }
             }
+            "assert" => check(&app, &s.arg).map_err(|e| err(&e))?,
             "save" => {
                 let p = path(&s.arg);
                 app.ed.save_project_as(&p).map_err(|e| err(&format!("{}: {e}", p.display())))?;
@@ -671,9 +674,58 @@ pub fn run(
     Ok(out)
 }
 
+/// `assert KIND N` or `assert KIND >=N` / `<=N`; KIND is `selected` or a model total
+/// (`walls doors windows slabs rooms curtains`). A miss is an error, so the run exits non-zero.
+fn check(app: &EditorApp, arg: &str) -> Result<(), String> {
+    let (kind, want) = arg.split_once(char::is_whitespace).ok_or("assert KIND [>=|<=]N")?;
+    let want = want.trim();
+    let t = app.ed.model.model_totals().map_err(|e| e.to_string())?;
+    let got = match kind {
+        "selected" => app.ed.selection.len(),
+        "walls" => t.walls,
+        "doors" => t.doors,
+        "windows" => t.windows,
+        "slabs" => t.slabs,
+        "rooms" => t.rooms,
+        "curtains" => t.curtains,
+        _ => return Err(format!("assert: unknown kind {kind}")),
+    };
+    compare(kind, got, want)
+}
+
+fn compare(kind: &str, got: usize, want: &str) -> Result<(), String> {
+    let (op, n) = want.strip_prefix(">=").map_or_else(
+        || want.strip_prefix("<=").map_or(("==", want), |n| ("<=", n)),
+        |n| (">=", n),
+    );
+    let n: usize = n.trim().parse().map_err(|_| format!("assert {kind}: bad number {want}"))?;
+    let ok = match op {
+        ">=" => got >= n,
+        "<=" => got <= n,
+        _ => got == n,
+    };
+    if ok { Ok(()) } else { Err(format!("assert failed: {kind} is {got}, wanted {op} {n}")) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn assert_compares_and_a_miss_is_an_error() {
+        assert!(compare("walls", 4, "4").is_ok());
+        assert!(compare("walls", 4, ">=3").is_ok());
+        assert!(compare("walls", 4, "<=3").unwrap_err().contains("walls is 4"));
+        assert!(compare("walls", 0, "4").is_err());
+        assert!(compare("walls", 1, "x").unwrap_err().contains("bad number"));
+        let app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        assert!(check(&app, "walls 0").is_ok());
+        assert!(check(&app, "walls 1").is_err());
+        assert!(check(&app, "selected 0").is_ok());
+        assert!(check(&app, "bogus 1").unwrap_err().contains("unknown kind"));
+        assert!(parse("assert walls 0
+shot a.png").is_ok());
+    }
 
     #[test]
     fn parse_keeps_setup_first_and_wants_a_shot() {
