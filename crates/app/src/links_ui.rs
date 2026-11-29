@@ -644,13 +644,19 @@ fn window_size(list_empty: bool) -> kit::DialogSize {
     }
 }
 
-/// Native file dialog for one link file; `None` when cancelled.
-fn pick_link_file(ru: bool) -> Option<String> {
+/// Native file dialog for one link file; a pick is linked in a later frame, a cancel does nothing.
+fn pick_link_file(ru: bool) {
     crate::file_pick::Dlg::new()
         .add_filter("RVT / IFC", &["rvt", "ifc"])
         .set_title(crate::tr_lang(ru, "links.pick_title", &[]))
-        .pick_file()
-        .map(|p| p.to_string_lossy().into_owned())
+        .pick_file_queued(|a, p| {
+            let file = p.map(|p| p.to_string_lossy().into_owned());
+            let mut st = std::mem::take(&mut a.links);
+            if let Some(act) = picked(&mut st.refused, file) {
+                apply(&mut st, a, act);
+            }
+            a.links = st;
+        });
 }
 
 /// A picked file is linked at once when its format is known; otherwise its name is kept in
@@ -854,7 +860,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                 });
             }
             if add_empty || add_foot {
-                acts.extend(picked(&mut st.refused, pick_link_file(ru)));
+                pick_link_file(ru);
             }
         });
     st.open = open;

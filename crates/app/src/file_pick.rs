@@ -121,7 +121,8 @@ impl Dlg {
         self
     }
 
-    pub fn pick_file(self) -> Option<PathBuf> {
+    /// Blocking pickers: only for flows in which no frame can run (a lost graphics device).
+    pub fn pick_file_sync(self) -> Option<PathBuf> {
         if let Some(p) = scripted() {
             return p;
         }
@@ -132,7 +133,7 @@ impl Dlg {
         })
     }
 
-    pub fn pick_files(self) -> Option<Vec<PathBuf>> {
+    pub fn pick_files_sync(self) -> Option<Vec<PathBuf>> {
         if scripted().is_some() {
             return None;
         }
@@ -143,7 +144,7 @@ impl Dlg {
         })
     }
 
-    pub fn save_file(self) -> Option<PathBuf> {
+    pub fn save_file_sync(self) -> Option<PathBuf> {
         if scripted().is_some() {
             return None;
         }
@@ -154,7 +155,7 @@ impl Dlg {
         })
     }
 
-    pub fn pick_folder(self) -> Option<PathBuf> {
+    pub fn pick_folder_sync(self) -> Option<PathBuf> {
         if scripted().is_some() {
             return None;
         }
@@ -194,18 +195,24 @@ pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) {
 /// `then` gets the answer on the UI thread in a later frame. A scripted or blocked picker
 /// answers at once, without a thread.
 fn later<T: Send + 'static>(
-    app: &mut crate::shell::EditorApp,
+    app: Option<&mut crate::shell::EditorApp>,
     blocked: bool,
     scripted: Option<Option<T>>,
     ask: impl FnOnce() -> Option<T> + Send + 'static,
     then: impl FnOnce(&mut crate::shell::EditorApp, Option<T>) + Send + 'static,
 ) {
     use std::sync::atomic::Ordering::SeqCst;
-    if let Some(r) = scripted {
-        return then(app, r);
-    }
-    if blocked {
-        return then(app, None);
+    // without an app at hand a scripted or blocked answer is applied by the next `frame`
+    if let Some(r) = scripted.or(blocked.then_some(None)) {
+        match app {
+            Some(app) => then(app, r),
+            None => {
+                if let Ok(mut q) = INBOX.lock() {
+                    q.push(Box::new(move |app| then(app, r)));
+                }
+            }
+        }
+        return;
     }
     if OPEN.swap(true, SeqCst) {
         return;
@@ -226,63 +233,78 @@ fn later<T: Send + 'static>(
     });
 }
 
+type App = crate::shell::EditorApp;
+
 impl Dlg {
     /// Like `pick_file`, but the frame is not blocked: `then` runs in a later frame (at once when
     /// scripted or blocked). `None` means cancelled.
-    pub fn pick_file_then(
-        self,
-        app: &mut crate::shell::EditorApp,
-        then: impl FnOnce(&mut crate::shell::EditorApp, Option<PathBuf>) + Send + 'static,
-    ) {
-        let Self { inner, blocked } = self;
-        later(
-            app,
-            blocked,
-            scripted(),
-            move || match fake_os() {
-                Some(r) => r.and_then(|v| v.into_iter().next()),
-                None => inner.pick_file(),
-            },
-            then,
-        )
+    pub fn pick_file_then(self, app: &mut App, then: impl FnOnce(&mut App, Option<PathBuf>) + Send + 'static) {
+        self.file(Some(app), then)
     }
 
-    pub fn pick_files_then(
-        self,
-        app: &mut crate::shell::EditorApp,
-        then: impl FnOnce(&mut crate::shell::EditorApp, Option<Vec<PathBuf>>) + Send + 'static,
-    ) {
-        let Self { inner, blocked } = self;
-        let scripted = scripted().map(|_| None);
-        later(
-            app,
-            blocked,
-            scripted,
-            move || match fake_os() {
-                Some(r) => r,
-                None => inner.pick_files(),
-            },
-            then,
-        )
+    /// For code without the app at hand: `then` always runs in the next `frame`.
+    pub fn pick_file_queued(self, then: impl FnOnce(&mut App, Option<PathBuf>) + Send + 'static) {
+        self.file(None, then)
     }
 
-    pub fn save_file_then(
-        self,
-        app: &mut crate::shell::EditorApp,
-        then: impl FnOnce(&mut crate::shell::EditorApp, Option<PathBuf>) + Send + 'static,
-    ) {
+    pub fn pick_files_then(self, app: &mut App, then: impl FnOnce(&mut App, Option<Vec<PathBuf>>) + Send + 'static) {
+        self.files(Some(app), then)
+    }
+
+    pub fn pick_files_queued(self, then: impl FnOnce(&mut App, Option<Vec<PathBuf>>) + Send + 'static) {
+        self.files(None, then)
+    }
+
+    pub fn save_file_then(self, app: &mut App, then: impl FnOnce(&mut App, Option<PathBuf>) + Send + 'static) {
+        self.save(Some(app), then)
+    }
+
+    pub fn save_file_queued(self, then: impl FnOnce(&mut App, Option<PathBuf>) + Send + 'static) {
+        self.save(None, then)
+    }
+
+    pub fn pick_folder_then(self, app: &mut App, then: impl FnOnce(&mut App, Option<PathBuf>) + Send + 'static) {
+        self.folder(Some(app), then)
+    }
+
+    pub fn pick_folder_queued(self, then: impl FnOnce(&mut App, Option<PathBuf>) + Send + 'static) {
+        self.folder(None, then)
+    }
+
+    fn file(self, app: Option<&mut App>, then: impl FnOnce(&mut App, Option<PathBuf>) + Send + 'static) {
         let Self { inner, blocked } = self;
-        let scripted = scripted().map(|_| None);
-        later(
-            app,
-            blocked,
-            scripted,
-            move || match fake_os() {
-                Some(r) => r.and_then(|v| v.into_iter().next()),
-                None => inner.save_file(),
-            },
-            then,
-        )
+        let ask = move || match fake_os() {
+            Some(r) => r.and_then(|v| v.into_iter().next()),
+            None => inner.pick_file(),
+        };
+        later(app, blocked, scripted(), ask, then)
+    }
+
+    fn files(self, app: Option<&mut App>, then: impl FnOnce(&mut App, Option<Vec<PathBuf>>) + Send + 'static) {
+        let Self { inner, blocked } = self;
+        let ask = move || match fake_os() {
+            Some(r) => r,
+            None => inner.pick_files(),
+        };
+        later(app, blocked, scripted().map(|_| None), ask, then)
+    }
+
+    fn save(self, app: Option<&mut App>, then: impl FnOnce(&mut App, Option<PathBuf>) + Send + 'static) {
+        let Self { inner, blocked } = self;
+        let ask = move || match fake_os() {
+            Some(r) => r.and_then(|v| v.into_iter().next()),
+            None => inner.save_file(),
+        };
+        later(app, blocked, scripted().map(|_| None), ask, then)
+    }
+
+    fn folder(self, app: Option<&mut App>, then: impl FnOnce(&mut App, Option<PathBuf>) + Send + 'static) {
+        let Self { inner, blocked } = self;
+        let ask = move || match fake_os() {
+            Some(r) => r.and_then(|v| v.into_iter().next()),
+            None => inner.pick_folder(),
+        };
+        later(app, blocked, scripted().map(|_| None), ask, then)
     }
 }
 
@@ -326,10 +348,10 @@ mod tests {
 
     #[test]
     fn blocked_helpers_return_none_without_os() {
-        assert!(Dlg::with_blocked(true).add_filter("X", &["x"]).set_title("t").pick_file().is_none());
-        assert!(Dlg::with_blocked(true).pick_files().is_none());
-        assert!(Dlg::with_blocked(true).set_file_name("a.x").set_directory(".").save_file().is_none());
-        assert!(Dlg::with_blocked(true).pick_folder().is_none());
+        assert!(Dlg::with_blocked(true).add_filter("X", &["x"]).set_title("t").pick_file_sync().is_none());
+        assert!(Dlg::with_blocked(true).pick_files_sync().is_none());
+        assert!(Dlg::with_blocked(true).set_file_name("a.x").set_directory(".").save_file_sync().is_none());
+        assert!(Dlg::with_blocked(true).pick_folder_sync().is_none());
         assert!(!confirm_gated(true, "t", "d"));
     }
 
@@ -350,7 +372,7 @@ mod tests {
         let ui = std::thread::current().id();
         let t0 = std::time::Instant::now();
         later(
-            &mut app,
+            Some(&mut app),
             false,
             None,
             move || {
@@ -367,7 +389,7 @@ mod tests {
         }
         assert!(seen.try_recv().is_err());
         // a second request is dropped while one dialog is up
-        later(&mut app, false, None, || Some(PathBuf::new()), |_, _| panic!("second dialog"));
+        later(Some(&mut app), false, None, || Some(PathBuf::new()), |_, _| panic!("second dialog"));
         release.send(()).unwrap();
         let t = std::time::Instant::now();
         let (on, answer) = loop {
@@ -439,6 +461,56 @@ mod tests {
                 }
             }
         }
+    }
+
+    fn lines_with(dir: &Path, needles: &[&str], hits: &mut Vec<String>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                lines_with(&p, needles, hits);
+            } else if p.extension().is_some_and(|x| x == "rs") && !p.ends_with("file_pick.rs") {
+                let text = std::fs::read_to_string(&p).unwrap_or_default();
+                for (i, l) in text.lines().enumerate() {
+                    let code = l.trim_start();
+                    if !code.starts_with("//") && needles.iter().any(|n| l.contains(n)) {
+                        hits.push(format!("{}:{}", p.display(), i + 1));
+                    }
+                }
+            }
+        }
+    }
+
+    /// UI code never waits for a native file dialog: it asks with `*_then` / `*_queued` and
+    /// gets the answer in a later frame.
+    #[test]
+    fn no_synchronous_file_dialog_is_left_in_ui_code() {
+        let mut hits = Vec::new();
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        lines_with(&dir, &[".pick_file()", ".pick_files()", ".save_file()", ".pick_folder()"], &mut hits);
+        assert!(hits.is_empty(), "synchronous file dialogs: {hits:#?}");
+    }
+
+    /// The blocking pickers exist for the device-loss path only: no frame can run there.
+    #[test]
+    fn blocking_pickers_are_only_for_the_device_loss_path() {
+        let mut hits = Vec::new();
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        lines_with(&dir, &["_file_sync(", "_files_sync(", "_folder_sync("], &mut hits);
+        let known = ["gfx_guard.rs", "project_ui.rs"];
+        let stray: Vec<_> = hits.iter().filter(|h| !known.iter().any(|k| h.contains(k))).collect();
+        assert!(stray.is_empty(), "blocking file dialogs: {stray:?}");
+    }
+
+    /// The Yes/No message box is not a file dialog and its answer decides the step in progress,
+    /// so these callers (and only these) wait for it.
+    #[test]
+    fn only_known_callers_wait_for_the_yes_no_box() {
+        let mut hits = Vec::new();
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        lines_with(&dir, &["confirm_yes_no("], &mut hits);
+        let known = ["issues_ui.rs", "project_ui.rs"];
+        let stray: Vec<_> = hits.iter().filter(|h| !known.iter().any(|k| h.contains(k))).collect();
+        assert!(stray.is_empty(), "new blocking Yes/No boxes: {stray:?}");
     }
 
     #[test]

@@ -448,28 +448,42 @@ fn types(
             Some(0) => s.f.csv = catalog::export_csv(f, &f.types),
             Some(1) => ui.ctx().copy_text(catalog::export_csv(f, &f.types)),
             Some(2) => {
-                if let Some(p) = crate::file_pick::Dlg::new()
+                let text = catalog::export_csv_file(f, &f.types, crate::units::decimal_comma(crate::ui_lang()));
+                let sn = s.serial;
+                crate::file_pick::Dlg::new()
                     .add_filter("CSV", &["csv"])
                     .set_file_name(format!("{}.csv", f.name))
-                    .save_file()
-                {
-                    let r = ddc_io::fsutil::replace_durably_bytes(
-                        &p,
-                        catalog::export_csv_file(f, &f.types, crate::units::decimal_comma(crate::ui_lang())).as_bytes(),
-                    );
-                    s.msg = r.err().map(|e| (true, e));
-                }
+                    .save_file_queued(move |_, p| {
+                        let Some(p) = p else {
+                            return;
+                        };
+                        let r = ddc_io::fsutil::replace_durably_bytes(&p, text.as_bytes());
+                        super::with(|st| {
+                            if let Some(d) = st.docs.iter_mut().find(|d| d.serial == sn) {
+                                d.msg = r.err().map(|e| (true, e));
+                            }
+                        });
+                    });
             }
             Some(3) => {
-                if let Some(p) = crate::file_pick::Dlg::new()
+                let sn = s.serial;
+                crate::file_pick::Dlg::new()
                     .add_filter("CSV", &["csv", "txt"])
-                    .pick_file()
-                {
-                    match std::fs::read_to_string(&p) {
-                        Ok(t) => s.f.csv = catalog::strip_bom(&t).to_string(),
-                        Err(e) => s.msg = Some((true, e.to_string())),
-                    }
-                }
+                    .pick_file_queued(move |_, p| {
+                        let Some(p) = p else {
+                            return;
+                        };
+                        let r = std::fs::read_to_string(&p);
+                        super::with(|st| {
+                            let Some(d) = st.docs.iter_mut().find(|d| d.serial == sn) else {
+                                return;
+                            };
+                            match r {
+                                Ok(t) => d.f.csv = catalog::strip_bom(&t).to_string(),
+                                Err(e) => d.msg = Some((true, e.to_string())),
+                            }
+                        });
+                    });
             }
             _ => {}
         }

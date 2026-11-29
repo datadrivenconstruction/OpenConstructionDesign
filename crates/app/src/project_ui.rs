@@ -209,9 +209,9 @@ fn h_save(a: &mut EditorApp) {
 }
 
 fn h_save_as(a: &mut EditorApp) {
-    if let Some(p) = pick_save_path(a) {
+    pick_save_path_then(a, |a, p| {
         start_save(a, Some(p));
-    }
+    });
 }
 
 /// A copy to hand to someone else: the project stays as it is, the copy carries no AI consent
@@ -221,9 +221,14 @@ fn h_save_copy(a: &mut EditorApp) {
         status(a, "job.busy");
         return;
     }
-    let Some(target) = pick_save_path(a) else {
+    pick_save_path_then(a, save_copy_to);
+}
+
+fn save_copy_to(a: &mut EditorApp, target: PathBuf) {
+    if a.project_ui.job.is_some() {
+        status(a, "job.busy");
         return;
-    };
+    }
     if a.ed.project.path().is_some_and(|p| p == target.as_path()) {
         status(a, "ai.copy.same");
         return;
@@ -674,7 +679,7 @@ fn check_cancel(c: &Progress) -> Result<(), Error> {
 }
 
 /// The name for a Save As.
-pub(crate) fn pick_save_path(a: &EditorApp) -> Option<PathBuf> {
+pub(crate) fn pick_save_path_then(a: &mut EditorApp, then: impl FnOnce(&mut EditorApp, PathBuf) + Send + 'static) {
     let filter = a.sh.cat.t("project.filter");
     let (name, dir) = save_as_seed(a);
     let mut d = crate::file_pick::Dlg::new()
@@ -683,7 +688,24 @@ pub(crate) fn pick_save_path(a: &EditorApp) -> Option<PathBuf> {
     if let Some(dir) = dir {
         d = d.set_directory(dir);
     }
-    d.save_file().map(with_project_ext)
+    d.save_file_then(a, move |a, p| {
+        if let Some(p) = p {
+            then(a, with_project_ext(p));
+        }
+    });
+}
+
+/// The same name asked for with a blocking dialog: for the device-loss path, where no frame runs.
+pub(crate) fn pick_save_path_sync(a: &EditorApp) -> Option<PathBuf> {
+    let filter = a.sh.cat.t("project.filter");
+    let (name, dir) = save_as_seed(a);
+    let mut d = crate::file_pick::Dlg::new()
+        .add_filter(filter, &[ddc_model::PROJECT_EXT])
+        .set_file_name(name);
+    if let Some(dir) = dir {
+        d = d.set_directory(dir);
+    }
+    d.save_file_sync().map(with_project_ext)
 }
 
 /// File name and folder a Save As suggests. A copy restored for a damaged file gets
@@ -750,9 +772,15 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
             } else {
                 crate::save::first_ddc_target(a)
             };
-            match first.or_else(|| pick_save_path(a)) {
+            match first {
                 Some(p) => p,
-                None => return false,
+                None => {
+                    // the name dialog answers in a later frame, which then starts the save
+                    pick_save_path_then(a, |a, p| {
+                        start_save(a, Some(p));
+                    });
+                    return false;
+                }
             }
         }
     };

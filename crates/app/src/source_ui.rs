@@ -246,15 +246,21 @@ fn reimport(a: &mut EditorApp, source: Option<&str>) {
     if !info.format.is_empty() {
         d = d.add_filter(info.format.to_ascii_uppercase(), &[info.format.as_str()]);
     }
-    let Some(path) = d.pick_file() else { return };
-    if crate::source_watch::is_ifc(&path) {
-        return crate::source_watch::reimport_ifc(a, &path, &info.source);
-    }
-    let Some((dir, trust)) = a.bridge_for(&path) else {
-        return status(a, "src.status.no_reader", &[]);
-    };
-    let job = crate::import::Job::start(dir, trust, path);
-    a.src.job = Some((job, info.source.clone()));
+    let source = info.source.clone();
+    d.pick_file_then(a, move |a, path| {
+        let Some(path) = path else { return };
+        if a.src.job.is_some() {
+            return status(a, "src.status.busy", &[]);
+        }
+        if crate::source_watch::is_ifc(&path) {
+            return crate::source_watch::reimport_ifc(a, &path, &source);
+        }
+        let Some((dir, trust)) = a.bridge_for(&path) else {
+            return status(a, "src.status.no_reader", &[]);
+        };
+        let job = crate::import::Job::start(dir, trust, path);
+        a.src.job = Some((job, source));
+    });
 }
 
 /// Frames read: merge as a single operation (undo), summary goes to the status line.
@@ -312,19 +318,27 @@ fn apply_reimport(
     }
 }
 
-fn save_path(a: &EditorApp, ext: &str, stem: &str) -> Option<PathBuf> {
-    let p = crate::file_pick::Dlg::new()
+fn save_path_then(
+    a: &mut EditorApp,
+    ext: &'static str,
+    stem: &str,
+    then: impl FnOnce(&mut EditorApp, PathBuf) + Send + 'static,
+) {
+    crate::file_pick::Dlg::new()
         .set_title(a.sh.cat.t(&format!("src.save.{ext}")))
         .add_filter(ext.to_ascii_uppercase(), &[ext])
         .set_file_name(format!("{stem}.{ext}"))
-        .save_file()?;
-    Some(
-        if p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) {
-            p
-        } else {
-            p.with_extension(ext)
-        },
-    )
+        .save_file_then(a, move |a, p| {
+            let Some(p) = p else { return };
+            then(
+                a,
+                if p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) {
+                    p
+                } else {
+                    p.with_extension(ext)
+                },
+            );
+        });
 }
 
 /// One default-name rule for every copy: `<name>-edited` (see `open::names`).
@@ -342,17 +356,17 @@ fn export_delta(a: &mut EditorApp) {
     let Some(info) = current_source(a) else {
         return status(a, "src.status.none", &[]);
     };
-    let Some(path) = save_path(a, "xlsx", &stem(&info)) else {
-        return;
-    };
-    match ddc_io::xlsx::export_delta(&a.ed.model, &info.source, true, &path) {
-        Ok(n) => status(
-            a,
-            "src.status.delta",
-            &[("n", &n.to_string()), ("path", &path.display().to_string())],
-        ),
-        Err(e) => status(a, "src.status.failed", &[("error", &e)]),
-    }
+    let source = info.source.clone();
+    save_path_then(a, "xlsx", &stem(&info), move |a, path| {
+        match ddc_io::xlsx::export_delta(&a.ed.model, &source, true, &path) {
+            Ok(n) => status(
+                a,
+                "src.status.delta",
+                &[("n", &n.to_string()), ("path", &path.display().to_string())],
+            ),
+            Err(e) => status(a, "src.status.failed", &[("error", &e)]),
+        }
+    });
 }
 
 /// Model as IFC with the original GlobalIds of the source elements.
@@ -360,10 +374,7 @@ fn export_ifc(a: &mut EditorApp) {
     let Some(info) = current_source(a) else {
         return status(a, "src.status.none", &[]);
     };
-    let Some(path) = save_path(a, "ifc", &stem(&info)) else {
-        return;
-    };
-    crate::save::export_copy(a, path);
+    save_path_then(a, "ifc", &stem(&info), crate::save::export_copy);
 }
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {

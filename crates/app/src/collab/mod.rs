@@ -58,11 +58,16 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     crate::reveal::controls(a, ctx);
 }
 
-fn pick_project(a: &EditorApp, title: &str) -> Option<PathBuf> {
+/// Asks for a project file; `then` gets the pick in a later frame (nothing on cancel).
+fn pick_project(a: &mut EditorApp, title: &str, then: impl FnOnce(&mut EditorApp, PathBuf) + Send + 'static) {
     crate::file_pick::Dlg::new()
         .set_title(a.sh.cat.t(title))
         .add_filter("DDC", &["ddc"])
-        .pick_file()
+        .pick_file_then(a, move |a, p| {
+            if let Some(p) = p {
+                then(a, p);
+            }
+        });
 }
 
 fn file_label(p: &std::path::Path) -> String {

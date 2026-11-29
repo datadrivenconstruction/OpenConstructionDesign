@@ -338,22 +338,28 @@ pub fn rows_json(rows: &[TurnRow]) -> String {
     .unwrap_or_default()
 }
 
-/// Saves the project's turns as CSV or JSON, by the extension the person picks. `Ok(false)`:
-/// the dialog was closed.
-pub fn export_turns(app: &crate::shell::EditorApp) -> Result<bool, String> {
+/// Saves the project's turns as CSV or JSON, by the extension the person picks. `done` runs in a
+/// later frame (`Ok(false)`: the dialog was closed).
+pub fn export_turns(
+    app: &crate::shell::EditorApp,
+    done: impl FnOnce(&mut crate::shell::EditorApp, Result<bool, String>) + Send + 'static,
+) {
     let rows = turn_rows(&app.ed.model);
-    let Some(path) = crate::file_pick::Dlg::new()
+    crate::file_pick::Dlg::new()
         .add_filter("CSV", &["csv"])
         .add_filter("JSON", &["json"])
         .set_file_name(format!("{}.csv", app.sh.cat.t("ai.cost.file")))
-        .save_file()
-    else {
-        return Ok(false);
-    };
-    let json = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json"));
-    let text = if json { rows_json(&rows) } else { rows_csv(&rows) };
-    std::fs::write(path, text).map_err(|e| e.to_string())?;
-    Ok(true)
+        .save_file_queued(move |app, path| {
+            let r = match path {
+                Some(path) => {
+                    let json = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json"));
+                    let text = if json { rows_json(&rows) } else { rows_csv(&rows) };
+                    std::fs::write(path, text).map(|_| true).map_err(|e| e.to_string())
+                }
+                None => Ok(false),
+            };
+            done(app, r)
+        });
 }
 
 #[cfg(test)]

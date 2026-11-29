@@ -1192,28 +1192,29 @@ impl PanelUi {
 
     /// The picked file is read here, on the UI thread, and only the small image goes on.
     fn attach_reference(&mut self, app: &mut EditorApp) {
-        let Some(path) = crate::file_pick::Dlg::new()
+        crate::file_pick::Dlg::new()
             .set_title(app.sh.cat.t("ai.ref.attach"))
             .add_filter("Image / PDF", &["png", "jpg", "jpeg", "pdf"])
-            .pick_file()
-        else {
-            return;
-        };
-        match crate::ai::reference::load(&path) {
-            Ok(img) => {
-                with_session(|s| {
-                    if let Some(u) = s.as_mut() {
-                        u.set_reference(vec![img]);
+            .pick_file_queued(|app, path| {
+                let Some(path) = path else {
+                    return;
+                };
+                match crate::ai::reference::load(&path) {
+                    Ok(img) => {
+                        with_session(|s| {
+                            if let Some(u) = s.as_mut() {
+                                u.set_reference(vec![img]);
+                            }
+                        });
+                        let text = app.sh.cat.t("ai.ref.attached");
+                        app.sh.toasts.push(Level::Info, text, None);
                     }
-                });
-                let text = app.sh.cat.t("ai.ref.attached");
-                app.sh.toasts.push(Level::Info, text, None);
-            }
-            Err(e) => {
-                let text = app.sh.cat.tf("ai.ref.failed", &[("why", e.as_str())]);
-                app.sh.toasts.push(Level::Warning, text, None);
-            }
-        }
+                    Err(e) => {
+                        let text = app.sh.cat.tf("ai.ref.failed", &[("why", e.as_str())]);
+                        app.sh.toasts.push(Level::Warning, text, None);
+                    }
+                }
+            });
     }
 
     fn run(&mut self, app: &mut EditorApp, a: Action) {
@@ -1267,13 +1268,14 @@ impl PanelUi {
             Action::Apply => self.apply(app),
             Action::AttachReference => self.attach_reference(app),
             Action::AttachFiles => {
-                let picked = crate::file_pick::Dlg::new()
+                crate::file_pick::Dlg::new()
                     .set_title(app.sh.cat.t("ai.att.attach"))
                     .add_filter("PDF, DWG, DXF, IFC, XLSX, CSV, DOCX, TXT, PNG, JPEG", ddc_io::attach::EXTENSIONS)
-                    .pick_files();
-                if let Some(paths) = picked {
-                    self.attach_paths(app, paths);
-                }
+                    .pick_files_queued(|app, picked| {
+                        if let Some(paths) = picked {
+                            with(|st| st.attach_paths(app, paths));
+                        }
+                    });
             }
             Action::AttachPaths(paths) => self.attach_paths(app, paths),
             Action::AttachClipboardImage => {
@@ -1489,14 +1491,20 @@ impl PanelUi {
             Action::OpenSent => self.sent_open = true,
             Action::ToggleJournal => self.journal_open = !self.journal_open,
             Action::ExportJournal => {
-                if let Err(e) = consent::export_journal(app, &self.journal) {
+                if let Err(e) = consent::export_journal(app, &self.journal, |_, r| {
+                    if let Err(e) = r {
+                        with(|st| st.error = Some(AiError::Internal(e)));
+                    }
+                }) {
                     self.error = Some(AiError::Internal(e));
                 }
             }
             Action::ExportTurns => {
-                if let Err(e) = cost_view::export_turns(app) {
-                    self.error = Some(AiError::Internal(e));
-                }
+                cost_view::export_turns(app, |_, r| {
+                    if let Err(e) = r {
+                        with(|st| st.error = Some(AiError::Internal(e)));
+                    }
+                });
             }
             Action::Export(i) => {
                 if let Some(Entry::Export {
@@ -1504,19 +1512,29 @@ impl PanelUi {
                     filter,
                     columns,
                     group,
-                    saved,
-                }) = self.log.get_mut(i)
+                    ..
+                }) = self.log.get(i)
                 {
-                    match consent::export_offer(
+                    let done = move |_: &mut EditorApp, r: Result<bool, String>| {
+                        with(|st| match r {
+                            Ok(true) => {
+                                if let Some(Entry::Export { saved, .. }) = st.log.get_mut(i) {
+                                    *saved = true;
+                                }
+                            }
+                            Ok(false) => {}
+                            Err(e) => st.error = Some(AiError::Internal(e)),
+                        })
+                    };
+                    if let Err(e) = consent::export_offer(
                         app,
                         cat,
                         filter.as_deref(),
                         columns,
                         group.as_deref(),
+                        done,
                     ) {
-                        Ok(true) => *saved = true,
-                        Ok(false) => {}
-                        Err(e) => self.error = Some(AiError::Internal(e)),
+                        self.error = Some(AiError::Internal(e));
                     }
                 }
             }
@@ -1527,12 +1545,18 @@ impl PanelUi {
                 }
             }
             Action::ExportSchedule(i) => {
-                if let Some(Entry::Schedule { made, saved }) = self.log.get_mut(i) {
-                    match consent::export_preset(app, &made.preset, &made.title) {
-                        Ok(true) => *saved = true,
-                        Ok(false) => {}
-                        Err(e) => self.error = Some(AiError::Internal(e)),
-                    }
+                if let Some(Entry::Schedule { made, .. }) = self.log.get(i) {
+                    consent::export_preset(app, &made.preset, &made.title, move |_, r| {
+                        with(|st| match r {
+                            Ok(true) => {
+                                if let Some(Entry::Schedule { saved, .. }) = st.log.get_mut(i) {
+                                    *saved = true;
+                                }
+                            }
+                            Ok(false) => {}
+                            Err(e) => st.error = Some(AiError::Internal(e)),
+                        })
+                    });
                 }
             }
             Action::SaveRule(i) => {

@@ -771,22 +771,25 @@ impl EditorApp {
         Report { head, decs, rows, total: w.items.len() }
     }
 
-    fn clash_export(&mut self, w: &mut ClashWin, html: bool) {
+    fn clash_export(&mut self, _w: &mut ClashWin, html: bool) {
         let ext = if html { "html" } else { "xlsx" };
         let name = format!("{}.{ext}", self.t("clash.sheet"));
-        let Some(path) = crate::file_pick::Dlg::new()
+        crate::file_pick::Dlg::new()
             .add_filter(ext, &[ext])
             .set_file_name(&name)
-            .save_file()
-        else {
-            return;
-        };
-        let loc = Loc::of(crate::ui_is_ru());
-        let r = self.clash_report(w, units::active_units(), loc);
-        w.msg = match clash_write(&r, &path, html, loc) {
-            Ok(()) => export_msg(loc, r.rows.len(), r.total, w.filter, &path.display().to_string()),
-            Err(e) => e,
-        };
+            .save_file_then(self, move |app, path| {
+                let Some(path) = path else {
+                    return;
+                };
+                let mut w = std::mem::take(&mut app.clash);
+                let loc = Loc::of(crate::ui_is_ru());
+                let r = app.clash_report(&mut w, units::active_units(), loc);
+                w.msg = match clash_write(&r, &path, html, loc) {
+                    Ok(()) => export_msg(loc, r.rows.len(), r.total, w.filter, &path.display().to_string()),
+                    Err(e) => e,
+                };
+                app.clash = w;
+            });
     }
 
     pub(super) fn clash_window(&mut self, ctx: &egui::Context) {

@@ -26,9 +26,15 @@ pub fn open_files(a: &mut EditorApp, files: Vec<PathBuf>) -> bool {
     true
 }
 
-/// The native picker, `.pdf` only; None when cancelled or blocked (screenshots, tests).
-fn pick(d: crate::file_pick::Dlg, cat: &ddc_ui::Catalog) -> Option<Vec<PathBuf>> {
-    d.set_title(cat.t("pdfu.pick_title")).add_filter(cat.t("pdfu.filter"), &["pdf"]).pick_files()
+/// The native picker, `.pdf` only; opens the import form with the picked files, nothing when
+/// cancelled or blocked (screenshots, tests).
+fn pick_then(d: crate::file_pick::Dlg, a: &mut EditorApp) {
+    let (title, filter) = (a.sh.cat.t("pdfu.pick_title"), a.sh.cat.t("pdfu.filter"));
+    d.set_title(title).add_filter(filter, &["pdf"]).pick_files_then(a, |a, files| {
+        if let Some(files) = files {
+            open_files(a, files);
+        }
+    });
 }
 
 fn run(a: &mut EditorApp) {
@@ -36,9 +42,7 @@ fn run(a: &mut EditorApp) {
         a.ed.say(Severity::Refusal, a.sh.cat.t("job.busy"));
         return;
     }
-    if let Some(files) = pick(crate::file_pick::Dlg::new(), &a.sh.cat) {
-        open_files(a, files);
-    }
+    pick_then(crate::file_pick::Dlg::new(), a);
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -76,10 +80,11 @@ mod tests {
 
     #[test]
     fn the_command_is_wired_and_a_blocked_picker_opens_nothing() {
-        let a = app();
+        let mut a = app();
         assert!(a.handlers.contains_key("mgr.import_pdf"));
-        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
-        assert!(pick(crate::file_pick::Dlg::with_blocked(true), &cat).is_none());
+        pick_then(crate::file_pick::Dlg::with_blocked(true), &mut a);
+        assert!(!a.plan.drawings.import_open);
+        assert!(a.drawing_form.files.is_empty());
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
             for k in ["pdfu.pick_title", "pdfu.filter", "pdfu.not_pdf"] {

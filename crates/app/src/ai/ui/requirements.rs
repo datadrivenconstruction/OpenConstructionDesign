@@ -361,18 +361,25 @@ fn offer_line(cat: &Catalog, r: &ddc_model::checks::RuleDef) -> String {
     format!("{c}: {param} \u{2014} {what}")
 }
 
-/// Asks for a file name and writes the report there; false when the person cancelled.
-fn export(app: &mut EditorApp, rep: &ReqReport) -> Result<bool, String> {
+/// Asks for a file name and writes the report there; `done` runs in a later frame (`Ok(false)`:
+/// the person cancelled).
+fn export(
+    app: &mut EditorApp,
+    rep: &ReqReport,
+    done: impl FnOnce(&mut EditorApp, Result<bool, String>) + Send + 'static,
+) {
     let name = format!("{}.xlsx", app.sh.cat.t("req.report_file"));
-    let Some(path) = crate::file_pick::Dlg::new()
+    let rep = rep.clone();
+    crate::file_pick::Dlg::new()
         .add_filter("XLSX", &["xlsx"])
         .set_file_name(name)
-        .save_file()
-    else {
-        return Ok(false);
-    };
-    write_report(&app.sh.cat, rep, &path)?;
-    Ok(true)
+        .save_file_queued(move |app, path| {
+            let r = match path {
+                Some(path) => write_report(&app.sh.cat, &rep, &path).map(|()| true),
+                None => Ok(false),
+            };
+            done(app, r)
+        });
 }
 
 pub fn write_report(cat: &Catalog, rep: &ReqReport, path: &Path) -> Result<(), String> {
@@ -411,35 +418,35 @@ pub fn load(rq: &mut Reqs, m: &Model, cat: &Catalog, path: &Path) {
 pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
     match d {
         Do::Load => {
-            let Some(path) = crate::file_pick::Dlg::new()
+            crate::file_pick::Dlg::new()
                 .add_filter("XLSX", &["xlsx"])
-                .pick_file()
-            else {
-                return;
-            };
-            load(&mut st.checks.reqs, &app.ed.model, &app.sh.cat, &path);
+                .pick_file_queued(|app, path| {
+                    if let Some(path) = path {
+                        super::with(|st| load(&mut st.checks.reqs, &app.ed.model, &app.sh.cat, &path));
+                    }
+                });
         }
         Do::Template => {
             let name = format!("{}.xlsx", app.sh.cat.t("req.template_file"));
-            let picked = crate::file_pick::Dlg::new()
+            crate::file_pick::Dlg::new()
                 .add_filter("XLSX", &["xlsx"])
                 .set_file_name(name)
-                .save_file();
-            let r = match picked {
-                None => Ok(false),
-                Some(p) => {
-                    let t = reqbook::template_text(&app.sh.cat);
-                    ddc_io::requirements::write_template(&p, &t).map(|()| true)
-                }
-            };
-            toast(app, r, "req.template_saved");
+                .save_file_queued(|app, picked| {
+                    let r = match picked {
+                        None => Ok(false),
+                        Some(p) => {
+                            let t = reqbook::template_text(&app.sh.cat);
+                            ddc_io::requirements::write_template(&p, &t).map(|()| true)
+                        }
+                    };
+                    toast(app, r, "req.template_saved");
+                });
         }
         Do::Export => {
             let Some(Ok(rep)) = st.checks.reqs.report.clone() else {
                 return;
             };
-            let r = export(app, &rep);
-            toast(app, r, "req.exported");
+            export(app, &rep, |app, r| toast(app, r, "req.exported"));
         }
         Do::Offer(i) => {
             let Some(Entry::Req { offer, done }) = st.log.get_mut(i) else {
@@ -455,11 +462,19 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
                     Err(e) => st.error = Some(AiError::Internal(e.to_string())),
                 },
                 ReqOffer::Export => {
-                    let r = requirements_report(&app.ed.model, &CheckScope::All)
-                        .map_err(|e| e.to_string())
-                        .and_then(|rep| export(app, &rep));
-                    *done = matches!(r, Ok(true));
-                    toast(app, r, "req.exported");
+                    match requirements_report(&app.ed.model, &CheckScope::All) {
+                        Ok(rep) => export(app, &rep, move |app, r| {
+                            if matches!(r, Ok(true)) {
+                                super::with(|st| {
+                                    if let Some(Entry::Req { done, .. }) = st.log.get_mut(i) {
+                                        *done = true;
+                                    }
+                                });
+                            }
+                            toast(app, r, "req.exported");
+                        }),
+                        Err(e) => toast(app, Err(e.to_string()), "req.exported"),
+                    }
                 }
             }
         }

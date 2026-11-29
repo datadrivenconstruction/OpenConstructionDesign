@@ -364,23 +364,24 @@ impl EditorApp {
     }
 
     fn export_warnings(&mut self) {
-        let c = &self.sh.cat;
-        let csv = warnings_csv(&self.warnings.1, |k| c.t(&format!("warn.kind.{k}")), crate::units::decimal_comma(crate::ui_lang()));
-        let Some(p) = crate::file_pick::Dlg::new()
+        crate::file_pick::Dlg::new()
             .set_file_name("warnings.csv")
             .add_filter("CSV", &["csv"])
-            .save_file()
-        else {
-            return;
-        };
-        let msg = match ddc_io::fsutil::replace_durably_bytes(&p, csv.as_bytes()) {
-            Ok(()) => (
-                Level::Success,
-                c.tf("warn.exported", &[("path", &p.display().to_string())]),
-            ),
-            Err(e) => (Level::Error, e.to_string()),
-        };
-        self.sh.toasts.push(msg.0, msg.1, None);
+            .save_file_then(self, |app, p| {
+                let Some(p) = p else {
+                    return;
+                };
+                let c = &app.sh.cat;
+                let csv = warnings_csv(&app.warnings.1, |k| c.t(&format!("warn.kind.{k}")), crate::units::decimal_comma(crate::ui_lang()));
+                let msg = match ddc_io::fsutil::replace_durably_bytes(&p, csv.as_bytes()) {
+                    Ok(()) => (
+                        Level::Success,
+                        c.tf("warn.exported", &[("path", &p.display().to_string())]),
+                    ),
+                    Err(e) => (Level::Error, e.to_string()),
+                };
+                app.sh.toasts.push(msg.0, msg.1, None);
+            });
     }
 
     /// "Warnings" window: groups by kind, "Show", "Export…".

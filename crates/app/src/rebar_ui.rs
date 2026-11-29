@@ -624,49 +624,50 @@ fn export_json(a: &mut EditorApp) {
             return;
         }
     };
-    let Some(p) = crate::file_pick::Dlg::new()
+    crate::file_pick::Dlg::new()
         .add_filter("JSON", &["json"])
         .set_file_name("analytical.json")
-        .save_file()
-    else {
-        return;
-    };
-    match std::fs::write(&p, js) {
-        Ok(()) => a.ed.say(
-            Severity::Info,
-            crate::tr("rebar.saved", &[("path", &p.display().to_string())]),
-        ),
-        Err(e) => a
-            .ed
-            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"))),
-    }
+        .save_file_then(a, move |a, p| {
+            let Some(p) = p else {
+                return;
+            };
+            match std::fs::write(&p, js) {
+                Ok(()) => a.ed.say(
+                    Severity::Info,
+                    crate::tr("rebar.saved", &[("path", &p.display().to_string())]),
+                ),
+                Err(e) => a
+                    .ed
+                    .say(Severity::Error, format!("{}: {e}", t("rebar.failed"))),
+            }
+        });
 }
 
 fn export_csv(a: &mut EditorApp) {
-    export_csv_with(
-        a,
-        || {
-            crate::file_pick::Dlg::new()
-                .add_filter("CSV", &["csv"])
-                .set_file_name("rebar_schedule.csv")
-                .save_file()
-        },
-        |p, b| ddc_io::fsutil::replace_durably_bytes(p, b),
-        |a| {
-            run(a, |m| m.freeze_rebar_marks().map(drop));
-        },
-    );
+    crate::file_pick::Dlg::new()
+        .add_filter("CSV", &["csv"])
+        .set_file_name("rebar_schedule.csv")
+        .save_file_then(a, |a, p| {
+            export_csv_with(
+                a,
+                p,
+                |p, b| ddc_io::fsutil::replace_durably_bytes(p, b),
+                |a| {
+                    run(a, |m| m.freeze_rebar_marks().map(drop));
+                },
+            );
+        });
 }
 
 /// Path first, write second, freeze last: a cancelled or failed export changes nothing.
 /// Pending marks in the built schedule equal the ones the freeze stores.
 fn export_csv_with<E: std::fmt::Display>(
     a: &mut EditorApp,
-    pick: impl FnOnce() -> Option<std::path::PathBuf>,
+    picked: Option<std::path::PathBuf>,
     write: impl FnOnce(&std::path::Path, &[u8]) -> Result<(), E>,
     freeze: impl FnOnce(&mut EditorApp),
 ) {
-    let Some(p) = pick() else {
+    let Some(p) = picked else {
         return;
     };
     let rows = a.ed.model.rebar_schedule(None).unwrap_or_default();
@@ -1383,7 +1384,7 @@ mod tests {
         let (mut writes, mut freezes) = (0usize, 0usize);
         export_csv_with(
             &mut app,
-            || pick.map(std::path::PathBuf::from),
+            pick.map(std::path::PathBuf::from),
             |_, _| {
                 writes += 1;
                 if write_ok {

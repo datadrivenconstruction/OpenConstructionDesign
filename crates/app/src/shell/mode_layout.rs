@@ -366,45 +366,47 @@ impl EditorApp {
     }
 
     pub(crate) fn mode_layout_export(&mut self) {
-        let Some(path) = crate::file_pick::Dlg::new()
+        crate::file_pick::Dlg::new()
             .add_filter("JSON", &["json"])
             .set_file_name("ddc-layouts.json")
-            .save_file()
-        else {
-            return;
-        };
-        let (lvl, key) = match std::fs::write(&path, self.prefs.mode_layouts.export()) {
-            Ok(()) => (ddc_ui::notify::Level::Info, "theme.layout.exported"),
-            Err(_) => (ddc_ui::notify::Level::Error, "theme.layout.export_failed"),
-        };
-        let p = path.display().to_string();
-        crate::quick::toast(self, lvl, key, &[("path", &p)]);
+            .save_file_then(self, |app, path| {
+                let Some(path) = path else {
+                    return;
+                };
+                let (lvl, key) = match std::fs::write(&path, app.prefs.mode_layouts.export()) {
+                    Ok(()) => (ddc_ui::notify::Level::Info, "theme.layout.exported"),
+                    Err(_) => (ddc_ui::notify::Level::Error, "theme.layout.export_failed"),
+                };
+                let p = path.display().to_string();
+                crate::quick::toast(app, lvl, key, &[("path", &p)]);
+            });
     }
 
     pub(crate) fn mode_layout_import(&mut self) {
-        let Some(path) = crate::file_pick::Dlg::new()
+        crate::file_pick::Dlg::new()
             .add_filter("JSON", &["json"])
-            .pick_file()
-        else {
-            return;
-        };
-        let res = std::fs::read_to_string(&path)
-            .map_err(|e| e.to_string())
-            .and_then(|t| self.prefs.mode_layouts.import(&t));
-        match res {
-            Ok(n) => {
-                if let Some(l) = self.prefs.mode_layouts.modes.get(&self.mode_now()).cloned() {
-                    self.chrome.settings.apply_layout = Some(l);
+            .pick_file_then(self, |app, path| {
+                let Some(path) = path else {
+                    return;
+                };
+                let res = std::fs::read_to_string(&path)
+                    .map_err(|e| e.to_string())
+                    .and_then(|t| app.prefs.mode_layouts.import(&t));
+                match res {
+                    Ok(n) => {
+                        if let Some(l) = app.prefs.mode_layouts.modes.get(&app.mode_now()).cloned() {
+                            app.chrome.settings.apply_layout = Some(l);
+                        }
+                        app.prefs.save();
+                        let n = n.to_string();
+                        crate::quick::toast(app, ddc_ui::notify::Level::Info, "theme.layout.imported", &[("n", &n)]);
+                    }
+                    Err(_) => {
+                        let p = path.display().to_string();
+                        crate::quick::toast(app, ddc_ui::notify::Level::Error, "theme.layout.import_failed", &[("path", &p)]);
+                    }
                 }
-                self.prefs.save();
-                let n = n.to_string();
-                crate::quick::toast(self, ddc_ui::notify::Level::Info, "theme.layout.imported", &[("n", &n)]);
-            }
-            Err(_) => {
-                let p = path.display().to_string();
-                crate::quick::toast(self, ddc_ui::notify::Level::Error, "theme.layout.import_failed", &[("path", &p)]);
-            }
-        }
+            });
     }
 }
 

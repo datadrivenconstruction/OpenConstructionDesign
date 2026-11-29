@@ -245,14 +245,16 @@ pub fn plan_export(
     Ok((rows, cols))
 }
 
-/// `Ok(false)`: the person closed the file dialog. Columns match by key or title; none named, all.
+/// Columns match by key or title; none named, all. The plan errors come back at once; `done`
+/// gets `Ok(false)` when the person closed the file dialog, in a later frame.
 pub fn export_offer(
     app: &EditorApp,
     cat: &str,
     filter: Option<&str>,
     columns: &[String],
     group: Option<&str>,
-) -> Result<bool, String> {
+    done: impl FnOnce(&mut EditorApp, Result<bool, String>) + Send + 'static,
+) -> Result<(), String> {
     let which =
         schedule_cat(cat).ok_or_else(|| app.sh.cat.tf("ai.export.unknown", &[("cat", cat)]))?;
     let units = app.ed.tool.units;
@@ -268,52 +270,67 @@ pub fn export_offer(
     let (tb, (rows, cols)) = with_tables(&app.ed, which, ru, |tbs| {
         plan_export(tbs, keep.as_ref(), columns, group, units)
     })?;
-    let Some(path) = crate::file_pick::Dlg::new()
+    crate::file_pick::Dlg::new()
         .add_filter("XLSX", &["xlsx"])
         .set_file_name(format!("{cat}.xlsx"))
-        .save_file()
-    else {
-        return Ok(false);
-    };
-    schedule::export_xlsx(&tb, &rows, &cols, units, &path)?;
-    Ok(true)
+        .save_file_queued(move |app, path| {
+            let r = match path {
+                Some(path) => schedule::export_xlsx(&tb, &rows, &cols, units, &path).map(|_| true),
+                None => Ok(false),
+            };
+            done(app, r)
+        });
+    Ok(())
 }
 
 /// The AI's schedule as the view shows it (groups and subtotals included) in an .xlsx the
-/// person names. `Ok(false)`: the file dialog was closed.
+/// person names. `done` gets `Ok(false)` when the file dialog was closed, in a later frame.
 pub fn export_preset(
     app: &EditorApp,
     p: &crate::schedule::ui::preset::Preset,
     title: &str,
-) -> Result<bool, String> {
+    done: impl FnOnce(&mut EditorApp, Result<bool, String>) + Send + 'static,
+) {
     let units = app.ed.tool.units;
     let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
     let tb = schedule::build_in(&app.ed, p.cat, ru);
     let laid = p.lay(&tb, units);
-    let Some(path) = crate::file_pick::Dlg::new()
+    crate::file_pick::Dlg::new()
         .add_filter("XLSX", &["xlsx"])
         .set_file_name(format!("{title}.xlsx"))
-        .save_file()
-    else {
-        return Ok(false);
-    };
-    schedule::export_xlsx_grouped(&tb, &laid.ord, &laid.cols, units, &path, &laid.lines)?;
-    Ok(true)
+        .save_file_queued(move |app, path| {
+            let r = match path {
+                Some(path) => {
+                    schedule::export_xlsx_grouped(&tb, &laid.ord, &laid.cols, units, &path, &laid.lines)
+                        .map(|_| true)
+                }
+                None => Ok(false),
+            };
+            done(app, r)
+        });
 }
 
-/// The last request's task journal as a JSON file the person names. `Ok(false)`: the dialog
-/// was closed. No request text beyond the task head, no tool arguments or results.
-pub fn export_journal(app: &EditorApp, j: &ddc_ai::TaskJournal) -> Result<bool, String> {
+/// The last request's task journal as a JSON file the person names; `done` runs in a later frame
+/// (`Ok(false)`: the dialog was closed). No request text beyond the task head, no tool
+/// arguments or results.
+pub fn export_journal(
+    app: &EditorApp,
+    j: &ddc_ai::TaskJournal,
+    done: impl FnOnce(&mut EditorApp, Result<bool, String>) + Send + 'static,
+) -> Result<(), String> {
     let name = format!("{}.json", app.sh.cat.t("ai.journal.file"));
-    let Some(path) = crate::file_pick::Dlg::new()
+    let text = serde_json::to_string_pretty(&j.to_json()).map_err(|e| e.to_string())?;
+    crate::file_pick::Dlg::new()
         .add_filter("JSON", &["json"])
         .set_file_name(name)
-        .save_file()
-    else {
-        return Ok(false);
-    };
-    write_journal(j, &path)?;
-    Ok(true)
+        .save_file_queued(move |app, path| {
+            let r = match path {
+                Some(path) => std::fs::write(path, text).map(|_| true).map_err(|e| e.to_string()),
+                None => Ok(false),
+            };
+            done(app, r)
+        });
+    Ok(())
 }
 
 fn write_journal(j: &ddc_ai::TaskJournal, path: &std::path::Path) -> Result<(), String> {

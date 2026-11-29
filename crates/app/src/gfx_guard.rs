@@ -654,7 +654,7 @@ pub fn save_for_loss(a: &mut crate::shell::EditorApp) -> Result<Option<PathBuf>,
 /// file. Drawings that cannot be written fail it before the dialog, so the box stays up.
 pub fn save_as_for_loss(a: &mut crate::shell::EditorApp) -> Result<Option<PathBuf>, String> {
     crate::drawing::store::begin_save(a)?;
-    let Some(target) = crate::project_ui::pick_save_path(a) else {
+    let Some(target) = crate::project_ui::pick_save_path_sync(a) else {
         return Ok(None);
     };
     a.ed.save_project_as(&target).map_err(|e| e.to_string())?;

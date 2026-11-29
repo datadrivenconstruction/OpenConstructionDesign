@@ -587,14 +587,19 @@ fn card(ctx: &egui::Context, m: &Missing, left: Option<&Leftover>, ru: bool, bus
 }
 
 /// File dialog in the old folder, or the nearest folder above it that still exists.
-fn find_dialog(old: &Path, ru: bool) -> Option<PathBuf> {
+fn find_dialog(
+    app: &mut EditorApp,
+    old: &Path,
+    ru: bool,
+    then: impl FnOnce(&mut EditorApp, Option<PathBuf>) + Send + 'static,
+) {
     let mut d = crate::file_pick::Dlg::new()
         .add_filter("XLSX",&["xlsx"])
         .set_title(crate::tr_str(ru, "xlsx_relink.find_title"));
     if let Some(dir) = old.ancestors().skip(1).find(|p| p.is_dir()) {
         d = d.set_directory(dir);
     }
-    d.pick_file()
+    d.pick_file_then(app, then)
 }
 
 impl EditorApp {
@@ -641,14 +646,18 @@ impl EditorApp {
         }
         match click {
             Click::Link(p) => self.xlsx_open(&p, false),
-            Click::Find => match find_dialog(&m.old, self.relink_ru()) {
-                Some(p) => {
-                    stop_search();
-                    self.xlsx_open(&p, false)
-                }
-                // the dialog was cancelled: the card stays
-                None => CARD.with(|c| *c.borrow_mut() = Some(m.clone())),
-            },
+            Click::Find => {
+                let card = m.clone();
+                let ru = self.relink_ru();
+                find_dialog(self, &m.old, ru, move |app, found| match found {
+                    Some(p) => {
+                        stop_search();
+                        app.xlsx_open(&p, false)
+                    }
+                    // the dialog was cancelled: the card stays
+                    None => CARD.with(|c| *c.borrow_mut() = Some(card)),
+                })
+            }
             // the old link is kept until the new book is written (export Done remembers it)
             Click::ExportNew => self.xlsx_export(),
             Click::Close => {}

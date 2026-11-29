@@ -476,35 +476,46 @@ fn draft_panel(
         st.draft = Draft::default();
         st.touch();
     }
+    // the answer comes in a later frame: the schedule is laid out again from the definition
     if export {
         let name = format!("{}.xlsx", multi::sheet_name(&m.def));
-        if let Some(path) = super::ui::save_dialog(&name) {
-            st.msg = Some(match multi::export_xlsx(&ed.model, m, &c.laid, u, &path) {
-                Ok(()) => crate::tr_lang(
-                    ru,
-                    "schm.ui.exported",
-                    &[("p", &path.display().to_string())],
-                ),
+        let def = c.key.1.clone();
+        super::ui::save_dialog_queued(&name, move |app, path| {
+            let Some(path) = path else { return };
+            let u = app.ed.tool.units;
+            let m = multi::build(&app.ed, &def, ru);
+            let laid = multi::lay(&m, u);
+            let msg = match multi::export_xlsx(&app.ed.model, &m, &laid, u, &path) {
+                Ok(()) => crate::tr_lang(ru, "schm.ui.exported", &[("p", &path.display().to_string())]),
                 Err(e) => e,
+            };
+            WIN.with(|w| {
+                if let Ok(mut st) = w.try_borrow_mut() {
+                    st.msg = Some(msg);
+                }
             });
-        }
+        });
     }
     if import {
-        if let Some(path) = super::ui::open_dialog("") {
-            st.msg = match multi::import_file(ed, m, u, &path) {
-                Ok(imp) => {
-                    let n = imp.preview.changes.len();
-                    st.draft = imp.draft;
-                    st.touch();
-                    Some(crate::tr_lang(
-                        ru,
-                        "schm.ui.imported",
-                        &[("n", &n.to_string())],
-                    ))
-                }
-                Err(e) => Some(e),
-            };
-        }
+        let def = c.key.1.clone();
+        super::ui::open_dialog_queued("", move |app, path| {
+            let Some(path) = path else { return };
+            let u = app.ed.tool.units;
+            let m = multi::build(&app.ed, &def, ru);
+            let r = multi::import_file(&mut app.ed, &m, u, &path);
+            WIN.with(|w| {
+                let Ok(mut st) = w.try_borrow_mut() else { return };
+                st.msg = match r {
+                    Ok(imp) => {
+                        let n = imp.preview.changes.len();
+                        st.draft = imp.draft;
+                        st.touch();
+                        Some(crate::tr_lang(ru, "schm.ui.imported", &[("n", &n.to_string())]))
+                    }
+                    Err(e) => Some(e),
+                };
+            });
+        });
     }
 }
 

@@ -904,14 +904,14 @@ fn h_import(app: &mut EditorApp) {
     app.ed.topo.lang = Some(l);
     let title = app.sh.cat.t("topo.import.title");
     let filter = app.sh.cat.t("topo.import.filter");
-    let Some(path) = crate::file_pick::Dlg::new()
+    crate::file_pick::Dlg::new()
         .set_title(title)
         .add_filter(filter, &ddc_io::topo::EXTENSIONS)
-        .pick_file()
-    else {
-        return;
-    };
-    window::open_import(&mut app.ed, &path);
+        .pick_file_then(app, |app, path| {
+            if let Some(path) = path {
+                window::open_import(&mut app.ed, &path);
+            }
+        });
 }
 
 /// Registration of site commands in the shell (`shell::REGISTER`).

@@ -515,19 +515,28 @@ pub fn library_frame(
             }
         }
         Some(Ask::Import) => {
-            let path = crate::file_pick::Dlg::new()
+            crate::file_pick::Dlg::new()
                 .set_title(tr("wall_type.lib.pick_file"))
                 .add_filter("DDC", &["ddc"])
-                .pick_file();
-            if let Some(p) = path {
-                match load_pack(&ed.model, &p) {
-                    Ok(im) => {
-                        lib.error = None;
-                        lib.mode = Mode::Import(im);
-                    }
-                    Err(e) => lib.error = Some(e),
-                }
-            }
+                .pick_file_queued(|app, path| {
+                    let Some(p) = path else {
+                        return;
+                    };
+                    let res = load_pack(&app.ed.model, &p);
+                    // the library may have been closed while the dialog was up
+                    with(|o| {
+                        let Some(lib) = o.as_mut() else {
+                            return;
+                        };
+                        match res {
+                            Ok(im) => {
+                                lib.error = None;
+                                lib.mode = Mode::Import(im);
+                            }
+                            Err(e) => lib.error = Some(e),
+                        }
+                    });
+                });
         }
         Some(Ask::Purge) => {
             let list = ed.model.archivable_wall_types().unwrap_or_default();

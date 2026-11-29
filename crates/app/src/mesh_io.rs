@@ -309,20 +309,24 @@ fn save(a: &mut EditorApp, d: &Dlg) {
     let name = a.ed.model.project_info().map(|p| p.name).unwrap_or_default();
     let stem = crate::data_ui::safe_stem(&name);
     let ext = d.fmt.ext();
-    let Some(p) = crate::file_pick::Dlg::new()
+    let only = d.selection.then(|| selection_keys(&a.ed));
+    let title = if name.is_empty() { stem.clone() } else { name };
+    let d = d.clone();
+    crate::file_pick::Dlg::new()
         .set_title(a.sh.cat.tf("mx.title", &[("fmt", d.fmt.label())]))
         .add_filter(d.fmt.label(), &[ext])
         .set_file_name(format!("{stem}.{ext}"))
-        .save_file()
-    else {
-        return;
-    };
-    let path = with_ext(p, ext);
-    let only = d.selection.then(|| selection_keys(&a.ed));
+        .save_file_then(a, move |a, p| {
+            if let Some(p) = p {
+                write_picked(a, &d, &title, with_ext(p, d.fmt.ext()), only);
+            }
+        });
+}
+
+fn write_picked(a: &mut EditorApp, d: &Dlg, title: &str, path: PathBuf, only: Option<HashSet<String>>) {
     let units = if d.mm { Units::Millimetre } else { Units::Metre };
-    let title = if name.is_empty() { stem } else { name };
     let fmt = d.fmt.label();
-    match write_with(&mut a.ed, &title, &path, d.fmt, units, only.as_ref(), d.extra) {
+    match write_with(&mut a.ed, title, &path, d.fmt, units, only.as_ref(), d.extra) {
         Ok(r) => {
             for i in r.issues.iter().chain(&r.faceted) {
                 eprintln!("{fmt}: {i}");

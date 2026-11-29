@@ -456,32 +456,35 @@ fn locate_dialog(a: &mut EditorApp, source: &str) {
     if let Some(n) = Path::new(&f.path).file_name() {
         d = d.set_file_name(n.to_string_lossy());
     }
-    let Some(path) = d.pick_file() else { return };
-    let Ok(stamp) = FileStamp::of(&path) else {
-        return;
-    };
-    let dir =
-        a.ed.project
-            .path()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf);
-    let out = match judge(&f, &stamp.hash, stamp.stat.mtime) {
-        Verdict::Changed => Out::Changed {
-            source: source.to_string(),
-            path: path.clone(),
-            stamp,
-        },
-        _ => Out::Moved {
-            source: source.to_string(),
-            path: path.clone(),
-            stamp,
-        },
-    };
-    if matches!(out, Out::Changed { .. }) {
-        // keep the old path until the model is updated from the new file
-        a.src.watch.known.remove(source);
-    }
-    apply(a, out, dir.as_deref());
+    let source = source.to_string();
+    d.pick_file_then(a, move |a, path| {
+        let Some(path) = path else { return };
+        let Ok(stamp) = FileStamp::of(&path) else {
+            return;
+        };
+        let dir =
+            a.ed.project
+                .path()
+                .and_then(Path::parent)
+                .map(Path::to_path_buf);
+        let out = match judge(&f, &stamp.hash, stamp.stat.mtime) {
+            Verdict::Changed => Out::Changed {
+                source: source.clone(),
+                path: path.clone(),
+                stamp,
+            },
+            _ => Out::Moved {
+                source: source.clone(),
+                path: path.clone(),
+                stamp,
+            },
+        };
+        if matches!(out, Out::Changed { .. }) {
+            // keep the old path until the model is updated from the new file
+            a.src.watch.known.remove(&source);
+        }
+        apply(a, out, dir.as_deref());
+    });
 }
 
 /// Re-reads an IFC source on a worker; the merge runs on the UI thread as one undo step.

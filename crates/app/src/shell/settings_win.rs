@@ -1340,10 +1340,12 @@ impl EditorApp {
                     self.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
                 }
                 Out::PickFolder => {
-                    if let Some(p) = crate::file_pick::Dlg::new().pick_folder() {
-                        self.prefs.autosave_dir = p.display().to_string();
-                        self.prefs.save();
-                    }
+                    crate::file_pick::Dlg::new().pick_folder_then(self, |app, p| {
+                        if let Some(p) = p {
+                            app.prefs.autosave_dir = p.display().to_string();
+                            app.prefs.save();
+                        }
+                    });
                 }
                 Out::Assoc(register) => {
                     let req = crate::os_assoc::Req {

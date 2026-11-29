@@ -1172,24 +1172,26 @@ impl EditorApp {
         if let Some(name) = old.file_name() {
             d = d.set_file_name(name.to_string_lossy());
         }
-        let Some(found) = d.pick_file() else {
-            return;
-        };
-        let (from, to) = (
-            old.to_string_lossy().into_owned(),
-            found.to_string_lossy().into_owned(),
-        );
-        for list in [&mut self.prefs.recent, &mut self.prefs.recent_projects] {
-            if list.contains(&from) {
-                list.retain(|r| *r != to);
-                for r in list.iter_mut().filter(|r| **r == from) {
-                    r.clone_from(&to);
+        d.pick_file_then(self, move |app, found| {
+            let Some(found) = found else {
+                return;
+            };
+            let (from, to) = (
+                old.to_string_lossy().into_owned(),
+                found.to_string_lossy().into_owned(),
+            );
+            for list in [&mut app.prefs.recent, &mut app.prefs.recent_projects] {
+                if list.contains(&from) {
+                    list.retain(|r| *r != to);
+                    for r in list.iter_mut().filter(|r| **r == from) {
+                        r.clone_from(&to);
+                    }
                 }
             }
-        }
-        self.prefs.save();
-        self.chrome.start.recent = None;
-        self.start_open(found);
+            app.prefs.save();
+            app.chrome.start.recent = None;
+            app.start_open(found);
+        });
     }
 
     fn start_open(&mut self, p: PathBuf) {

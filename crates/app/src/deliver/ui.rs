@@ -234,9 +234,15 @@ fn act(app: &mut EditorApp, ru: bool, st: &mut Deliver, a: Act) {
             if let Some(p) = r.target.dir.parent().filter(|p| p.is_dir()) {
                 d = d.set_directory(p);
             }
-            if let Some(dir) = d.pick_folder() {
-                r.target.dir = dir;
-            }
+            d.pick_folder_queued(|_, dir| {
+                if let Some(dir) = dir {
+                    with(|s| {
+                        if let Some(r) = &mut s.review {
+                            r.target.dir = dir;
+                        }
+                    });
+                }
+            });
         }
         Act::Cancel => {
             if let Some(run) = &mut st.run {

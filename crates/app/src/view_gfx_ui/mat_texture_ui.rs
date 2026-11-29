@@ -272,12 +272,14 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let browse = t("mat_texture.tex.browse");
             if Button::quiet(&browse).show(ui, &th).clicked() {
-                if let Some(p) = crate::file_pick::Dlg::new()
+                // queued: the state is out of its slot while this frame draws
+                crate::file_pick::Dlg::new()
                     .add_filter("PNG, JPEG", &["png", "jpg", "jpeg"])
-                    .pick_file()
-                {
-                    st.path = p.display().to_string();
-                }
+                    .pick_file_queued(|_, p| {
+                        if let Some(p) = p {
+                            ST.with(|s| s.borrow_mut().path = p.display().to_string());
+                        }
+                    });
             }
             let hint = t("mat_texture.tex.path_hint");
             TextField::new(&mut st.path)

@@ -494,41 +494,51 @@ fn form(ui: &mut egui::Ui, th: &Theme, s: &mut ParamSpec, ru: bool) {
     }
 }
 
-fn share_export(ed: &mut Editor, st: &mut WinState, ru: bool) {
-    let f = crate::file_pick::Dlg::new()
+fn share_export(ru: bool) {
+    crate::file_pick::Dlg::new()
         .add_filter("DDC shared parameters", &["txt"])
         .set_file_name("shared_parameters.txt")
-        .save_file();
-    if let Some(p) = f {
-        match export_shared(ed, &p, ru) {
-            Ok(line) => {
-                st.msg = None;
-                st.exported = Some((line, p));
-            }
-            Err(e) => {
-                st.msg = Some(e);
-                st.exported = None;
-            }
-        }
-    }
+        .save_file_queued(move |app, f| {
+            let Some(p) = f else {
+                return;
+            };
+            let r = export_shared(&mut app.ed, &p, ru);
+            WIN.with(|w| {
+                let mut st = w.borrow_mut();
+                match r {
+                    Ok(line) => {
+                        st.msg = None;
+                        st.exported = Some((line, p));
+                    }
+                    Err(e) => {
+                        st.msg = Some(e);
+                        st.exported = None;
+                    }
+                }
+            });
+        });
 }
 
-fn share_import(ed: &mut Editor, st: &mut WinState, ru: bool) {
-    if let Some(p) = crate::file_pick::Dlg::new()
+fn share_import(ru: bool) {
+    crate::file_pick::Dlg::new()
         .add_filter("DDC shared parameters", &["txt"])
-        .pick_file()
-    {
-        st.exported = None;
-        st.msg = Some(
-            match std::fs::read_to_string(&p)
+        .pick_file_queued(move |app, p| {
+            let Some(p) = p else {
+                return;
+            };
+            let msg = match std::fs::read_to_string(&p)
                 .map_err(|e| e.to_string())
-                .and_then(|t| import_shared(ed, &t))
+                .and_then(|t| import_shared(&mut app.ed, &t))
             {
                 Ok(r) => report_text(&r, ru),
                 Err(e) => e,
-            },
-        );
-    }
+            };
+            WIN.with(|w| {
+                let mut st = w.borrow_mut();
+                st.exported = None;
+                st.msg = Some(msg);
+            });
+        });
 }
 
 /// "Project Parameters" window; called every frame.
@@ -717,8 +727,8 @@ pub fn window(
             }
         }
         match share {
-            Some(true) => share_export(ed, &mut st, ru),
-            Some(false) => share_import(ed, &mut st, ru),
+            Some(true) => share_export(ru),
+            Some(false) => share_import(ru),
             None => {}
         }
         ui.add_space(space::SM);

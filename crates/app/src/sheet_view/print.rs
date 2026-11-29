@@ -972,8 +972,8 @@ pub(super) fn print_window(
         }
     }
     if go {
-        let target = if p.separate || !p.pdf {
-            crate::file_pick::Dlg::new().pick_folder()
+        let dlg = if p.separate || !p.pdf {
+            None
         } else {
             let name = match ids.as_slice() {
                 [one] => app
@@ -984,13 +984,14 @@ pub(super) fn print_window(
                     .unwrap_or_else(|_| "sheet.pdf".into()),
                 _ => msg(ru, "sheets.print.default_file", &[]),
             };
-            crate::file_pick::Dlg::new()
-                .add_filter("PDF", &["pdf"])
-                .set_file_name(name)
-                .save_file()
+            Some(crate::file_pick::Dlg::new().add_filter("PDF", &["pdf"]).set_file_name(name))
         };
-        if let Some(t) = target {
-            let plan = plan_outputs(&app.ed, p, &ids, &t);
+        // queued: this window's state is out of its slot while the frame runs; the answer
+        // finds it again, and does nothing if the window was closed meanwhile
+        let then = move |app: &mut EditorApp, target: Option<std::path::PathBuf>| {
+            let Some(t) = target else { return };
+            let Some(mut p) = with(|s| s.print.take()) else { return };
+            let plan = plan_outputs(&app.ed, &p, &ids, &t);
             let existing = plan.existing();
             if existing.is_empty() {
                 p.start(plan);
@@ -1002,6 +1003,11 @@ pub(super) fn print_window(
                     .collect();
                 p.confirm = Some(Confirm { plan, names });
             }
+            with(|s| s.print = Some(p));
+        };
+        match dlg {
+            None => crate::file_pick::Dlg::new().pick_folder_queued(then),
+            Some(d) => d.save_file_queued(then),
         }
     }
     keep && open

@@ -843,16 +843,11 @@ impl View {
         }
         let (tx, rx) = std::sync::mpsc::channel();
         let (cur, ctx) = (self.export_path.clone(), ctx.clone());
-        let wake = ctx.clone();
-        // a file dialog only; a crash drops the sender, which poll_save reads as "cancelled"
-        let _ = crate::jobs::spawn_guarded(
-            "sched-save-dialog",
-            move || {
-                let _ = tx.send(save_dialog(&cur));
-                ctx.request_repaint();
-            },
-            move |_| wake.request_repaint(),
-        );
+        // a dropped request drops the sender, which poll_save reads as "cancelled"
+        save_dialog_queued(&cur, move |_, p| {
+            let _ = tx.send(p);
+            ctx.request_repaint();
+        });
         self.save_rx = Some(rx);
     }
 
@@ -879,16 +874,11 @@ impl View {
         }
         let (tx, rx) = std::sync::mpsc::channel();
         let (cur, ctx) = (self.export_path.clone(), ctx.clone());
-        let wake = ctx.clone();
-        // a file dialog only; a crash drops the sender, which poll_open reads as "cancelled"
-        let _ = crate::jobs::spawn_guarded(
-            "sched-open-dialog",
-            move || {
-                let _ = tx.send(open_dialog(&cur));
-                ctx.request_repaint();
-            },
-            move |_| wake.request_repaint(),
-        );
+        // a dropped request drops the sender, which poll_open reads as "cancelled"
+        open_dialog_queued(&cur, move |_, p| {
+            let _ = tx.send(p);
+            ctx.request_repaint();
+        });
         self.open_rx = Some(rx);
     }
 
@@ -988,8 +978,15 @@ fn on_row(sel: &HashSet<Sel>, local: &HashSet<(i64, u32)>, r: &Row) -> bool {
     }
 }
 
-/// System "Save as" window (.xlsx); `None` if cancelled or the window is unavailable.
-pub(crate) fn save_dialog(current: &str) -> Option<std::path::PathBuf> {
+type Then = Box<dyn FnOnce(&mut crate::shell::EditorApp, Option<std::path::PathBuf>) + Send>;
+
+/// System "Save as" window (.xlsx); `then` gets `None` if cancelled or the window is unavailable,
+/// in the next frame.
+pub(crate) fn save_dialog_queued(
+    current: &str,
+    then: impl FnOnce(&mut crate::shell::EditorApp, Option<std::path::PathBuf>) + Send + 'static,
+) {
+    let then: Then = Box::new(then);
     let cur = std::path::Path::new(current);
     let mut d = crate::file_pick::Dlg::new()
         .set_title(crate::tr("sch.ui.save_title", &[]))
@@ -1000,15 +997,20 @@ pub(crate) fn save_dialog(current: &str) -> Option<std::path::PathBuf> {
     if let Some(n) = cur.file_name() {
         d = d.set_file_name(n.to_string_lossy());
     }
-    d.save_file().map(|p| {
-        if p.extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
-        {
-            p
-        } else {
-            p.with_extension("xlsx")
-        }
-    })
+    d.save_file_queued(move |app, p| {
+        then(
+            app,
+            p.map(|p| {
+                if p.extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
+                {
+                    p
+                } else {
+                    p.with_extension("xlsx")
+                }
+            }),
+        )
+    });
 }
 
 /// What the empty schedule offers: no rows or no visible fields -> add a field; rows hidden by a
@@ -1029,8 +1031,12 @@ fn empty_action(rows: usize, visible_cols: usize) -> (&'static str, EmptyAction)
     }
 }
 
-/// System "Open" dialog for a schedule book (.xlsx); `None` when cancelled.
-pub(crate) fn open_dialog(current: &str) -> Option<std::path::PathBuf> {
+/// System "Open" dialog for a schedule book (.xlsx); `then` gets `None` when cancelled, in the
+/// next frame.
+pub(crate) fn open_dialog_queued(
+    current: &str,
+    then: impl FnOnce(&mut crate::shell::EditorApp, Option<std::path::PathBuf>) + Send + 'static,
+) {
     let cur = std::path::Path::new(current);
     let mut d = crate::file_pick::Dlg::new()
         .set_title(crate::tr("sched_import.open_title", &[]))
@@ -1038,7 +1044,7 @@ pub(crate) fn open_dialog(current: &str) -> Option<std::path::PathBuf> {
     if let Some(dir) = cur.parent().filter(|d| d.is_dir()) {
         d = d.set_directory(dir);
     }
-    d.pick_file()
+    d.pick_file_queued(then);
 }
 
 #[cfg(test)]

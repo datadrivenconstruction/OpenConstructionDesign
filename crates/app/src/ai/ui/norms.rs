@@ -638,27 +638,39 @@ pub fn write_json(rules: &[NormRule], findings: &[NormFinding], pack: Option<&No
     std::fs::write(path, findings_json_for(rules, findings, pack)).map_err(|e| e.to_string())
 }
 
-/// Asks for a file name and writes the findings; false when the person cancelled.
-fn export(app: &mut EditorApp, nm: &Norms, d: Do) -> Result<bool, String> {
+/// Asks for a file name and writes the findings (the person's cancel writes nothing); the
+/// result toast comes in a later frame.
+fn export(app: &mut EditorApp, nm: &Norms, d: Do) {
     let (ext, name) = match d {
         Do::Xlsx => ("xlsx", "XLSX"),
         Do::Json => ("json", "JSON"),
-        _ => return Ok(false),
+        _ => return,
     };
     let file = format!("{}.{ext}", app.sh.cat.t("norms.file"));
-    let Some(path) = crate::file_pick::Dlg::new()
+    let (rules, findings, chosen) = (nm.rules.clone(), nm.findings.clone(), nm.chosen.clone());
+    crate::file_pick::Dlg::new()
         .add_filter(name, &[ext])
         .set_file_name(file)
-        .save_file()
-    else {
-        return Ok(false);
-    };
-    match d {
-        Do::Xlsx => write_xlsx(&app.sh.cat, &nm.rules, &nm.findings, nm.chosen.as_ref(), &path)?,
-        Do::Json => write_json(&localized(&app.sh.cat, &nm.rules), &nm.findings, nm.chosen.as_ref(), &path)?,
-        _ => {}
-    }
-    Ok(true)
+        .save_file_then(app, move |app, path| {
+            let Some(path) = path else {
+                return;
+            };
+            let r = match d {
+                Do::Xlsx => write_xlsx(&app.sh.cat, &rules, &findings, chosen.as_ref(), &path),
+                Do::Json => write_json(&localized(&app.sh.cat, &rules), &findings, chosen.as_ref(), &path),
+                _ => Ok(()),
+            };
+            match r {
+                Ok(()) => {
+                    let text = app.sh.cat.t("norms.exported");
+                    app.sh.toasts.push(Level::Success, text, None);
+                }
+                Err(e) => {
+                    let text = app.sh.cat.tf("norms.export_failed", &[("why", &e)]);
+                    app.sh.toasts.push(Level::Warning, text, None);
+                }
+            }
+        });
 }
 
 pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
@@ -698,17 +710,7 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
         }
         return;
     }
-    match export(app, &st.checks.norms, d) {
-        Ok(true) => {
-            let text = app.sh.cat.t("norms.exported");
-            app.sh.toasts.push(Level::Success, text, None);
-        }
-        Ok(false) => {}
-        Err(e) => {
-            let text = app.sh.cat.tf("norms.export_failed", &[("why", &e)]);
-            app.sh.toasts.push(Level::Warning, text, None);
-        }
-    }
+    export(app, &st.checks.norms, d);
 }
 
 #[cfg(test)]

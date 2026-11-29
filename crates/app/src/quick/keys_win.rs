@@ -754,14 +754,19 @@ fn capture(app: &mut EditorApp, ctx: &egui::Context) {
     bind(app, &cmd, Some(&text));
 }
 
-fn file_dialog(save: bool) -> Option<std::path::PathBuf> {
+fn file_dialog(app: &mut EditorApp, save: bool, then: impl FnOnce(&mut EditorApp, std::path::PathBuf) + Send + 'static) {
     let d = crate::file_pick::Dlg::new()
         .add_filter("JSON", &["json"])
         .set_file_name("keymap.json");
+    let then = move |app: &mut EditorApp, p: Option<std::path::PathBuf>| {
+        if let Some(p) = p {
+            then(app, p);
+        }
+    };
     if save {
-        d.save_file()
+        d.save_file_then(app, then);
     } else {
-        d.pick_file()
+        d.pick_file_then(app, then);
     }
 }
 
@@ -1024,25 +1029,23 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
     }
     match io {
         Some(true) => {
-            if let Some(p) = file_dialog(true) {
-                match export_to(app, &p) {
-                    Ok(()) => {
-                        let s = p.display().to_string();
-                        super::toast(app, Level::Success, "quick.keys.exported", &[("path", &s)]);
-                    }
-                    Err(e) => {
-                        let e = e.to_string();
-                        super::toast(app, Level::Warning, "quick.keys.io_err", &[("err", &e)]);
-                    }
+            file_dialog(app, true, |app, p| match export_to(app, &p) {
+                Ok(()) => {
+                    let s = p.display().to_string();
+                    super::toast(app, Level::Success, "quick.keys.exported", &[("path", &s)]);
                 }
-            }
+                Err(e) => {
+                    let e = e.to_string();
+                    super::toast(app, Level::Warning, "quick.keys.io_err", &[("err", &e)]);
+                }
+            });
         }
         Some(false) => {
-            if let Some(p) = file_dialog(false) {
+            file_dialog(app, false, |app, p| {
                 if let Err(e) = import_from(app, &p) {
                     super::toast(app, Level::Warning, "keys_import.refused", &[("err", &e)]);
                 }
-            }
+            });
         }
         None => {}
     }

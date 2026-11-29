@@ -62,9 +62,7 @@ pub(super) fn probe(w: &MergeWin) -> super::WinProbe {
 }
 
 pub fn start(a: &mut EditorApp) {
-    if let Some(p) = pick_project(a, "merge.pick") {
-        a.collab.merge.pending = Some(p);
-    }
+    pick_project(a, "merge.pick", |a, p| a.collab.merge.pending = Some(p));
 }
 
 fn begin(w: &mut MergeWin, a: &mut EditorApp, path: PathBuf) {

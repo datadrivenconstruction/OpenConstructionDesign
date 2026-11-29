@@ -224,9 +224,11 @@ pub(super) fn pick(app: &mut EditorApp) {
     let dlg = crate::file_pick::Dlg::new()
         .set_title(c.t("branding.pick_title"))
         .add_filter(c.t("branding.filter"), &["png", "jpg", "jpeg"]);
-    if let Some(path) = dlg.pick_file() {
-        use_file(app, &path);
-    }
+    dlg.pick_file_then(app, |app, path| {
+        if let Some(path) = path {
+            use_file(app, &path);
+        }
+    });
 }
 
 /// A picture file for the open project; a refusal is shown on the page.

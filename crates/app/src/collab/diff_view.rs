@@ -233,15 +233,16 @@ pub(super) fn probe(w: &DiffWin) -> super::WinProbe {
 }
 
 pub fn start(a: &mut EditorApp) {
-    let picked = crate::file_pick::Dlg::new()
+    crate::file_pick::Dlg::new()
         .set_title(a.sh.cat.t("diff.pick"))
         .add_filter(&a.sh.cat.t("collab_diff.diff.versions"), &["ddc", revision::EXT])
         .add_filter("DDC", &["ddc"])
         .add_filter(&a.sh.cat.t("collab_diff.diff.revisions"), &[revision::EXT])
-        .pick_file();
-    if let Some(p) = picked {
-        a.collab.diff.pending = Some(p);
-    }
+        .pick_file_then(a, |a, picked| {
+            if let Some(p) = picked {
+                a.collab.diff.pending = Some(p);
+            }
+        });
 }
 
 fn begin(w: &mut DiffWin, a: &EditorApp, path: PathBuf) {

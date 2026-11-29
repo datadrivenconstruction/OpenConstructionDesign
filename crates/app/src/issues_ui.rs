@@ -925,8 +925,8 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
             let d = selection_draft(app);
             begin(app, st, d);
         }
-        Act::Import => import(app, st),
-        Act::Export(v) => export(app, st, v),
+        Act::Import => import(app),
+        Act::Export(v) => export(app, v),
         Act::Status(s) => {
             let e = TopicEdit {
                 status: Some(s.to_string()),
@@ -1055,17 +1055,21 @@ fn stem(app: &EditorApp) -> String {
     }
 }
 
-fn import(app: &mut EditorApp, st: &mut State) {
-    let Some(path) = crate::file_pick::Dlg::new()
+fn import(app: &mut EditorApp) {
+    crate::file_pick::Dlg::new()
         .set_title(app.sh.cat.t("issues.bcf.import_title"))
         .add_filter("BCF", &["bcfzip", "bcf", "zip"])
-        .pick_file()
-    else {
-        return;
-    };
+        .pick_file_queued(|app, path| {
+            if let Some(path) = path {
+                ST.with(|s| import_file(app, &mut s.borrow_mut(), &path));
+            }
+        });
+}
+
+fn import_file(app: &mut EditorApp, st: &mut State, path: &std::path::Path) {
     st.report.clear();
     let c = &app.sh.cat;
-    match bcf::import_file(&app.ed.model, &path) {
+    match bcf::import_file(&app.ed.model, path) {
         Ok(r) => {
             let n = r.created + r.updated;
             st.info = Some((
@@ -1105,18 +1109,22 @@ fn import(app: &mut EditorApp, st: &mut State) {
     }
 }
 
-fn export(app: &mut EditorApp, st: &mut State, v: BcfVersion) {
-    let Some(path) = crate::file_pick::Dlg::new()
+fn export(app: &mut EditorApp, v: BcfVersion) {
+    crate::file_pick::Dlg::new()
         .set_title(app.sh.cat.t("issues.bcf.export_title"))
         .add_filter("BCF", &["bcfzip"])
         .set_file_name(format!("{}.bcfzip", stem(app)))
-        .save_file()
-    else {
-        return;
-    };
+        .save_file_queued(move |app, path| {
+            if let Some(path) = path {
+                ST.with(|s| export_file(app, &mut s.borrow_mut(), v, &path));
+            }
+        });
+}
+
+fn export_file(app: &mut EditorApp, st: &mut State, v: BcfVersion, path: &std::path::Path) {
     st.report.clear();
     let c = &app.sh.cat;
-    st.info = Some(match bcf::export_file(&app.ed.model, None, v, &path) {
+    st.info = Some(match bcf::export_file(&app.ed.model, None, v, path) {
         Ok(n) => (
             false,
             c.tf(

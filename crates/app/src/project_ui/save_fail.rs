@@ -134,7 +134,9 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
     }
     match pick {
         None => a.project_ui.notice = Some(Notice::SaveFailed(f)),
-        Some(act) => redo(a, act, f.again, |a: &mut EditorApp| super::pick_save_path(a)),
+        Some(act) => redo(a, act, f.again, |a: &mut EditorApp, then: fn(&mut EditorApp, PathBuf)| {
+            super::pick_save_path_then(a, then)
+        }),
     }
 }
 
@@ -143,7 +145,7 @@ pub(super) fn redo(
     a: &mut EditorApp,
     act: FailAct,
     again: Again,
-    pick: impl FnOnce(&mut EditorApp) -> Option<PathBuf>,
+    pick: impl FnOnce(&mut EditorApp, fn(&mut EditorApp, PathBuf)),
 ) {
     match (act, again) {
         (FailAct::Close, _) => {}
@@ -152,9 +154,9 @@ pub(super) fn redo(
             super::start_save(a, t);
         }
         (FailAct::SaveAs, Again::Save(_)) => {
-            if let Some(p) = pick(a) {
+            pick(a, |a, p| {
                 super::start_save(a, Some(p));
-            }
+            });
         }
     }
 }
@@ -283,7 +285,7 @@ mod tests {
         // the cause is cleared, the same button runs again
         std::fs::create_dir_all(to.parent().unwrap()).unwrap();
         a.project_ui.notice = None;
-        redo(&mut a, FailAct::Retry, again, |_: &mut EditorApp| None);
+        redo(&mut a, FailAct::Retry, again, |_: &mut EditorApp, _| {});
         settle(&mut a);
         assert!(failure(&a).is_none());
         assert!(to.exists());
@@ -302,7 +304,7 @@ mod tests {
         a.project_ui.notice = None;
         let other = d.join("other.ddc");
         let pick = other.clone();
-        redo(&mut a, FailAct::SaveAs, again, move |_: &mut EditorApp| Some(pick));
+        redo(&mut a, FailAct::SaveAs, again, move |a: &mut EditorApp, then| then(a, pick));
         settle(&mut a);
         assert!(other.exists() && !bad.exists());
         assert_eq!(a.ed.project.path(), Some(other.as_path()));
@@ -317,7 +319,7 @@ mod tests {
         save(&mut a, &d.join("gone").join("x.ddc"));
         let (_, again) = failure(&a).unwrap();
         a.project_ui.notice = None;
-        redo(&mut a, FailAct::Close, again, |_: &mut EditorApp| panic!("no file dialog"));
+        redo(&mut a, FailAct::Close, again, |_: &mut EditorApp, _| panic!("no file dialog"));
         assert!(!a.project_ui.busy() && a.ed.is_dirty() && has_level(&a));
         let _ = std::fs::remove_dir_all(d);
     }

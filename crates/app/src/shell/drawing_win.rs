@@ -496,14 +496,15 @@ impl EditorApp {
             });
         });
         if pick {
-            if let Some(files) = crate::file_pick::Dlg::new()
+            crate::file_pick::Dlg::new()
                 .add_filter(crate::tr("dlg.dw.filter", &[]), drawing_exts())
-                .pick_files()
-            {
-                let picks = self.assign_levels(files.len());
-                self.drawing_form.files = files.into_iter().zip(picks).collect();
-                self.drawing_form.msg.clear();
-            }
+                .pick_files_then(self, |app, files| {
+                    if let Some(files) = files {
+                        let picks = app.assign_levels(files.len());
+                        app.drawing_form.files = files.into_iter().zip(picks).collect();
+                        app.drawing_form.msg.clear();
+                    }
+                });
         }
         if place {
             self.place_files();

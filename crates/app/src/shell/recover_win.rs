@@ -1628,15 +1628,18 @@ impl EditorApp {
             });
         self.autosave_open = open;
         if browse {
-            if let Some(d) = crate::file_pick::Dlg::new().pick_folder() {
-                self.prefs.autosave_dir = d.display().to_string();
-                changed = true;
-            }
+            crate::file_pick::Dlg::new().pick_folder_then(self, |app, d| {
+                if let Some(d) = d {
+                    app.prefs.autosave_dir = d.display().to_string();
+                    app.prefs.save();
+                }
+                app.rebind_session();
+            });
         }
         if changed {
             self.prefs.save();
         }
-        if browse || left_folder || !open {
+        if left_folder || !open {
             self.rebind_session();
         }
         if now {

@@ -1123,33 +1123,26 @@ fn default_book_path(
     (dir, name)
 }
 
-fn pick(
-    save: bool,
-    units: crate::units::Units,
-    lang: Lang,
-    project: Option<&Path>,
-) -> Option<PathBuf> {
-    let d = crate::file_pick::Dlg::new().add_filter("XLSX", &["xlsx"]);
-    if save {
-        let (dir, name) = default_book_path(project, units, lang);
-        let mut d = d
-            .set_title(l(lang, "xlw.export_model_to_a_workbook"))
-            .set_file_name(name);
-        if let Some(dir) = dir {
-            d = d.set_directory(dir);
-        }
-        d.save_file().map(|p| {
-            if p.extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
-            {
-                p
-            } else {
-                p.with_extension("xlsx")
-            }
-        })
+/// The export dialog: the project's folder and a default book name.
+fn save_dialog(units: crate::units::Units, lang: Lang, project: Option<&Path>) -> crate::file_pick::Dlg {
+    let (dir, name) = default_book_path(project, units, lang);
+    let mut d = crate::file_pick::Dlg::new()
+        .add_filter("XLSX", &["xlsx"])
+        .set_title(l(lang, "xlw.export_model_to_a_workbook"))
+        .set_file_name(name);
+    if let Some(dir) = dir {
+        d = d.set_directory(dir);
+    }
+    d
+}
+
+fn with_xlsx_ext(p: PathBuf) -> PathBuf {
+    if p.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
+    {
+        p
     } else {
-        d.set_title(l(lang, "xlw.import_from_a_workbook"))
-            .pick_file()
+        p.with_extension("xlsx")
     }
 }
 
@@ -1322,10 +1315,16 @@ impl EditorApp {
             }
         };
         let project = self.ed.project.path().map(Path::to_path_buf);
-        let Some(path) = pick(true, u, lang, project.as_deref()) else {
-            return false;
-        };
-        self.xlsx_export_to(&path, scope);
+        let back = card.clone();
+        save_dialog(u, lang, project.as_deref()).save_file_then(self, move |app, path| match path {
+            Some(p) => app.xlsx_export_to(&with_xlsx_ext(p), scope),
+            // cancelled: the card comes back
+            None => {
+                if app.xlsx_card.is_none() {
+                    app.xlsx_card = Some(back);
+                }
+            }
+        });
         true
     }
 
@@ -1486,13 +1485,13 @@ impl EditorApp {
             return;
         }
         let name = path.file_name().map_or_else(|| "book.xlsx".into(), |n| n.to_string_lossy().into_owned());
-        let picked = crate::file_pick::Dlg::new()
+        let book = path.to_path_buf();
+        crate::file_pick::Dlg::new()
             .set_title(l(self.xlang(), "xlsx_write.save_to"))
             .add_filter("xlsx", &["xlsx"])
             .set_directory(writable_default())
             .set_file_name(name)
-            .save_file();
-        self.xlsx_export_picked(path, scope, picked);
+            .save_file_then(self, move |app, picked| app.xlsx_export_picked(&book, scope, picked));
     }
 
     /// The picked file of "Save to...": nothing is written on cancel; the link moves to the new
@@ -1851,9 +1850,15 @@ impl EditorApp {
     }
 
     pub fn xlsx_import(&mut self) {
-        if let Some(path) = pick(false, self.ed.tool.units, self.xlang(), None) {
-            self.xlsx_open(&path, false);
-        }
+        let title = l(self.xlang(), "xlw.import_from_a_workbook");
+        crate::file_pick::Dlg::new()
+            .add_filter("XLSX", &["xlsx"])
+            .set_title(title)
+            .pick_file_then(self, |app, path| {
+                if let Some(path) = path {
+                    app.xlsx_open(&path, false);
+                }
+            });
     }
 
     /// "Synchronize": the last linked book, no wizard; with no link, offer an export.

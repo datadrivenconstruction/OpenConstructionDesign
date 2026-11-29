@@ -370,19 +370,25 @@ fn act_on(a: &mut EditorApp, st: &mut ScriptsUi, act: Act) {
         }
         Act::Add => {
             let Some(dir) = folder() else { return };
-            let pick = crate::file_pick::Dlg::new()
+            // queued: the window state is out of its slot while this frame runs
+            crate::file_pick::Dlg::new()
                 .set_title(c.t("view_cmds.scripts.add"))
                 .add_filter("JSON", &["json"])
-                .pick_file();
-            let Some(src) = pick else { return };
-            st.msg = Some(match add(&dir, &src) {
-                Ok(to) => {
-                    st.sel = Some(to);
-                    st.list = None;
-                    c.t("view_cmds.scripts.added")
-                }
-                Err(e) => c.tf("view_cmds.scripts.unreadable", &[("e", &e)]),
-            });
+                .pick_file_queued(move |a, pick| {
+                    let Some(src) = pick else { return };
+                    let c = &a.sh.cat;
+                    ST.with(|s| {
+                        let mut st = s.borrow_mut();
+                        st.msg = Some(match add(&dir, &src) {
+                            Ok(to) => {
+                                st.sel = Some(to);
+                                st.list = None;
+                                c.t("view_cmds.scripts.added")
+                            }
+                            Err(e) => c.tf("view_cmds.scripts.unreadable", &[("e", &e)]),
+                        });
+                    });
+                });
         }
     }
 }

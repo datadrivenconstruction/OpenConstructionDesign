@@ -221,20 +221,20 @@ fn export_gltf(a: &mut EditorApp) {
             .map(|p| p.name)
             .unwrap_or_default();
     let stem = safe_stem(&name);
-    let Some(p) = crate::file_pick::Dlg::new()
+    crate::file_pick::Dlg::new()
         .set_title(a.sh.cat.t("data_export.gltf.title"))
         .add_filter("glTF", &["glb"])
         .set_file_name(format!("{stem}.glb"))
-        .save_file()
-    else {
-        return;
-    };
+        .save_file_then(a, move |a, p| {
+            if let Some(p) = p {
+                write_gltf(a, &name, &stem, p);
+            }
+        });
+}
+
+fn write_gltf(a: &mut EditorApp, name: &str, stem: &str, p: PathBuf) {
     let path = glb_path(p);
-    let title = if name.is_empty() {
-        stem.as_str()
-    } else {
-        name.as_str()
-    };
+    let title = if name.is_empty() { stem } else { name };
     let e = match crate::gltf_export::build(&mut a.ed, title) {
         Ok(e) => e,
         Err(e) => return status(a, "data_export.gltf.failed", &[("error", &e)]),
