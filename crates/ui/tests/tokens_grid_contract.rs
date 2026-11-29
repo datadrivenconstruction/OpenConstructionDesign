@@ -60,7 +60,7 @@ fn tokens_grid_contract() {
         let got: Vec<i64> = ["xs", "sm", "md", "lg"].iter().map(|k| c[k].as_i64().unwrap()).collect();
         assert_eq!(got, [base, base + 4, base + 8, base + 12], "size.control.{d}");
     }
-    assert_eq!((ribbon::ROW_H, ribbon::GROUP_GAP, ribbon::TITLE_H), (24.0, 8.0, 16.0));
+    assert_eq!((ribbon::ROW_H, ribbon::GROUP_GAP, ribbon::TITLE_H), (24.0, 8.0, 20.0));
     assert_eq!(ribbon::BAND_H, ribbon::ROWS as f32 * ribbon::ROW_H);
     assert_eq!(v["font"]["family"]["ui"].as_str().unwrap().split(' ').take(2).collect::<Vec<_>>(), ["DDC", "Sans"]);
     assert_eq!(ddc_ui::theme::W_REGULAR, "DDC Sans");

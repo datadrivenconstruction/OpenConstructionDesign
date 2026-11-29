@@ -583,7 +583,7 @@ fn paint_one(
             };
             let bg = look.bg.unwrap_or(Bg::White);
             if bg == Bg::Transparent {
-                let (white, black) = (go(Color32::WHITE)?, go(Color32::BLACK)?);
+                let (white, black) = (go(Color32::WHITE)?, go(Color32::BLACK)?); // design-lint: data (matte probe papers)
                 let rgba = matte(&white.rgba, &black.rgba);
                 Ok(Timed { rgba, ..white })
             } else {

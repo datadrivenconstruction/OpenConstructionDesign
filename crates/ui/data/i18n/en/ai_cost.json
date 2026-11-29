@@ -7,7 +7,7 @@
  "ai.cost.charged": "charged {cost}",
  "ai.cost.tokens_split": "in {in} · out {out} · cached {cache}",
  "ai.cost.step_no": "step {n}",
- "ai.cost.file": "assistant-turns",
+ "ai.cost.file": "ai-turns",
  "ai.cost.export_project": "Export all turns",
  "ai.settings.from_list": "Context size, longest reply and prices come from the server's model list. Change them under Advanced.",
  "ai.cost.plan_tokens": "This plan: {n} tokens",
