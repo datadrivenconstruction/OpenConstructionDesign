@@ -182,6 +182,7 @@ pub mod sheet_view;
 pub mod shell;
 pub mod report_shot;
 pub mod shot;
+pub mod video_badge;
 pub mod shot_press;
 pub mod shot_scenes;
 #[cfg(feature = "gui")]

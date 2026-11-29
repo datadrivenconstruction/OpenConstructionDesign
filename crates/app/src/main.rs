@@ -440,7 +440,12 @@ fn main() -> Result<(), String> {
     }
     // `--ui-shot script`: the whole UI offscreen, driven by a script (ui_shot.rs)
     let argv: Vec<String> = std::env::args().collect();
+    // `--badge TEXT|auto`: plate over the 3D view for videos; `auto` takes the project's AI journal
+    let badge = argv.iter().position(|s| s == "--badge").and_then(|i| argv.get(i + 1)).cloned();
     if let Some(f) = argv.iter().position(|s| s == "--ui-shot").and_then(|i| argv.get(i + 1)) {
+        if let Some(t) = badge.as_deref().filter(|t| *t != "auto") {
+            ddc_app::video_badge::set(Some(vec![t.to_owned()]));
+        }
         ddc_app::shot_press::set_screenshot_mode(true);
         let (pick, desc, ..) = pick_backend(a.safe, &mut log)?;
         let rs = ddc_app::shot::render_state(pick)?;
@@ -1182,6 +1187,12 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
         None => app.chrome.onboard.quiet = true,
     }
     open_shot_view(&mut app, &a.view);
+    let badge = argv.iter().position(|s| s == "--badge").and_then(|i| argv.get(i + 1));
+    match badge.map(String::as_str) {
+        Some("auto") => ddc_app::video_badge::set_auto(),
+        Some(t) => ddc_app::video_badge::set(Some(vec![t.to_owned()])),
+        None => {}
+    }
     if let Some(dir) = &a.reveal_out {
         // a show that cannot be written is a usage outcome (exit 2), like a bad argument
         let n = ddc_app::reveal::camera_arg(&argv)

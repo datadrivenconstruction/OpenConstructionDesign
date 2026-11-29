@@ -983,7 +983,11 @@ pub fn export_frames(
     let cams = |f: u32| path[(f as usize).min(path.len() - 1)].clone();
     let mut r = ddc_render::reveal_export::render_timeline(scene, tl, &cams, size)?;
     r.set_samples(samples);
-    let save = |i: u32, img: ddc_render::reveal_export::Rgba8Image| -> Result<(), String> {
+    let badge = crate::video_badge::lines();
+    let save = |i: u32, mut img: ddc_render::reveal_export::Rgba8Image| -> Result<(), String> {
+        if let Some(l) = &badge {
+            crate::video_badge::stamp(&mut img.px, img.w, img.h, l);
+        }
         let png = crate::ai::session::encode_png(&img.px, img.w, img.h)?;
         std::fs::write(dir.join(frame_file(i)), png).map_err(|e| e.to_string())
     };
@@ -1051,6 +1055,7 @@ pub fn export_cli(
         let ed = &a.ed;
         scene_elements(&scene, &|e| old.get((e as usize).checked_sub(1)?).and_then(|o| editor_key(ed, *o)))
     };
+    crate::video_badge::fill_auto(&a.ed.model, els.len());
     let range: std::collections::HashMap<ElKey, (u32, u32)> = els.iter().map(|(k, r, _)| (k.clone(), *r)).collect();
     let low: std::collections::HashMap<ElKey, f32> = els.iter().map(|(k, _, z)| (k.clone(), *z)).collect();
     let refs = scene_refs(a);

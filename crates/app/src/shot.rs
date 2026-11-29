@@ -148,7 +148,10 @@ pub fn frame_ev_at(
             events: events(ctx, i),
             ..Default::default()
         };
-        let out = ctx.run(input, |ctx| ui(ctx, i));
+        let out = ctx.run(input, |ctx| {
+            ui(ctx, i);
+            crate::video_badge::paint(ctx);
+        });
         let mut r = rs.renderer.write();
         for (id, d) in &out.textures_delta.set {
             r.update_texture(&rs.device, &rs.queue, *id, d);

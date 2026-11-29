@@ -353,6 +353,7 @@ impl Viewport {
         {
             ui.ctx().request_repaint_after(d);
         }
+        crate::video_badge::note_canvas(ui.ctx(), rect);
         let ppp = ui.ctx().pixels_per_point();
         let px = (
             (rect.width() * ppp).round() as u32,

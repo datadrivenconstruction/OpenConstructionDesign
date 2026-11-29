@@ -68,6 +68,8 @@ Video and frames (rendered offscreen with --screenshot; --ui-shot needs no other
                         the PATH; without it the frames stay and the command is printed).
                         Renders without a window
   --reveal-fps N        frames per second of the build-up, 1..=120 (default 30)
+  --badge auto|TEXT     plate over the 3D frames of --reveal-out and --ui-shot: auto shows
+                        model, time, tokens and cost of the project's AI journal
   --reveal-frame N      only that frame, a still of the build-up at one moment
   --reveal-from N --reveal-to M --reveal-step K   write only frames N..M, every K-th (frame-step
                         for video tools; frames are numbered from 0 in the output)
