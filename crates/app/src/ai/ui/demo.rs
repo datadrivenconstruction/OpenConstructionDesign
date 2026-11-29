@@ -43,7 +43,40 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
             ],
             ddc_ai::Mode::Propose,
         )),
+        "grow" => {
+            // a room per step: the ghost grows while the turn runs
+            let mut steps: Vec<Vec<Script>> = (0..6)
+                .map(|i| {
+                    let x = 6 * i;
+                    vec![Script::Tool {
+                        name: "create_elements".to_string(),
+                        args: serde_json::json!({"title": format!("Room {}", i + 1), "cat": "wall",
+                            "items": [{"a": [x, 0], "b": [x + 6, 0]}, {"a": [x + 6, 0], "b": [x + 6, 5]},
+                                      {"a": [x + 6, 5], "b": [x, 5]}, {"a": [x, 5], "b": [x, 0]}]}),
+                    }]
+                })
+                .collect();
+            steps.push(text("Drafted six rooms in a row. Check them in the preview, then **Apply**."));
+            Some(("Six rooms in a row, 6 by 5 m each", steps, ddc_ai::Mode::Propose))
+        }
         _ => None,
+    }
+}
+
+/// The scripted model at a reading pace, so frames catch the turn while it runs.
+struct Paced(Arc<ScriptedProvider>, Duration);
+
+impl ddc_ai::Provider for Paced {
+    fn stream(
+        &self,
+        req: &ddc_ai::ChatRequest<'_>,
+        sink: &mut dyn FnMut(ddc_ai::StreamEvent) -> ddc_ai::Flow,
+    ) -> Result<(), ddc_ai::ProviderError> {
+        std::thread::sleep(self.1);
+        self.0.stream(req, sink)
+    }
+    fn list_models(&self) -> Result<Vec<String>, ddc_ai::ProviderError> {
+        self.0.list_models()
     }
 }
 
@@ -59,9 +92,15 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         });
         return Ok(());
     }
-    let (prompt, script, mode) = turns(which).ok_or("ai-demo chat|build|empty")?;
+    let (prompt, script, mode) = turns(which).ok_or("ai-demo chat|build|grow|empty")?;
+    let grow = which == "grow";
+    let provider: Arc<dyn ddc_ai::Provider> = if grow {
+        Arc::new(Paced(ScriptedProvider::new(script), Duration::from_millis(700)))
+    } else {
+        ScriptedProvider::new(script)
+    };
     let cfg = SessionCfg {
-        provider: ScriptedProvider::new(script),
+        provider,
         profile: fake::profile(),
         limits: ddc_ai::Limits::default(),
         session: format!("ui-shot-{which}"),
@@ -93,7 +132,8 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         stream_status::push(&mut st.stream, stream_status::Ev::Start(web_time::Instant::now()));
     });
     s.send_turn(&app.ed, prompt.to_string(), view, mode).map_err(|e| format!("{e:?}"))?;
-    if !s.wait_idle(&mut app.ed, WAIT) {
+    // `grow` runs on while the script takes frames (`ai-wait` with a `seq`)
+    if !grow && !s.wait_idle(&mut app.ed, WAIT) {
         return Err("the demo turn did not finish".into());
     }
     with_session(|x| *x = Some(s));
