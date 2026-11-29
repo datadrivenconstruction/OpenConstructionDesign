@@ -80,6 +80,8 @@ pub struct PreviewSet {
     pub before_boxes: HashMap<ElKey, Aabb>,
     /// Change kind of every previewed element, for ghost boxes in 3D.
     pub kinds: HashMap<ElKey, RowKind>,
+    /// Elements the latest step of a running turn added: they get the appear effect.
+    pub fresh: HashSet<ElKey>,
 }
 
 fn next_rev() -> u64 {
@@ -197,24 +199,33 @@ fn merge(out: &mut Vec<PreviewMesh>, kind: RowKind, level: i64, mut body: Bodies
     if kind != RowKind::Created {
         inflate(&mut body.positions, INFLATE_M);
     }
+    put(out, kind, level, body.positions, &body.triangles);
+}
+
+/// Into the last mesh of its kind and level with room, or a new one.
+fn put(
+    out: &mut Vec<PreviewMesh>,
+    kind: RowKind,
+    level: i64,
+    positions: Vec<[f32; 3]>,
+    triangles: &[[u32; 3]],
+) {
     let slot = out.iter().rposition(|m| {
-        m.kind == kind
-            && m.level == level
-            && m.positions.len() + body.positions.len() <= MESH_VERTICES
+        m.kind == kind && m.level == level && m.positions.len() + positions.len() <= MESH_VERTICES
     });
     match slot {
         Some(i) => {
             let m = &mut out[i];
             let base = m.positions.len() as u32;
-            m.positions.extend_from_slice(&body.positions);
+            m.positions.extend_from_slice(&positions);
             m.triangles
-                .extend(body.triangles.iter().map(|t| t.map(|x| x + base)));
+                .extend(triangles.iter().map(|t| t.map(|x| x + base)));
         }
         None => out.push(PreviewMesh {
             kind,
             level,
-            positions: body.positions,
-            triangles: body.triangles,
+            positions,
+            triangles: triangles.to_vec(),
         }),
     }
 }
@@ -451,6 +462,16 @@ fn harvest(ed: &mut Editor, wanted: &HashMap<ElKey, RowKind>, out: &mut PreviewS
 /// `after` is the scratch copy with the plan on it, `before` the untouched base, needed only
 /// when the plan changes or deletes. Both may switch level and come back to the one they had.
 pub fn build(after: &mut Editor, before: Option<&mut Editor>, diff: &[ElemDiff]) -> PreviewSet {
+    build_capped(after, before, diff, max_elements())
+}
+
+/// `build` with at most `max` shaped elements; the rest only count in `omitted`.
+pub fn build_capped(
+    after: &mut Editor,
+    before: Option<&mut Editor>,
+    diff: &[ElemDiff],
+    max: usize,
+) -> PreviewSet {
     let mut out = PreviewSet {
         rev: next_rev(),
         ..PreviewSet::default()
@@ -459,7 +480,6 @@ pub fn build(after: &mut Editor, before: Option<&mut Editor>, diff: &[ElemDiff])
         .iter()
         .filter(|e| rows::ELEMENT_TABLES.contains(&e.key.0.as_str()))
         .collect();
-    let max = max_elements();
     out.omitted = elems.len().saturating_sub(max);
     let mut now: HashMap<ElKey, RowKind> = HashMap::new();
     let mut gone: HashMap<ElKey, RowKind> = HashMap::new();
@@ -496,6 +516,30 @@ pub fn build(after: &mut Editor, before: Option<&mut Editor>, diff: &[ElemDiff])
     out.boxes.values().for_each(|b| all.union(b));
     out.bounds = (!all.is_empty()).then_some(all);
     out
+}
+
+/// Adds a partial snapshot of a running turn to what the UI shows; its elements become the
+/// fresh ones. The worker never sends an element twice without a reset, so nothing doubles.
+pub fn absorb(acc: &mut PreviewSet, d: &PreviewSet) {
+    acc.rev = d.rev;
+    for m in &d.meshes {
+        put(&mut acc.meshes, m.kind, m.level, m.positions.clone(), &m.triangles);
+    }
+    acc.marks.extend(d.marks.iter().cloned());
+    acc.hide.extend(d.hide.iter().copied());
+    acc.hide_parts.extend(d.hide_parts.iter().copied());
+    acc.boxes.extend(d.boxes.iter().map(|(k, b)| (k.clone(), *b)));
+    acc.omitted += d.omitted;
+    acc.before_marks.extend(d.before_marks.iter().cloned());
+    acc.before_boxes
+        .extend(d.before_boxes.iter().map(|(k, b)| (k.clone(), *b)));
+    acc.kinds.extend(d.kinds.iter().map(|(k, v)| (k.clone(), *v)));
+    acc.fresh = d.kinds.keys().cloned().collect();
+    if let Some(b) = &d.bounds {
+        let mut all = acc.bounds.unwrap_or(Aabb::EMPTY);
+        all.union(b);
+        acc.bounds = Some(all);
+    }
 }
 
 // ---- UI thread ----
@@ -752,12 +796,12 @@ fn mark(
     clip: Rect,
     ov: &Palette,
     budget: &mut u32,
-    (hot, pulse): (bool, f32),
+    (hot, pulse, fade): (bool, f32, f32),
 ) {
     let Some(st) = ghost::ghost_style(diff_kind(k), hot, false) else {
         return;
     };
-    let col = ov.ai(k);
+    let col = ov.ai(k).gamma_multiply(fade);
     let fill = ghost::fill_color(col, &st, pulse);
     if fill.a() > 0 {
         if ghost::is_convex(ring) {
@@ -768,6 +812,40 @@ fn mark(
         }
     }
     outline(p, closed(ring), Stroke::new(st.width_px, col), st.line);
+}
+
+/// Seconds since the fresh elements of `set` arrived: the clock restarts with each snapshot.
+fn fresh_age(ctx: &egui::Context, set: &PreviewSet) -> f64 {
+    let now = ctx.input(|i| i.time);
+    let key = egui::Id::new("ddc.ai.partial.fresh");
+    ctx.data_mut(|d| {
+        let (rev, at): (u64, f64) = d.get_temp(key).unwrap_or((0, now));
+        let at = if rev == set.rev { at } else { now };
+        d.insert_temp(key, (set.rev, at));
+        now - at
+    })
+}
+
+/// Opacity of an element `age` seconds after a step added it: a fade in, at once with reduced
+/// motion.
+pub fn fresh_fade(age: f64, calm: bool) -> f32 {
+    if calm {
+        return 1.0;
+    }
+    (0.25 + 0.75 * (age / ghost::APPEAR_S).clamp(0.0, 1.0)) as f32
+}
+
+/// Pulse and opacity of the fresh elements this frame; keeps frames coming while they fade in.
+fn fresh_look(ctx: &egui::Context, set: &PreviewSet) -> (f32, f32) {
+    if set.fresh.is_empty() {
+        return (1.0, 1.0);
+    }
+    let calm = ctx.style().animation_time <= 0.0;
+    let age = fresh_age(ctx, set);
+    if !calm && age < ghost::APPEAR_S {
+        ctx.request_repaint_after(std::time::Duration::from_millis(16));
+    }
+    (ghost::appear_pulse(age, calm), fresh_fade(age, calm))
 }
 
 /// On the plan: the draft form per kind (`ghost_style`) and the dashed before outline of changed
@@ -803,6 +881,7 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
         p.ctx().request_repaint_after(std::time::Duration::from_millis(33));
         ghost::pulse(p.ctx().input(|i| i.time))
     };
+    let fresh = fresh_look(p.ctx(), &set);
     let mut ring: Vec<Pos2> = Vec::new();
     let mut arrows: Vec<ghost::EdgeArrow> = Vec::new();
     let screen_ring = |ring: &mut Vec<Pos2>, m: &PlanMark| {
@@ -833,7 +912,12 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
             }
             continue;
         }
-        mark(p, &ring, m.kind, rect, ov, &mut budget, (is_hot, pulse));
+        let (pulse, fade) = if set.fresh.contains(&m.key) {
+            fresh
+        } else {
+            (pulse, 1.0)
+        };
+        mark(p, &ring, m.kind, rect, ov, &mut budget, (is_hot, pulse, fade));
         if is_hot {
             p.add(Shape::line(
                 closed(&ring),
@@ -990,6 +1074,16 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
             st.width_px
         };
         draw_box_form(&p, view, b, dz, Stroke::new(w, col), ghost::LineForm::Dashed);
+    }
+    let (_, fade) = fresh_look(ctx, &set);
+    if fade < 1.0 {
+        // the step's new elements light up and fade into the ghost
+        let col = ov.ai_created.gamma_multiply(1.0 - fade);
+        for key in set.fresh.iter().take(HOT_BOXES) {
+            if let Some(b) = set.boxes.get(key) {
+                draw_box(&p, view, b, dz, Stroke::new(OUTLINE_PX, col));
+            }
+        }
     }
     for key in hot.iter().take(HOT_BOXES) {
         if let Some(b) = set.boxes.get(key) {
