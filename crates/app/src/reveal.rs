@@ -1180,9 +1180,15 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
                 if Button::quiet(">").show(ui, th).clicked() {
                     p.step(1);
                 }
-                let mut n = p.frame();
-                if ui.add(egui::DragValue::new(&mut n).range(0..=p.len())).changed() {
-                    p.seek(n);
+                let mut n = p.frame() as f64;
+                let nf = ddc_ui::widgets::NumberField::new("ddc_reveal.frame", &mut n, ddc_ui::widgets::NumberFormat::for_lang(cat.lang))
+                    .decimals(0)
+                    .step(1.0)
+                    .range(0.0, p.len() as f64)
+                    .width(64.0)
+                    .show(ui, th);
+                if nf.committed {
+                    p.seek(n.round() as _);
                 }
                 ui.label(format!("/ {}", p.len()));
                 if let Some(c) = p.caption() {
