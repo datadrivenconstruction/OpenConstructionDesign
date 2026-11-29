@@ -446,7 +446,7 @@ mod tests {
             let mut ticks = vec![];
             crate::perf::enable(true);
             crate::perf::take();
-            let t = std::time::Instant::now();
+            let t = web_time::Instant::now();
             let r = m.apply_envelope_with(&env(ops), &mut |d, t| ticks.push((d, t))).unwrap();
             ms.push(t.elapsed().as_secs_f64());
             let regens: u64 = crate::perf::take()

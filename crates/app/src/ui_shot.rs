@@ -553,7 +553,7 @@ pub fn run(
             "ai-wait" => {
                 let v: Vec<f64> = s.arg.split_whitespace().filter_map(|t| t.parse().ok()).collect();
                 let (max, every) = (v.first().copied().unwrap_or(3600.0), v.get(1).copied().unwrap_or(5.0));
-                let (t0, mut last, mut calm) = (std::time::Instant::now(), f64::NEG_INFINITY, 0);
+                let (t0, mut last, mut calm) = (web_time::Instant::now(), f64::NEG_INFINITY, 0);
                 loop {
                     let px = r.pass(&mut app, vec![], 2);
                     let el = t0.elapsed().as_secs_f64();
