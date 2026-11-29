@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.1 (unreleased)
+
+### AI assistant
+- Tool arguments are strict. An unknown key is refused and the reply names the closest valid one. The assistant takes every sum and quantity from tools, never from its own arithmetic.
+- Quantities measure walls, beams and pipe and duct runs along their axis, and give doors and windows their area and volume.
+
+### Quality
+- Drawing sheets are checked against stored fingerprints, so an unintended change in output fails the tests.
+- Every IFC export is checked by an independent validator in CI.
+
 ## 1.4.0 (unreleased)
 
 ### Command line
