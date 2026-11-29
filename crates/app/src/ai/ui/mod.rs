@@ -691,7 +691,12 @@ impl PanelUi {
                 UiEvent::Tool { name, ok: None, .. } => {
                     push(&mut self.stream, Ev::ToolStart(now, name.clone()))
                 }
-                UiEvent::Tool { .. } => push(&mut self.stream, Ev::ToolEnd(now)),
+                UiEvent::Tool { made, .. } => {
+                    push(&mut self.stream, Ev::ToolEnd(now));
+                    if let Some(m) = made {
+                        push(&mut self.stream, Ev::Made(now, m.clone()));
+                    }
+                }
                 UiEvent::Failed(_) => push(&mut self.stream, Ev::Done(now)),
                 UiEvent::TurnDone(TurnEnd::Cancelled) => {
                     if !matches!(self.stream.last(), Some(Ev::Cancel(_))) {

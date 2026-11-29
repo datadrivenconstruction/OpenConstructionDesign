@@ -14,5 +14,66 @@
  "ai.stream.writing": "মডেল লিখছে, {n} টোকেন",
  "ai.stream.rate": "{n} টোকেন/সেকেন্ড",
  "ai.stream.building": "খসড়া এখানে তৈরি হচ্ছে: {total}-এর মধ্যে {done}",
- "ai.stream.incomplete": "ড্রাফট অসম্পূর্ণ। মডেলে কিছু প্রয়োগ হয়নি।"
+ "ai.stream.incomplete": "ড্রাফট অসম্পূর্ণ। মডেলে কিছু প্রয়োগ হয়নি।",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# উপাদান",
+  "other": "# উপাদান"
+ },
+ "ai.stream.made.wall": {
+  "one": "# দেয়াল",
+  "other": "# দেয়াল"
+ },
+ "ai.stream.made.opening": {
+  "one": "# ওপেনিং",
+  "other": "# ওপেনিং"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# কার্টেন ওয়াল",
+  "other": "# কার্টেন ওয়াল"
+ },
+ "ai.stream.made.slab": {
+  "one": "# স্ল্যাব",
+  "other": "# স্ল্যাব"
+ },
+ "ai.stream.made.room": {
+  "one": "# কক্ষ",
+  "other": "# কক্ষ"
+ },
+ "ai.stream.made.col": {
+  "one": "# কলাম",
+  "other": "# কলাম"
+ },
+ "ai.stream.made.beam": {
+  "one": "# বিম",
+  "other": "# বিম"
+ },
+ "ai.stream.made.roof": {
+  "one": "# ছাদ",
+  "other": "# ছাদ"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# সিলিং",
+  "other": "# সিলিং"
+ },
+ "ai.stream.made.stair": {
+  "one": "# সিঁড়ি",
+  "other": "# সিঁড়ি"
+ },
+ "ai.stream.made.railing": {
+  "one": "# রেলিং",
+  "other": "# রেলিং"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# সার্ভিস লাইন",
+  "other": "# সার্ভিস লাইন"
+ },
+ "ai.stream.made.comp": {
+  "one": "# কম্পোনেন্ট",
+  "other": "# কম্পোনেন্ট"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# মেশ",
+  "other": "# মেশ"
+ }
 }

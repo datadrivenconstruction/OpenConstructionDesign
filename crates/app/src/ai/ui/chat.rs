@@ -1325,7 +1325,9 @@ fn status_line(
         with_balance(cat, line, step, left, est)
     }).filter(|t| !t.is_empty());
     let status_text = if f.busy && row.live() {
-        stream_status::row_text(&row, &|k, a| cat.tf(k, a))
+        let line = stream_status::row_text(&row, &|k, a| cat.tf(k, a));
+        let made = stream_status::made_text(cat, &row.made);
+        stream_status::with_made(line, &row, &made, &cat.t("ai.stream.sep"))
     } else if state != PanelState::Idle {
         cat.t(logic::state_key(state))
     } else {

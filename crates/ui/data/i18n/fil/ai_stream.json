@@ -14,5 +14,66 @@
  "ai.stream.writing": "Sumusulat ang modelo, {n} token",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "Binubuo ang draft dito: {done} sa {total}",
- "ai.stream.incomplete": "Hindi kumpleto ang draft. Walang na-apply sa model."
+ "ai.stream.incomplete": "Hindi kumpleto ang draft. Walang na-apply sa model.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# elemento",
+  "other": "# elemento"
+ },
+ "ai.stream.made.wall": {
+  "one": "# pader",
+  "other": "# pader"
+ },
+ "ai.stream.made.opening": {
+  "one": "# butas",
+  "other": "# butas"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# curtain wall",
+  "other": "# curtain wall"
+ },
+ "ai.stream.made.slab": {
+  "one": "# slab",
+  "other": "# slab"
+ },
+ "ai.stream.made.room": {
+  "one": "# silid",
+  "other": "# silid"
+ },
+ "ai.stream.made.col": {
+  "one": "# haligi",
+  "other": "# haligi"
+ },
+ "ai.stream.made.beam": {
+  "one": "# biga",
+  "other": "# biga"
+ },
+ "ai.stream.made.roof": {
+  "one": "# bubong",
+  "other": "# bubong"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# kisame",
+  "other": "# kisame"
+ },
+ "ai.stream.made.stair": {
+  "one": "# hagdan",
+  "other": "# hagdan"
+ },
+ "ai.stream.made.railing": {
+  "one": "# barandilya",
+  "other": "# barandilya"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# ruta ng serbisyo",
+  "other": "# ruta ng serbisyo"
+ },
+ "ai.stream.made.comp": {
+  "one": "# component",
+  "other": "# component"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# mesh",
+  "other": "# mesh"
+ }
 }

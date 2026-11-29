@@ -14,5 +14,66 @@
  "ai.stream.writing": "Model sedang menulis, {n} token",
  "ai.stream.rate": "{n} token/dtk",
  "ai.stream.building": "Draf dibuat di sini: {done} dari {total}",
- "ai.stream.incomplete": "Draf belum lengkap. Tidak ada yang diterapkan ke model."
+ "ai.stream.incomplete": "Draf belum lengkap. Tidak ada yang diterapkan ke model.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# elemen",
+  "other": "# elemen"
+ },
+ "ai.stream.made.wall": {
+  "one": "# dinding",
+  "other": "# dinding"
+ },
+ "ai.stream.made.opening": {
+  "one": "# bukaan",
+  "other": "# bukaan"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# dinding tirai",
+  "other": "# dinding tirai"
+ },
+ "ai.stream.made.slab": {
+  "one": "# pelat lantai",
+  "other": "# pelat lantai"
+ },
+ "ai.stream.made.room": {
+  "one": "# ruangan",
+  "other": "# ruangan"
+ },
+ "ai.stream.made.col": {
+  "one": "# kolom",
+  "other": "# kolom"
+ },
+ "ai.stream.made.beam": {
+  "one": "# balok",
+  "other": "# balok"
+ },
+ "ai.stream.made.roof": {
+  "one": "# atap",
+  "other": "# atap"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# plafon",
+  "other": "# plafon"
+ },
+ "ai.stream.made.stair": {
+  "one": "# tangga",
+  "other": "# tangga"
+ },
+ "ai.stream.made.railing": {
+  "one": "# pagar tangga",
+  "other": "# pagar tangga"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# jalur utilitas",
+  "other": "# jalur utilitas"
+ },
+ "ai.stream.made.comp": {
+  "one": "# komponen",
+  "other": "# komponen"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# mesh",
+  "other": "# mesh"
+ }
 }

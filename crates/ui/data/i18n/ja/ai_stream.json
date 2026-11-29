@@ -14,5 +14,66 @@
  "ai.stream.writing": "モデルが書き込み中、{n} トークン",
  "ai.stream.rate": "{n} トークン/秒",
  "ai.stream.building": "ここで下書きを作成中: {done} / {total}",
- "ai.stream.incomplete": "ドラフトは不完全です。モデルには何も適用されていません。"
+ "ai.stream.incomplete": "ドラフトは不完全です。モデルには何も適用されていません。",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "要素 #",
+  "other": "要素 #"
+ },
+ "ai.stream.made.wall": {
+  "one": "壁 #",
+  "other": "壁 #"
+ },
+ "ai.stream.made.opening": {
+  "one": "開口部 #",
+  "other": "開口部 #"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "カーテンウォール #",
+  "other": "カーテンウォール #"
+ },
+ "ai.stream.made.slab": {
+  "one": "スラブ #",
+  "other": "スラブ #"
+ },
+ "ai.stream.made.room": {
+  "one": "部屋 #",
+  "other": "部屋 #"
+ },
+ "ai.stream.made.col": {
+  "one": "柱 #",
+  "other": "柱 #"
+ },
+ "ai.stream.made.beam": {
+  "one": "梁 #",
+  "other": "梁 #"
+ },
+ "ai.stream.made.roof": {
+  "one": "屋根 #",
+  "other": "屋根 #"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "天井 #",
+  "other": "天井 #"
+ },
+ "ai.stream.made.stair": {
+  "one": "階段 #",
+  "other": "階段 #"
+ },
+ "ai.stream.made.railing": {
+  "one": "手すり #",
+  "other": "手すり #"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "設備ルート #",
+  "other": "設備ルート #"
+ },
+ "ai.stream.made.comp": {
+  "one": "コンポーネント #",
+  "other": "コンポーネント #"
+ },
+ "ai.stream.made.mesh": {
+  "one": "メッシュ #",
+  "other": "メッシュ #"
+ }
 }

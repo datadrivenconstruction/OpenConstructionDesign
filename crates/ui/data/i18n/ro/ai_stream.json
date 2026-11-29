@@ -14,5 +14,81 @@
  "ai.stream.writing": "Modelul scrie, {n} tokeni",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "Schița se construiește aici: {done} din {total}",
- "ai.stream.incomplete": "Ciorna este incompletă. Nimic nu a fost aplicat modelului."
+ "ai.stream.incomplete": "Ciorna este incompletă. Nimic nu a fost aplicat modelului.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# element",
+  "few": "# elemente",
+  "other": "# de elemente"
+ },
+ "ai.stream.made.wall": {
+  "one": "# perete",
+  "few": "# pereți",
+  "other": "# de pereți"
+ },
+ "ai.stream.made.opening": {
+  "one": "# gol",
+  "few": "# goluri",
+  "other": "# de goluri"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# perete cortină",
+  "few": "# pereți cortină",
+  "other": "# de pereți cortină"
+ },
+ "ai.stream.made.slab": {
+  "one": "# planșeu",
+  "few": "# planșee",
+  "other": "# de planșee"
+ },
+ "ai.stream.made.room": {
+  "one": "# cameră",
+  "few": "# camere",
+  "other": "# de camere"
+ },
+ "ai.stream.made.col": {
+  "one": "# stâlp",
+  "few": "# stâlpi",
+  "other": "# de stâlpi"
+ },
+ "ai.stream.made.beam": {
+  "one": "# grindă",
+  "few": "# grinzi",
+  "other": "# de grinzi"
+ },
+ "ai.stream.made.roof": {
+  "one": "# acoperiș",
+  "few": "# acoperișuri",
+  "other": "# de acoperișuri"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# tavan",
+  "few": "# tavane",
+  "other": "# de tavane"
+ },
+ "ai.stream.made.stair": {
+  "one": "# scară",
+  "few": "# scări",
+  "other": "# de scări"
+ },
+ "ai.stream.made.railing": {
+  "one": "# balustradă",
+  "few": "# balustrade",
+  "other": "# de balustrade"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# traseu de instalații",
+  "few": "# trasee de instalații",
+  "other": "# de trasee de instalații"
+ },
+ "ai.stream.made.comp": {
+  "one": "# componentă",
+  "few": "# componente",
+  "other": "# de componente"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# plasă",
+  "few": "# plase",
+  "other": "# de plase"
+ }
 }

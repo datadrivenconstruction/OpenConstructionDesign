@@ -14,5 +14,66 @@
  "ai.stream.writing": "मॉडल लिख रहा है, {n} टोकन",
  "ai.stream.rate": "{n} टोकन/सेकंड",
  "ai.stream.building": "ड्राफ्ट यहां बन रहा है: {total} में से {done}",
- "ai.stream.incomplete": "ड्राफ़्ट अधूरा है। मॉडल में कुछ लागू नहीं हुआ।"
+ "ai.stream.incomplete": "ड्राफ़्ट अधूरा है। मॉडल में कुछ लागू नहीं हुआ।",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# तत्व",
+  "other": "# तत्व"
+ },
+ "ai.stream.made.wall": {
+  "one": "# दीवार",
+  "other": "# दीवारें"
+ },
+ "ai.stream.made.opening": {
+  "one": "# ओपनिंग",
+  "other": "# ओपनिंग"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# कर्टन वॉल",
+  "other": "# कर्टन वॉल"
+ },
+ "ai.stream.made.slab": {
+  "one": "# स्लैब",
+  "other": "# स्लैब"
+ },
+ "ai.stream.made.room": {
+  "one": "# कमरा",
+  "other": "# कमरे"
+ },
+ "ai.stream.made.col": {
+  "one": "# स्तंभ",
+  "other": "# स्तंभ"
+ },
+ "ai.stream.made.beam": {
+  "one": "# बीम",
+  "other": "# बीम"
+ },
+ "ai.stream.made.roof": {
+  "one": "# छत",
+  "other": "# छतें"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# सीलिंग",
+  "other": "# सीलिंग"
+ },
+ "ai.stream.made.stair": {
+  "one": "# सीढ़ी",
+  "other": "# सीढ़ियाँ"
+ },
+ "ai.stream.made.railing": {
+  "one": "# रेलिंग",
+  "other": "# रेलिंग"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# सर्विस रन",
+  "other": "# सर्विस रन"
+ },
+ "ai.stream.made.comp": {
+  "one": "# घटक",
+  "other": "# घटक"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# मेश",
+  "other": "# मेश"
+ }
 }

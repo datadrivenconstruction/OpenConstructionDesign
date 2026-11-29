@@ -14,5 +14,66 @@
  "ai.stream.writing": "Het model schrijft, {n} tokens",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "Het concept wordt hier opgebouwd: {done} van {total}",
- "ai.stream.incomplete": "Het concept is onvolledig. Er is niets op het model toegepast."
+ "ai.stream.incomplete": "Het concept is onvolledig. Er is niets op het model toegepast.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# element",
+  "other": "# elementen"
+ },
+ "ai.stream.made.wall": {
+  "one": "# wand",
+  "other": "# wanden"
+ },
+ "ai.stream.made.opening": {
+  "one": "# opening",
+  "other": "# openingen"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# vliesgevel",
+  "other": "# vliesgevels"
+ },
+ "ai.stream.made.slab": {
+  "one": "# vloer",
+  "other": "# vloeren"
+ },
+ "ai.stream.made.room": {
+  "one": "# ruimte",
+  "other": "# ruimtes"
+ },
+ "ai.stream.made.col": {
+  "one": "# kolom",
+  "other": "# kolommen"
+ },
+ "ai.stream.made.beam": {
+  "one": "# ligger",
+  "other": "# liggers"
+ },
+ "ai.stream.made.roof": {
+  "one": "# dak",
+  "other": "# daken"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# plafond",
+  "other": "# plafonds"
+ },
+ "ai.stream.made.stair": {
+  "one": "# trap",
+  "other": "# trappen"
+ },
+ "ai.stream.made.railing": {
+  "one": "# leuning",
+  "other": "# leuningen"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# leidingtracé",
+  "other": "# leidingtracés"
+ },
+ "ai.stream.made.comp": {
+  "one": "# component",
+  "other": "# componenten"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# mesh",
+  "other": "# meshes"
+ }
 }

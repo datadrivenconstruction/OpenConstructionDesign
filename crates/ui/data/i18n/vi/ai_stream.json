@@ -14,5 +14,66 @@
  "ai.stream.writing": "Mô hình đang viết, {n} token",
  "ai.stream.rate": "{n} token/giây",
  "ai.stream.building": "Bản nháp đang được tạo ở đây: {done} trên {total}",
- "ai.stream.incomplete": "Bản nháp chưa hoàn chỉnh. Không có gì được áp dụng vào mô hình."
+ "ai.stream.incomplete": "Bản nháp chưa hoàn chỉnh. Không có gì được áp dụng vào mô hình.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# phần tử",
+  "other": "# phần tử"
+ },
+ "ai.stream.made.wall": {
+  "one": "# tường",
+  "other": "# tường"
+ },
+ "ai.stream.made.opening": {
+  "one": "# ô mở",
+  "other": "# ô mở"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# tường rèm",
+  "other": "# tường rèm"
+ },
+ "ai.stream.made.slab": {
+  "one": "# sàn",
+  "other": "# sàn"
+ },
+ "ai.stream.made.room": {
+  "one": "# phòng",
+  "other": "# phòng"
+ },
+ "ai.stream.made.col": {
+  "one": "# cột",
+  "other": "# cột"
+ },
+ "ai.stream.made.beam": {
+  "one": "# dầm",
+  "other": "# dầm"
+ },
+ "ai.stream.made.roof": {
+  "one": "# mái",
+  "other": "# mái"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# trần",
+  "other": "# trần"
+ },
+ "ai.stream.made.stair": {
+  "one": "# cầu thang",
+  "other": "# cầu thang"
+ },
+ "ai.stream.made.railing": {
+  "one": "# lan can",
+  "other": "# lan can"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# tuyến kỹ thuật",
+  "other": "# tuyến kỹ thuật"
+ },
+ "ai.stream.made.comp": {
+  "one": "# cấu kiện",
+  "other": "# cấu kiện"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# lưới 3D",
+  "other": "# lưới 3D"
+ }
 }

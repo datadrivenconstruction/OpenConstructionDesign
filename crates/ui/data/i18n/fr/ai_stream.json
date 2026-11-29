@@ -14,5 +14,66 @@
  "ai.stream.writing": "Le modèle écrit, {n} jetons",
  "ai.stream.rate": "{n} jetons/s",
  "ai.stream.building": "Le brouillon se construit ici : {done} sur {total}",
- "ai.stream.incomplete": "Le brouillon est incomplet. Rien n’a été appliqué au modèle."
+ "ai.stream.incomplete": "Le brouillon est incomplet. Rien n’a été appliqué au modèle.",
+ "ai.stream.made": "{total} : {list}",
+ "ai.stream.made.total": {
+  "one": "# élément",
+  "other": "# éléments"
+ },
+ "ai.stream.made.wall": {
+  "one": "# mur",
+  "other": "# murs"
+ },
+ "ai.stream.made.opening": {
+  "one": "# ouverture",
+  "other": "# ouvertures"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# mur-rideau",
+  "other": "# murs-rideaux"
+ },
+ "ai.stream.made.slab": {
+  "one": "# dalle",
+  "other": "# dalles"
+ },
+ "ai.stream.made.room": {
+  "one": "# pièce",
+  "other": "# pièces"
+ },
+ "ai.stream.made.col": {
+  "one": "# poteau",
+  "other": "# poteaux"
+ },
+ "ai.stream.made.beam": {
+  "one": "# poutre",
+  "other": "# poutres"
+ },
+ "ai.stream.made.roof": {
+  "one": "# toit",
+  "other": "# toits"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# plafond",
+  "other": "# plafonds"
+ },
+ "ai.stream.made.stair": {
+  "one": "# escalier",
+  "other": "# escaliers"
+ },
+ "ai.stream.made.railing": {
+  "one": "# garde-corps",
+  "other": "# garde-corps"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# tracé de réseau",
+  "other": "# tracés de réseau"
+ },
+ "ai.stream.made.comp": {
+  "one": "# composant",
+  "other": "# composants"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# maillage",
+  "other": "# maillages"
+ }
 }

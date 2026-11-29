@@ -14,5 +14,66 @@
  "ai.stream.writing": "Модель жазып жатат, {n} токен",
  "ai.stream.rate": "{n} токен/с",
  "ai.stream.building": "Долбоор бул жерде түзүлүүдө: {done} / {total}",
- "ai.stream.incomplete": "Черновик толук эмес. Моделге эч нерсе колдонулган жок."
+ "ai.stream.incomplete": "Черновик толук эмес. Моделге эч нерсе колдонулган жок.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# элемент",
+  "other": "# элемент"
+ },
+ "ai.stream.made.wall": {
+  "one": "# дубал",
+  "other": "# дубал"
+ },
+ "ai.stream.made.opening": {
+  "one": "# тешик",
+  "other": "# тешик"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# парда дубал",
+  "other": "# парда дубал"
+ },
+ "ai.stream.made.slab": {
+  "one": "# плита",
+  "other": "# плита"
+ },
+ "ai.stream.made.room": {
+  "one": "# бөлмө",
+  "other": "# бөлмө"
+ },
+ "ai.stream.made.col": {
+  "one": "# мамы",
+  "other": "# мамы"
+ },
+ "ai.stream.made.beam": {
+  "one": "# устун",
+  "other": "# устун"
+ },
+ "ai.stream.made.roof": {
+  "one": "# чатыр",
+  "other": "# чатыр"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# шып",
+  "other": "# шып"
+ },
+ "ai.stream.made.stair": {
+  "one": "# тепкич",
+  "other": "# тепкич"
+ },
+ "ai.stream.made.railing": {
+  "one": "# тосмо",
+  "other": "# тосмо"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# инженердик трасса",
+  "other": "# инженердик трасса"
+ },
+ "ai.stream.made.comp": {
+  "one": "# компонент",
+  "other": "# компонент"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# меш",
+  "other": "# меш"
+ }
 }

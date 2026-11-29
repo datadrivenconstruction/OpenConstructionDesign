@@ -14,5 +14,66 @@
  "ai.stream.writing": "ماڈل لکھ رہا ہے، {n} ٹوکنز",
  "ai.stream.rate": "{n} ٹوکن/سیکنڈ",
  "ai.stream.building": "مسودہ یہاں بن رہا ہے: {done} از {total}",
- "ai.stream.incomplete": "مسودہ نامکمل ہے۔ ماڈل میں کچھ لاگو نہیں ہوا۔"
+ "ai.stream.incomplete": "مسودہ نامکمل ہے۔ ماڈل میں کچھ لاگو نہیں ہوا۔",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# عنصر",
+  "other": "# عناصر"
+ },
+ "ai.stream.made.wall": {
+  "one": "# دیوار",
+  "other": "# دیواریں"
+ },
+ "ai.stream.made.opening": {
+  "one": "# اوپننگ",
+  "other": "# اوپننگز"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# کرٹن وال",
+  "other": "# کرٹن وال"
+ },
+ "ai.stream.made.slab": {
+  "one": "# سلیب",
+  "other": "# سلیب"
+ },
+ "ai.stream.made.room": {
+  "one": "# کمرہ",
+  "other": "# کمرے"
+ },
+ "ai.stream.made.col": {
+  "one": "# کالم",
+  "other": "# کالم"
+ },
+ "ai.stream.made.beam": {
+  "one": "# بیم",
+  "other": "# بیم"
+ },
+ "ai.stream.made.roof": {
+  "one": "# چھت",
+  "other": "# چھتیں"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# سیلنگ",
+  "other": "# سیلنگ"
+ },
+ "ai.stream.made.stair": {
+  "one": "# سیڑھی",
+  "other": "# سیڑھیاں"
+ },
+ "ai.stream.made.railing": {
+  "one": "# ریلنگ",
+  "other": "# ریلنگ"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# سروس رن",
+  "other": "# سروس رن"
+ },
+ "ai.stream.made.comp": {
+  "one": "# جزو",
+  "other": "# اجزا"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# میش",
+  "other": "# میش"
+ }
 }

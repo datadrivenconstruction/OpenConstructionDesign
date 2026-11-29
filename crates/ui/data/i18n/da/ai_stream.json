@@ -14,5 +14,66 @@
  "ai.stream.writing": "Modellen skriver, {n} tokens",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "Udkastet bygges her: {done} af {total}",
- "ai.stream.incomplete": "Udkastet er ufuldstændigt. Intet er anvendt på modellen."
+ "ai.stream.incomplete": "Udkastet er ufuldstændigt. Intet er anvendt på modellen.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# element",
+  "other": "# elementer"
+ },
+ "ai.stream.made.wall": {
+  "one": "# væg",
+  "other": "# vægge"
+ },
+ "ai.stream.made.opening": {
+  "one": "# åbning",
+  "other": "# åbninger"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# glasfacade",
+  "other": "# glasfacader"
+ },
+ "ai.stream.made.slab": {
+  "one": "# dæk",
+  "other": "# dæk"
+ },
+ "ai.stream.made.room": {
+  "one": "# rum",
+  "other": "# rum"
+ },
+ "ai.stream.made.col": {
+  "one": "# søjle",
+  "other": "# søjler"
+ },
+ "ai.stream.made.beam": {
+  "one": "# bjælke",
+  "other": "# bjælker"
+ },
+ "ai.stream.made.roof": {
+  "one": "# tag",
+  "other": "# tage"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# loft",
+  "other": "# lofter"
+ },
+ "ai.stream.made.stair": {
+  "one": "# trappe",
+  "other": "# trapper"
+ },
+ "ai.stream.made.railing": {
+  "one": "# rækværk",
+  "other": "# rækværk"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# installationsføring",
+  "other": "# installationsføringer"
+ },
+ "ai.stream.made.comp": {
+  "one": "# komponent",
+  "other": "# komponenter"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# mesh",
+  "other": "# mesh"
+ }
 }

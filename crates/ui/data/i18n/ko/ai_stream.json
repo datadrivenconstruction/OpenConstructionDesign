@@ -14,5 +14,66 @@
  "ai.stream.writing": "모델이 작성 중, 토큰 {n}개",
  "ai.stream.rate": "{n} 토큰/초",
  "ai.stream.building": "여기서 초안을 만드는 중: {done} / {total}",
- "ai.stream.incomplete": "초안이 불완전합니다. 모델에는 아무것도 적용되지 않았습니다."
+ "ai.stream.incomplete": "초안이 불완전합니다. 모델에는 아무것도 적용되지 않았습니다.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "요소 #",
+  "other": "요소 #"
+ },
+ "ai.stream.made.wall": {
+  "one": "벽 #",
+  "other": "벽 #"
+ },
+ "ai.stream.made.opening": {
+  "one": "개구부 #",
+  "other": "개구부 #"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "커튼월 #",
+  "other": "커튼월 #"
+ },
+ "ai.stream.made.slab": {
+  "one": "슬래브 #",
+  "other": "슬래브 #"
+ },
+ "ai.stream.made.room": {
+  "one": "방 #",
+  "other": "방 #"
+ },
+ "ai.stream.made.col": {
+  "one": "기둥 #",
+  "other": "기둥 #"
+ },
+ "ai.stream.made.beam": {
+  "one": "보 #",
+  "other": "보 #"
+ },
+ "ai.stream.made.roof": {
+  "one": "지붕 #",
+  "other": "지붕 #"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "천장 #",
+  "other": "천장 #"
+ },
+ "ai.stream.made.stair": {
+  "one": "계단 #",
+  "other": "계단 #"
+ },
+ "ai.stream.made.railing": {
+  "one": "난간 #",
+  "other": "난간 #"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "설비 경로 #",
+  "other": "설비 경로 #"
+ },
+ "ai.stream.made.comp": {
+  "one": "컴포넌트 #",
+  "other": "컴포넌트 #"
+ },
+ "ai.stream.made.mesh": {
+  "one": "메시 #",
+  "other": "메시 #"
+ }
 }

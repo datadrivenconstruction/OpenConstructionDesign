@@ -14,5 +14,66 @@
  "ai.stream.writing": "Моделът пише, токени: {n}",
  "ai.stream.rate": "{n} ток/с",
  "ai.stream.building": "Чернова се изгражда тук: {done} от {total}",
- "ai.stream.incomplete": "Черновата е непълна. Нищо не е приложено към модела."
+ "ai.stream.incomplete": "Черновата е непълна. Нищо не е приложено към модела.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# елемент",
+  "other": "# елемента"
+ },
+ "ai.stream.made.wall": {
+  "one": "# стена",
+  "other": "# стени"
+ },
+ "ai.stream.made.opening": {
+  "one": "# отвор",
+  "other": "# отвори"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# фасадна стена",
+  "other": "# фасадни стени"
+ },
+ "ai.stream.made.slab": {
+  "one": "# плоча",
+  "other": "# плочи"
+ },
+ "ai.stream.made.room": {
+  "one": "# стая",
+  "other": "# стаи"
+ },
+ "ai.stream.made.col": {
+  "one": "# колона",
+  "other": "# колони"
+ },
+ "ai.stream.made.beam": {
+  "one": "# греда",
+  "other": "# греди"
+ },
+ "ai.stream.made.roof": {
+  "one": "# покрив",
+  "other": "# покриви"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# таван",
+  "other": "# тавани"
+ },
+ "ai.stream.made.stair": {
+  "one": "# стълба",
+  "other": "# стълби"
+ },
+ "ai.stream.made.railing": {
+  "one": "# парапет",
+  "other": "# парапети"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# трасе на инсталации",
+  "other": "# трасета на инсталации"
+ },
+ "ai.stream.made.comp": {
+  "one": "# компонент",
+  "other": "# компонента"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# мрежа",
+  "other": "# мрежи"
+ }
 }

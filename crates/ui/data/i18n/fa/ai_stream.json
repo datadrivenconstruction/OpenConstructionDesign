@@ -14,5 +14,66 @@
  "ai.stream.writing": "مدل در حال نوشتن است، {n} توکن",
  "ai.stream.rate": "{n} توکن/ثانیه",
  "ai.stream.building": "پیش‌نویس اینجا ساخته می‌شود: {done} از {total}",
- "ai.stream.incomplete": "پیش‌نویس ناقص است. چیزی به مدل اعمال نشد."
+ "ai.stream.incomplete": "پیش‌نویس ناقص است. چیزی به مدل اعمال نشد.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# عنصر",
+  "other": "# عنصر"
+ },
+ "ai.stream.made.wall": {
+  "one": "# دیوار",
+  "other": "# دیوار"
+ },
+ "ai.stream.made.opening": {
+  "one": "# بازشو",
+  "other": "# بازشو"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# دیوار پرده‌ای",
+  "other": "# دیوار پرده‌ای"
+ },
+ "ai.stream.made.slab": {
+  "one": "# دال",
+  "other": "# دال"
+ },
+ "ai.stream.made.room": {
+  "one": "# اتاق",
+  "other": "# اتاق"
+ },
+ "ai.stream.made.col": {
+  "one": "# ستون",
+  "other": "# ستون"
+ },
+ "ai.stream.made.beam": {
+  "one": "# تیر",
+  "other": "# تیر"
+ },
+ "ai.stream.made.roof": {
+  "one": "# بام",
+  "other": "# بام"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# سقف",
+  "other": "# سقف"
+ },
+ "ai.stream.made.stair": {
+  "one": "# پلکان",
+  "other": "# پلکان"
+ },
+ "ai.stream.made.railing": {
+  "one": "# نرده",
+  "other": "# نرده"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# مسیر تأسیسات",
+  "other": "# مسیر تأسیسات"
+ },
+ "ai.stream.made.comp": {
+  "one": "# مؤلفه",
+  "other": "# مؤلفه"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# مش",
+  "other": "# مش"
+ }
 }
