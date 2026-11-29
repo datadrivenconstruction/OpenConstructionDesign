@@ -1,0 +1,96 @@
+name: branch-check
+# Checks a development branch merged onto the current main: tests of the changed crates,
+# a build check of ddc-app and ddc-cli, and the name lint. The list of failed tests is kept
+# as the artifact `failures` so the release side can compare it with the known failures.
+on:
+  push:
+    branches: ['dev/**']
+    paths-ignore: ['**.md', 'docs/**', 'site/**']
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: branch to check
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: branch-check-${{ inputs.branch || github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch || github.ref }}
+          fetch-depth: 0
+      - name: merge onto main
+        shell: bash
+        run: |
+          git config user.name check && git config user.email check@local
+          echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "main_sha=$(git rev-parse origin/main)" >> "$GITHUB_ENV"
+          git merge --no-edit -q origin/main || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # restore the dependency cache that ci writes on main; branches never write it
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-windows-latest-ddc-app
+          save-if: false
+      - name: changed crates
+        shell: bash
+        run: |
+          pk=$(git diff --name-only "$main_sha" HEAD | sed -n 's#^crates/\([^/]*\)/.*#ddc-\1#p' | sort -u | tr '\n' ' ')
+          echo "pkgs=$pk" >> "$GITHUB_ENV"
+          echo "changed crates: $pk"
+      - name: name lint
+        shell: bash
+        run: python tools/name_lint.py 2>&1 | tee -a check.log
+      - name: tests
+        shell: bash
+        run: |
+          for p in $pkgs; do
+            case $p in
+              ddc-app|ddc-cli|ddc-web-editor) ;;
+              *) echo "== cargo test -p $p" >> check.log
+                 cargo test -q -p "$p" --locked --no-fail-fast >> check.log 2>&1; echo "[$p] exit $?" >> check.log ;;
+            esac
+          done
+          echo "== cargo check ddc-app ddc-cli" >> check.log
+          cargo check -q -p ddc-app -p ddc-cli --tests --locked >> check.log 2>&1; echo "[check app] exit $?" >> check.log
+      - name: failures
+        if: always()
+        shell: bash
+        run: |
+          touch check.log
+          sed -n '/^failures:$/,/^test result/p' check.log | grep -E '^    [A-Za-z_:0-9]+$' | sed 's/^ *//' | sort -u > failures.txt
+          grep -E '^error(\[E[0-9]+\])?:' check.log | head -20 > build_errors.txt || true
+          grep -E '\] exit [1-9]' check.log | grep -E 'check app' >> build_errors.txt || true
+          { echo "branch: ${{ inputs.branch || github.ref_name }}"; echo "branch_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } > meta.txt
+          [ -f conflict.txt ] && cat conflict.txt >> meta.txt
+          { echo "### branch-check"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: failures
+          path: |
+            meta.txt
+            failures.txt
+            build_errors.txt
+            check.log
+          retention-days: 7
