@@ -10,6 +10,12 @@
 - Drawing sheets are checked against stored fingerprints, so an unintended change in output fails the tests.
 - Every IFC export is checked by an independent validator in CI.
 
+### Fixes
+- A beam above the cut plane can be picked in plan again when a level sits between the floor and the cut plane.
+
+### Performance
+- Steel connections rebuild about 1.6 times faster on large frames. An evaluation run names what blocked a refused Apply.
+
 ## 1.4.0 (unreleased)
 
 ### Command line
