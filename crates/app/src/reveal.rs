@@ -95,18 +95,52 @@ pub fn from_elem_diffs(d: &[crate::ai::plan::ElemDiff]) -> Vec<Step> {
 /// put the steps here and `controls` picks them up on the frame. `preview` is what was added but is not yet in the model;
 /// it is drawn as one plan-preview mesh and appears all at once.
 pub fn request(steps: Vec<Step>, preview: bool) {
-    REQUEST.with(|r| *r.borrow_mut() = Some((steps, preview)));
+    request_groups(vec![(String::new(), steps)], preview);
+}
+
+/// As `request`, the steps in named groups that play one after another (the tool steps of an AI
+/// plan): the caption names the group and the player lists the groups to jump to.
+pub fn request_groups(groups: Vec<(String, Vec<Step>)>, preview: bool) {
+    REQUEST.with(|r| *r.borrow_mut() = Some((groups, preview)));
 }
 
 thread_local! {
-    static REQUEST: std::cell::RefCell<Option<(Vec<Step>, bool)>> = const { std::cell::RefCell::new(None) };
+    static REQUEST: std::cell::RefCell<Option<(Vec<(String, Vec<Step>)>, bool)>> = const { std::cell::RefCell::new(None) };
 }
 
-fn start_requested(a: &mut crate::shell::EditorApp, steps: Vec<Step>, preview: bool) -> bool {
+/// Batches of named groups: each group in build order after the one before, every batch labelled
+/// with its group, and the first frame of each group as a chapter. Unnamed groups give neither.
+pub fn grouped_batches(
+    groups: &[(String, Vec<Step>)],
+    order: &dyn Fn(&[Step]) -> Vec<Vec<Step>>,
+) -> (Vec<Vec<Step>>, Vec<String>, Vec<(String, u32)>) {
+    let (mut b, mut labels, mut chapters) = (vec![], vec![], vec![]);
+    for (name, steps) in groups.iter().filter(|g| !g.1.is_empty()) {
+        let first = b.len() as u32 * BATCH_STEP;
+        for batch in order(steps) {
+            b.push(batch);
+            labels.push(name.clone());
+        }
+        if !name.is_empty() {
+            chapters.push((name.clone(), first));
+        }
+    }
+    if chapters.is_empty() {
+        labels.clear();
+    }
+    (b, labels, chapters)
+}
+
+fn start_requested(
+    a: &mut crate::shell::EditorApp,
+    groups: Vec<(String, Vec<Step>)>,
+    preview: bool,
+) -> bool {
     let refs = scene_refs(a);
     let prev = crate::scene_ids::AI_PREVIEW;
     let in_scene = |k: &ElKey| refs.get(k).and_then(|s| a.ed.element_range(*s));
-    let b = batches(&steps, &a.ed.model);
+    let (b, labels, chapters) = grouped_batches(&groups, &|s| batches(s, &a.ed.model));
+    let steps: Vec<&Step> = groups.iter().flat_map(|g| g.1.iter()).collect();
     let map = pack_map(&a.scene);
     let mut tl = timeline(&b, &|k| {
         let s = steps.iter().find(|s| &s.key == k);
@@ -116,7 +150,7 @@ fn start_requested(a: &mut crate::shell::EditorApp, steps: Vec<Step>, preview: b
         }
     });
     tl = apply_motion(tl, a, a.reveal_motion);
-    let p = Player::new(tl);
+    let p = Player::new(tl).with_labels(labels).with_chapters(chapters);
     if p.is_empty() {
         return false;
     }
@@ -254,12 +288,14 @@ pub struct Player {
     cache: Option<(u32, std::sync::Arc<Frame>)>,
     /// Label of each batch (date or journal operation): for the slider and export.
     labels: Vec<String>,
+    /// Named parts of the show and the frame each starts on, to jump to.
+    chapters: Vec<(String, u32)>,
 }
 
 impl Player {
     /// Starts at the first frame and immediately plays forward.
     pub fn new(timeline: Timeline) -> Self {
-        Self { timeline: std::sync::Arc::new(timeline), pos: 0.0, dir: 1, last: None, rev: 1, shown: None, cache: None, labels: vec![] }
+        Self { timeline: std::sync::Arc::new(timeline), pos: 0.0, dir: 1, last: None, rev: 1, shown: None, cache: None, labels: vec![], chapters: vec![] }
     }
 
     /// Timeline and frame for the camera following the batch (`ddc_render::reveal_export::follow`);
@@ -271,6 +307,30 @@ impl Player {
     pub fn with_labels(mut self, labels: Vec<String>) -> Self {
         self.labels = labels;
         self
+    }
+
+    pub fn with_chapters(mut self, chapters: Vec<(String, u32)>) -> Self {
+        self.chapters = chapters;
+        self
+    }
+
+    pub fn chapters(&self) -> &[(String, u32)] {
+        &self.chapters
+    }
+
+    /// The chapter the current frame is in.
+    pub fn chapter(&self) -> Option<usize> {
+        let f = self.frame();
+        self.chapters.iter().rposition(|c| c.1 <= f)
+    }
+
+    /// Goes to the start of chapter `i` and plays on from there.
+    pub fn jump(&mut self, i: usize) {
+        if let Some(c) = self.chapters.get(i) {
+            self.pos = c.1.min(self.timeline.len) as f32;
+            self.dir = 1;
+            self.last = None;
+        }
     }
 
     /// Label of the batch playing on the current frame.
@@ -1180,7 +1240,17 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
                     p.seek(n);
                 }
                 ui.label(format!("/ {}", p.len()));
-                if let Some(c) = p.caption() {
+                if p.chapters().len() > 1 {
+                    let names: Vec<&str> = p.chapters().iter().map(|c| c.0.as_str()).collect();
+                    let was = p.chapter().unwrap_or(0);
+                    let mut at = was;
+                    ui.label(cat.t("ai.step.jump"));
+                    ddc_ui::widgets::dropdown(ui, th, "ddc_reveal_steps", &mut at, &names, None)
+                        .on_hover_text(cat.t("ai.step.jump.tip"));
+                    if at != was {
+                        p.jump(at);
+                    }
+                } else if let Some(c) = p.caption() {
                     ui.label(c);
                 }
                 if Button::quiet(&cat.t("collab_diff.reveal.close")).show(ui, th).clicked() {
@@ -1580,6 +1650,36 @@ mod tests {
     }
 
     #[test]
+    fn a_plan_plays_step_by_step_and_jumps_to_a_step() {
+        let s = |id| Step::new(key("wall", id), Change::Added);
+        // each element its own batch, as build order would give for unrelated walls
+        let order = |v: &[Step]| v.iter().map(|x| vec![x.clone()]).collect::<Vec<_>>();
+        let groups = vec![
+            ("Step 1: Create walls".to_string(), vec![s(1), s(2)]),
+            ("Step 2: Create slabs".to_string(), vec![]),
+            ("Step 3: Create columns".to_string(), vec![s(3)]),
+        ];
+        let (b, labels, chapters) = grouped_batches(&groups, &order);
+        assert_eq!(b.len(), 3);
+        assert_eq!(labels, vec!["Step 1: Create walls", "Step 1: Create walls", "Step 3: Create columns"]);
+        // a step that left nothing has no chapter; the next one starts after the first's batches
+        let want = vec![("Step 1: Create walls".to_string(), 0), ("Step 3: Create columns".to_string(), 2 * BATCH_STEP)];
+        assert_eq!(chapters, want);
+        let tl = timeline(&b, &|k| Some((k.1 as u32, k.1 as u32 + 1)));
+        let mut p = Player::new(tl).with_labels(labels).with_chapters(chapters);
+        assert_eq!((p.chapter(), p.caption()), (Some(0), Some("Step 1: Create walls")));
+        p.jump(1);
+        assert!(p.playing());
+        assert_eq!((p.frame(), p.chapter()), (2 * BATCH_STEP, Some(1)));
+        assert_eq!(p.caption(), Some("Step 3: Create columns"));
+        p.jump(9);
+        assert_eq!(p.chapter(), Some(1), "a step that is not there changes nothing");
+        // a plain request keeps the old show: no labels, no chapters
+        let (b, labels, chapters) = grouped_batches(&[(String::new(), vec![s(1)])], &order);
+        assert_eq!((b.len(), labels.len(), chapters.len()), (1, 0, 0));
+    }
+
+    #[test]
     fn plan_card_diffs_become_steps() {
         use crate::ai::plan::ElemDiff;
         let e = |id: i64, kind: RowKind| ElemDiff { key: key("wall", id), kind, item: None, level: None, label: String::new(), cells: vec![] };
@@ -1587,7 +1687,7 @@ mod tests {
         let ch: Vec<_> = got.iter().map(|s| (s.key.1, s.change)).collect();
         assert_eq!(ch, vec![(1, Change::Added), (2, Change::Removed), (3, Change::Modified)]);
         request(got, true);
-        assert!(REQUEST.with(|r| r.borrow_mut().take()).is_some_and(|(s, p)| s.len() == 3 && p));
+        assert!(REQUEST.with(|r| r.borrow_mut().take()).is_some_and(|(g, p)| g.len() == 1 && g[0].0.is_empty() && g[0].1.len() == 3 && p));
     }
 
     #[test]
