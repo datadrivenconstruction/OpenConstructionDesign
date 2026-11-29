@@ -8,7 +8,7 @@ use crate::notify::Level;
 use crate::theme::{control, icon_size, layout, over_rgba, space, stroke, Role, Sem};
 use crate::Theme;
 use egui::{
-    Align, Color32, InnerResponse, Margin, Rect, Response, RichText, Sense, Shape, Stroke,
+    Align, Color32, InnerResponse, Margin, Rect, Response, Sense, Shape, Stroke,
     StrokeKind, Ui, Vec2,
 };
 
@@ -146,18 +146,10 @@ fn centered_pad(ui: &mut Ui, pad: f32, add: impl FnOnce(&mut Ui)) {
 pub fn empty_state_compact(ui: &mut Ui, th: &Theme, title: &str, hint: &str) {
     let s = th.sem();
     centered_pad(ui, space::SM, |ui| {
-        ui.label(
-            RichText::new(title)
-                .font(th.font(Role::BodyStrong))
-                .color(s.text_primary),
-        );
+        super::text::state_label(ui, title, th.font(Role::BodyStrong), s.text_primary);
         if !hint.is_empty() {
             ui.add_space(space::XS);
-            ui.label(
-                RichText::new(hint)
-                    .font(th.font(Role::Body))
-                    .color(s.text_secondary),
-            );
+            super::text::state_label(ui, hint, th.font(Role::Body), s.text_secondary);
         }
     });
 }
@@ -184,18 +176,10 @@ pub fn empty_state(
             cache.paint(ui, name, icon_size::XL as u32, r, s.text_secondary);
             ui.add_space(space::SM);
         }
-        ui.label(
-            RichText::new(title)
-                .font(th.font(Role::BodyStrong))
-                .color(s.text_primary),
-        );
+        super::text::state_label(ui, title, th.font(Role::BodyStrong), s.text_primary);
         if !hint.is_empty() {
             ui.add_space(space::XS);
-            ui.label(
-                RichText::new(hint)
-                    .font(th.font(Role::Body))
-                    .color(s.text_secondary),
-            );
+            super::text::state_label(ui, hint, th.font(Role::Body), s.text_secondary);
         }
         if let Some(a) = action {
             ui.add_space(space::MD);
@@ -246,11 +230,7 @@ pub fn loading_state(ui: &mut Ui, th: &Theme, title: &str) {
     centered_state(ui, |ui| {
         spinner(ui, th);
         ui.add_space(space::SM);
-        ui.label(
-            RichText::new(title)
-                .font(th.font(Role::Body))
-                .color(s.text_secondary),
-        );
+        super::text::state_label(ui, title, th.font(Role::Body), s.text_secondary);
     });
 }
 
@@ -360,18 +340,10 @@ pub fn error_state(
     let s = th.sem();
     let mut clicked = false;
     centered_state(ui, |ui| {
-        ui.label(
-            RichText::new(title)
-                .font(th.font(Role::BodyStrong))
-                .color(s.error),
-        );
+        super::text::state_label(ui, title, th.font(Role::BodyStrong), s.error);
         if !detail.is_empty() {
             ui.add_space(space::XS);
-            ui.label(
-                RichText::new(detail)
-                    .font(th.font(Role::Body))
-                    .color(s.text_secondary),
-            );
+            super::text::state_label(ui, detail, th.font(Role::Body), s.text_secondary);
         }
         if let Some(a) = action {
             ui.add_space(space::MD);

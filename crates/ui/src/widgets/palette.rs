@@ -290,7 +290,7 @@ impl Palette {
                         ui.add_sized(Vec2::new(ui.available_width(), FIELD_H), te).request_focus();
                         if !self.hint.is_empty() && !self.query.trim().is_empty() {
                             ui.label(
-                                RichText::new(&self.hint)
+                                RichText::new(crate::rtl::display(&&self.hint).into_owned())
                                     .font(th.font(crate::theme::Role::Numeric))
                                     .color(th.c("text.secondary")),
                             );
@@ -307,7 +307,7 @@ impl Palette {
                         let section = |ui: &mut egui::Ui, t: &str| {
                             ui.add_space(crate::theme::space::XXS);
                             ui.label(
-                                RichText::new(t.to_uppercase())
+                                RichText::new(crate::rtl::display(&t.to_uppercase()).into_owned())
                                     .font(th.font(crate::theme::Role::Section))
                                     .color(th.c("text.secondary")),
                             );
@@ -315,7 +315,7 @@ impl Palette {
                         if rows.is_empty() {
                             section(ui, &cat.t(head));
                             ui.label(
-                                RichText::new(cat.t("palette.empty")).color(th.c("text.secondary")),
+                                RichText::new(crate::rtl::display(&cat.t("palette.empty")).into_owned()).color(th.c("text.secondary")),
                             );
                         }
                         let moved = up || down;

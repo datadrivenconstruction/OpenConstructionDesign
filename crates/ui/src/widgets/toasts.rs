@@ -186,7 +186,7 @@ pub fn show(
                                     let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
                                     ui.add(
                                         egui::Label::new(
-                                            RichText::new(text)
+                                            RichText::new(crate::rtl::display(&text).into_owned())
                                                 .font(th.font(role))
                                                 .color(th.c("text.primary")),
                                         )
@@ -195,7 +195,7 @@ pub fn show(
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
                                         ui.add(
                                             egui::Label::new(
-                                                RichText::new(d)
+                                                RichText::new(crate::rtl::display(&d).into_owned())
                                                     .font(th.font(Role::Caption))
                                                     .color(th.c("text.secondary")),
                                             )

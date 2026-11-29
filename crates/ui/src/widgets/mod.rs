@@ -329,7 +329,7 @@ pub fn section_header(ui: &mut Ui, th: &Theme, title: &str, open: &mut bool) -> 
     ui.painter().text(
         rect.left_center() + Vec2::new(space::SM + space::LG + space::XS, 0.0),
         Align2::LEFT_CENTER,
-        title.to_uppercase(),
+        crate::rtl::display(&title.to_uppercase()).into_owned(),
         th.font(Role::Section),
         th.c("text.secondary"),
     );
@@ -431,7 +431,7 @@ pub fn segmented_enabled(
         .iter()
         .map(|t| {
             ui.painter()
-                .layout_no_wrap(t.to_string(), font.clone(), th.c("text.primary"))
+                .layout_no_wrap(crate::rtl::display(t).into_owned(), font.clone(), th.c("text.primary"))
         })
         .collect();
     // pills tighten their padding (down to XS) before the group outgrows a narrow panel
