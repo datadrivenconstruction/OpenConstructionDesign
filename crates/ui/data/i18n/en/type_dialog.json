@@ -162,7 +162,7 @@
  "type_dialog.warn.cat.plate": "Plates",
  "type_dialog.warn.cat.footing": "Pad footings",
  "type_dialog.warn.cat.strip_footing": "Strip footings",
- "type_dialog.warn.cat.raft": "Rafts",
+ "type_dialog.warn.cat.raft": "Foundation slabs",
  "type_dialog.warn.cat.stair": "Stairs",
  "type_dialog.warn.cat.ramp": "Ramps",
  "type_dialog.warn.cat.railing": "Railings",
