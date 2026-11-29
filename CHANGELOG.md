@@ -1,22 +1,6 @@
 # Changelog
 
-## 1.4.1 (unreleased)
-
-### AI assistant
-- Tool arguments are strict. An unknown key is refused and the reply names the closest valid one. The assistant takes every sum and quantity from tools, never from its own arithmetic.
-- Quantities measure walls, beams and pipe and duct runs along their axis, and give doors and windows their area and volume.
-
-### Quality
-- Drawing sheets are checked against stored fingerprints, so an unintended change in output fails the tests.
-- Every IFC export is checked by an independent validator in CI.
-
-### Fixes
-- A beam above the cut plane can be picked in plan again when a level sits between the floor and the cut plane.
-
-### Performance
-- Steel connections rebuild about 1.6 times faster on large frames. An evaluation run names what blocked a refused Apply.
-
-## 1.4.0 (unreleased)
+## 1.4.0 (2026-11-29)
 
 ### Command line
 - `ddc run` without `--level` places the model on the level at elevation 0 and warns when there is none.
@@ -58,6 +42,8 @@
 - The chat shows the running cost and the cost of each step.
 - Time and token limits are shown and adjustable; `ddc ai --max-tokens`, `--max-time-s`; a stop names the limit and how to raise it.
 - The plan card names what blocks Apply and offers to leave the item out or ask for a fix; solids and masses are rows the assistant reads; a refusal shows its detail in chat; the cost cap is never passed and the last affordable step is reported.
+- Tool arguments are strict. An unknown key is refused and the reply names the closest valid one. The assistant takes every sum and quantity from tools, never from its own arithmetic.
+- Quantities measure walls, beams and pipe and duct runs along their axis, and give doors and windows their area and volume.
 
 ### 3D view
 - Glass reflects the sky with a physically based Fresnel term, and the Speed setting smooths jagged silhouette edges.
@@ -97,6 +83,16 @@
 - Materials set by scripts render in 3D; script-made parts are listed in the project browser.
 - Geometry and export errors name the element and the next step; the SVG export explains what it includes.
 - Disabled buttons say why; empty parameter, size and import-rule tables say how to start.
+
+### Quality
+- Drawing sheets are checked against stored fingerprints, so an unintended change in output fails the tests.
+- Every IFC export is checked by an independent validator in CI.
+
+### Fixes
+- A beam above the cut plane can be picked in plan again when a level sits between the floor and the cut plane.
+
+### Performance
+- Steel connections rebuild about 1.6 times faster on large frames. An evaluation run names what blocked a refused Apply.
 
 ## 1.3.0
 
