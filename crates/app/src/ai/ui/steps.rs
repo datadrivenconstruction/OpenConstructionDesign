@@ -473,6 +473,12 @@ pub fn header_widths(width: f32, lead: f32) -> (f32, f32) {
     (avail, avail * 0.6)
 }
 
+/// Gap between a step's icons and its text, in the header and in every row.
+const ICON_GAP: f32 = space::SM;
+/// Where the header's title starts after the chevron; the same inset `section_header` uses, so
+/// the title lines up with the step names under it.
+const TITLE_INSET: f32 = space::SM + space::LG + space::XS;
+
 fn state_key(s: State) -> &'static str {
     match s {
         State::Running => "ai.step.state.running",
@@ -535,6 +541,7 @@ fn row(
     let lit = made.is_some() && super::provenance::lit(ui.ctx()) == Some(s.seq);
     let bg = ui.painter().add(egui::Shape::Noop);
     let line = ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = ICON_GAP;
         state_glyph(ui, cx, state);
         glyph(ui, th, group_icon(s.group()), th.c("text.secondary"))
             .on_hover_text(cat.t(group_key(s.group())));
@@ -603,7 +610,8 @@ fn row(
         return;
     }
     let reason = reason_line(cat, s.err.as_deref());
-    let pad = th.d().icon + ui.spacing().item_spacing.x;
+    // the reason and its details start under the step's name, past both icons
+    let pad = 2.0 * (th.d().icon + ICON_GAP);
     ui.horizontal(|ui| {
         ui.add_space(pad);
         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -667,9 +675,9 @@ pub fn card(
     let mut open = ui
         .data(|d| d.get_temp::<bool>(id))
         .unwrap_or(sum.failed > 0 || live);
-    ui.add_space(space::XS);
     kit::card(ui, th, |ui| {
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = ICON_GAP;
             if live {
                 kit::spinner(ui, th);
             } else if sum.failed > 0 {
@@ -681,7 +689,7 @@ pub fn card(
             let head = widgets::section_header(ui, th, "", &mut open);
             let title = cat.t(title_key(&sum)).to_uppercase();
             let line = summary_line(cat, &sum);
-            let (title_w, line_w) = header_widths(head.rect.width(), space::SM + space::MD);
+            let (title_w, line_w) = header_widths(head.rect.width(), TITLE_INSET);
             let r = head.rect;
             let right = r.right() - space::SM;
             let col = th.c("text.secondary");
@@ -690,7 +698,7 @@ pub fn card(
             let gw = g.size().x;
             let pos = egui::pos2(right - gw, r.center().y - g.size().y / 2.0);
             ui.painter().galley(pos, g, col);
-            let left = r.left() + space::SM + space::MD;
+            let left = r.left() + TITLE_INSET;
             let title_right = (right - gw - space::SM).min(left + title_w).max(left);
             let title_rect = egui::Rect::from_min_max(
                 egui::pos2(left, r.top()),

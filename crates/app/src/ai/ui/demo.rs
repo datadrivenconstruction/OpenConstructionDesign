@@ -30,6 +30,21 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
             )],
             ddc_ai::Mode::ReadOnly,
         )),
+        "read" => Some((
+            "How much wall area is on level 1, and are there any doors?",
+            vec![
+                vec![Script::Tool {
+                    name: "query_elements".to_string(),
+                    args: serde_json::json!({"filter": "cat=door"}),
+                }],
+                vec![Script::Tool {
+                    name: "quantities".to_string(),
+                    args: serde_json::json!({"target": {"filter": "cat=wall"}, "group_by": "level"}),
+                }],
+                text("Level 1 has **96.0 m²** of wall area. The model has no doors yet."),
+            ],
+            ddc_ai::Mode::ReadOnly,
+        )),
         "build" => Some((
             "A two-storey family house, 140 m², three bedrooms and a gable roof",
             vec![
@@ -86,7 +101,7 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         });
         return Ok(());
     }
-    let (prompt, script, mode) = turns(which).ok_or("ai-demo chat|build|steps|empty")?;
+    let (prompt, script, mode) = turns(which).ok_or("ai-demo chat|read|build|steps|empty")?;
     let cfg = SessionCfg {
         provider: ScriptedProvider::new(script),
         profile: fake::profile(),

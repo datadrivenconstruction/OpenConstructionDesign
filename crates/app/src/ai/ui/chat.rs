@@ -26,14 +26,23 @@ const MODE_MENU_W: f32 = 280.0;
 #[cfg(test)]
 const SEND_RESERVE_ROWS: f32 = 4.0;
 
+/// The field's own inset: the same as an icon button's around its glyph, so the text and the
+/// toolbar icons under it start on one line.
 fn composer_margin() -> Margin {
-    Margin::symmetric(space::SM as i8, space::SM as i8)
+    Margin::symmetric(space::XS as i8, space::SM as i8)
+}
+
+/// The composer surface's inset; with the field's own the text sits 16 px in from the ring.
+/// Thin top and bottom keep the depth chip above and the key hint below close to the field.
+fn surface_margin() -> Margin {
+    let (x, top, bottom) = (space::MD as i8, space::XXS as i8, space::XS as i8);
+    Margin { left: x, right: x, top, bottom }
 }
 
 /// Two body lines plus the field padding.
 fn input_min_height(th: &ddc_ui::Theme) -> f32 {
     let line = th.font(Role::Body).size * 1.4;
-    line * COMPOSER_MIN_ROWS as f32 + 2.0 * space::SM
+    line * COMPOSER_MIN_ROWS as f32 + composer_margin().sum().y
 }
 
 /// The field grows with the text up to this height, then scrolls.
@@ -453,9 +462,10 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         ui.horizontal(|ui| {
             let r = Frame::new()
                 .fill(th.c("bg.sunken"))
-                .stroke(egui::Stroke::new(1.0, th.c("border.subtle")))
+                .stroke(egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.subtle")))
                 .corner_radius(th.radius("lg"))
-                .inner_margin(Margin::symmetric(space::SM as i8, space::XXS as i8))
+                // the card's corner radius needs a chip tall enough not to turn into a pill
+                .inner_margin(Margin::symmetric(space::MD as i8, space::SM as i8))
                 .show(ui, |ui| {
                     ui.add(
                         egui::Label::new(
@@ -472,7 +482,7 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
                 ui.painter().rect_stroke(
                     r.rect,
                     th.radius("lg"),
-                    egui::Stroke::new(1.0, th.c("accent")),
+                    egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("accent")),
                     egui::StrokeKind::Inside,
                 );
             }
@@ -480,7 +490,7 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
                 acts.push(Action::Send(text.clone(), mode));
             }
         });
-        ui.add_space(space::XXS);
+        ui.add_space(space::XS);
     }
 }
 
@@ -1151,8 +1161,7 @@ fn composer(
         .fill(th.c("bg.input"))
         .stroke(egui::Stroke::new(ddc_ui::sem::stroke::CONTROL, ring))
         .corner_radius(th.control_radius())
-        // a thin top edge keeps the depth chip close to the text it sets
-        .inner_margin(Margin { top: space::XXS as i8, ..Margin::same(space::XS as i8) });
+        .inner_margin(surface_margin());
     let mut send = false;
     surface.show(ui, |ui| {
     let field = egui::ScrollArea::vertical()
@@ -1634,7 +1643,7 @@ mod tests {
     fn composer_placeholder_fits_320_px_panel() {
         let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
         let ctx = egui::Context::default();
-        let avail = 320.0 - 2.0 * space::LG - composer_margin().sum().x;
+        let avail = 320.0 - 2.0 * space::LG - surface_margin().sum().x - composer_margin().sum().x;
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
             let mut widths = Vec::new();

@@ -64,6 +64,8 @@ pub fn card(
     let n = f.keys.len();
     let drawn = ui.push_id(("ddc.ai.found", i), |ui| {
         kit::card(ui, th, |ui| {
+            // full width like the step cards around it, not as narrow as its text
+            ui.set_width(ui.available_width());
             ui.add(
                 egui::Label::new(
                     RichText::new(headline(cat, f))
