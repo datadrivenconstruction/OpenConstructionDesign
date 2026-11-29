@@ -32,14 +32,6 @@ static BUILT: Mutex<Option<HashMap<u64, Arc<Built>>>> = Mutex::new(None);
 static PROTO: Mutex<Option<HashMap<u64, Arc<Built>>>> = Mutex::new(None);
 static CUTS: Mutex<Option<HashMap<u64, f64>>> = Mutex::new(None);
 
-fn spec_key(s: &SolidSpec, z: f64) -> u64 {
-    let mut h = DefaultHasher::new();
-    form_json(&s.form).to_string().hash(&mut h);
-    frame_json(&s.frame).to_string().hash(&mut h);
-    z.to_bits().hash(&mut h);
-    h.finish()
-}
-
 fn cached<T: Clone>(m: &Mutex<Option<HashMap<u64, T>>>, k: u64, f: impl FnOnce() -> T) -> T {
     if let Some(v) = m
         .lock()
@@ -61,12 +53,34 @@ fn cached<T: Clone>(m: &Mutex<Option<HashMap<u64, T>>>, k: u64, f: impl FnOnce()
 
 /// A solid by specification: editing one solid rebuilds only it.
 pub(crate) fn built(db: &Connection, s: &SolidSpec) -> Result<Arc<Built>, Error> {
-    let z = elev(db, s.level)?;
-    Ok(cached(&BUILT, spec_key(s, z), || {
-        let mut fr = s.frame;
+    let def = form_json(&s.form).to_string();
+    let key = text_key(&def, &frame_json(&s.frame).to_string());
+    placed_built(db, s.level, s.frame, key, || proto_text(&s.form, &def).1)
+}
+
+/// The key of a solid by its definition and plane text, before its level elevation.
+fn text_key(def: &str, plane: &str) -> DefaultHasher {
+    let mut h = DefaultHasher::new();
+    def.hash(&mut h);
+    plane.hash(&mut h);
+    h
+}
+
+fn placed_built(
+    db: &Connection,
+    level: i64,
+    frame: Frame,
+    key: DefaultHasher,
+    proto: impl FnOnce() -> Arc<Built>,
+) -> Result<Arc<Built>, Error> {
+    let z = elev(db, level)?;
+    let mut h = key;
+    z.to_bits().hash(&mut h);
+    Ok(cached(&BUILT, h.finish(), || {
+        let mut fr = frame;
         fr.o.z += z;
         // the mesh maps its points through the frame one by one: the form's own mesh, placed
-        let p = proto(&s.form);
+        let p = proto();
         Arc::new(Built {
             qty: p.qty.clone(),
             mesh: p.mesh.as_ref().map(|m| Arc::new(placed(m, &fr))).map_err(Clone::clone),
@@ -75,15 +89,15 @@ pub(crate) fn built(db: &Connection, s: &SolidSpec) -> Result<Arc<Built>, Error>
 }
 
 /// Quantities and mesh of a form in its own frame, shared by every solid of that form (the
-/// bolts of a thousand connections tessellate once).
-pub(crate) fn proto(f: &Form) -> Arc<Built> {
-    proto_keyed(f).1
+/// bolts of a thousand connections tessellate once), with its key (hash of the definition).
+pub(crate) fn proto_keyed(f: &Form) -> (u64, Arc<Built>) {
+    proto_text(f, &form_json(f).to_string())
 }
 
-/// [`proto`] with its key (hash of the form's definition).
-pub(crate) fn proto_keyed(f: &Form) -> (u64, Arc<Built>) {
+/// [`proto_keyed`] with the definition text of `f` at hand.
+fn proto_text(f: &Form, def: &str) -> (u64, Arc<Built>) {
     let mut h = DefaultHasher::new();
-    form_json(f).to_string().hash(&mut h);
+    def.hash(&mut h);
     let key = h.finish();
     let b = cached(&PROTO, key, || {
         Arc::new(Built {
@@ -823,6 +837,14 @@ impl Void {
 /// Writes the `solid_qty` row of solid `id`; its mesh and void flag when it builds.
 fn qty_row(db: &Connection, id: i64) -> Result<Option<(Arc<Mesh>, bool)>, Error> {
     let res = read(db, id).and_then(|s| Ok((built(db, &s)?, s.void)));
+    qty_insert(db, id, res)
+}
+
+fn qty_insert(
+    db: &Connection,
+    id: i64,
+    res: Result<(Arc<Built>, bool), Error>,
+) -> Result<Option<(Arc<Mesh>, bool)>, Error> {
     let (b, void) = match res {
         Ok(r) => r,
         Err(e) => {
@@ -847,9 +869,38 @@ fn qty_row(db: &Connection, id: i64) -> Result<Option<(Arc<Mesh>, bool)>, Error>
     }
 }
 
+/// A solid row a rebuild touched: its id, and when it was written, what its quantities need.
+pub(crate) struct Touched {
+    pub id: i64,
+    pub wrote: Option<Wrote>,
+}
+
+/// A solid as written: its form's prototype and its placement, so it is not read back.
+pub(crate) struct Wrote {
+    proto: Arc<Built>,
+    frame: Frame,
+    level: i64,
+    void: bool,
+    key: DefaultHasher,
+}
+
+impl Wrote {
+    /// `plane` and `def` are the text stored for `s`. A path taken from a host is resolved on
+    /// read (`geo_req::follow`), so such a solid is read back instead (None).
+    pub(crate) fn new(s: &SolidSpec, plane: &str, def: &str) -> Option<Wrote> {
+        (!def.contains("path_ref")).then(|| Wrote {
+            proto: proto_text(&s.form, def).1,
+            frame: s.frame,
+            level: s.level,
+            void: s.void,
+            key: text_key(def, plane),
+        })
+    }
+}
+
 /// `solid_qty` of the solids `ids` alone (rows written or deleted by a connection rebuild).
 /// A void or a cut base anywhere couples solids to each other: then every row is recomputed.
-pub(crate) fn refresh(db: &Connection, ids: &[i64]) -> Result<(), Error> {
+pub(crate) fn refresh(db: &Connection, ids: &[Touched]) -> Result<(), Error> {
     if ids.is_empty() {
         return Ok(());
     }
@@ -862,8 +913,14 @@ pub(crate) fn refresh(db: &Connection, ids: &[i64]) -> Result<(), Error> {
     if coupled {
         return regenerate(db);
     }
-    for &id in ids {
+    for t in ids {
+        let id = t.id;
         db.prepare_cached("DELETE FROM solid_qty WHERE solid=?1")?.execute([id])?;
+        if let Some(w) = &t.wrote {
+            let b = placed_built(db, w.level, w.frame, w.key.clone(), || w.proto.clone());
+            qty_insert(db, id, b.map(|b| (b, w.void)))?;
+            continue;
+        }
         let live: bool = db
             .prepare_cached("SELECT EXISTS(SELECT 1 FROM solid WHERE id=?1)")?
             .query_row([id], |r| r.get(0))?;

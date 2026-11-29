@@ -21,7 +21,7 @@ use ddc_geom::V3;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
-use crate::solids::{form_json, frame_json, SolidIfc, SolidSpec};
+use crate::solids::{form_json, frame_json, SolidIfc, SolidSpec, Touched, Wrote};
 use crate::structure::Built;
 use crate::{Error, Model};
 
@@ -377,29 +377,32 @@ fn cached(db: &Connection, id: i64, key: &str) -> Result<Option<String>, Error> 
 /// last build; returns the inverse of the solid and part-row edits. Problems go to
 /// `struct_issue` (kind `steel_conn`).
 pub(crate) fn sync(db: &Connection, members: &[Built]) -> Result<Inv, Error> {
-    sync_in(db, members, None, &mut vec![])
+    sync_in(db, members, None, &mut vec![], false)
 }
 
 /// [`sync`] of the connections `ids` alone (rows an operation wrote; the others' members did
-/// not change): their issues are replaced, and the solids written or deleted go to `touched`.
+/// not change): their issues are replaced, and the solids written or deleted go to `touched`,
+/// with what their quantities need when `measure` (the caller refreshes them).
 pub(crate) fn sync_ids(
     db: &Connection,
     members: &[Built],
     ids: &BTreeSet<i64>,
-    touched: &mut Vec<i64>,
+    touched: &mut Vec<Touched>,
+    measure: bool,
 ) -> Result<Inv, Error> {
     let mut gone = db.prepare_cached("DELETE FROM struct_issue WHERE kind='steel_conn' AND ref=?1")?;
     for id in ids {
         gone.execute([id])?;
     }
-    sync_in(db, members, Some(ids), touched)
+    sync_in(db, members, Some(ids), touched, measure)
 }
 
 fn sync_in(
     db: &Connection,
     members: &[Built],
     only: Option<&BTreeSet<i64>>,
-    touched: &mut Vec<i64>,
+    touched: &mut Vec<Touched>,
+    measure: bool,
 ) -> Result<Inv, Error> {
     let _s = crate::perf::span("steel_conn.sync");
     let mut inv = Inv::default();
@@ -460,7 +463,9 @@ fn sync_in(
         for t in &said {
             issue.execute(params![id, t])?;
         }
-        let sig = parts_sig(&specs.iter().map(key_of).collect::<Vec<_>>());
+        // a part's plane and definition text are made once: compared, written and measured from it
+        let keys: Vec<SolidKey> = specs.iter().map(key_of).collect();
+        let sig = parts_sig(&keys);
         db.prepare_cached(
             "INSERT OR REPLACE INTO steel_conn_key(conn,key,issues,parts,sig) VALUES (?1,?2,?3,?4,?5)",
         )?
@@ -468,36 +473,38 @@ fn sync_in(
         let old = parts_of(db, id)?;
         let mut rows_inv = None;
         let mut fresh = vec![];
-        for (pos, spec) in specs.iter().enumerate() {
+        for (pos, (spec, want)) in specs.iter().zip(keys).enumerate() {
             let have = old.iter().find(|(p, _)| *p == pos as i64).map(|x| x.1);
             let current = match have {
                 Some(sid) => stored(db, sid)?,
                 None => None,
             };
-            let want = key_of(spec);
-            match (have, current) {
-                (Some(sid), Some(cur)) if cur == want => fresh.push((pos as i64, sid)),
+            let sid = match (have, current) {
+                (Some(sid), Some(cur)) if cur == want => {
+                    fresh.push((pos as i64, sid));
+                    continue;
+                }
                 (Some(sid), Some(_)) => {
                     inv = inv.restore(db, "solid", "id", sid)?;
-                    crate::solids::write(db, spec, Some(sid))?;
-                    fresh.push((pos as i64, sid));
-                    touched.push(sid);
+                    crate::solids::write_text(db, spec, &want.3, &want.4, Some(sid))?
                 }
                 _ => {
-                    let sid = crate::solids::write(db, spec, None)?;
+                    let sid = crate::solids::write_text(db, spec, &want.3, &want.4, None)?;
                     inv = inv.delete("solid", "id", sid);
-                    fresh.push((pos as i64, sid));
-                    touched.push(sid);
                     rows_inv.get_or_insert(());
+                    sid
                 }
-            }
+            };
+            fresh.push((pos as i64, sid));
+            let wrote = if measure { Wrote::new(spec, &want.3, &want.4) } else { None };
+            touched.push(Touched { id: sid, wrote });
         }
         for (pos, sid) in &old {
             if *pos as usize >= specs.len() || !fresh.iter().any(|f| f.1 == *sid) {
                 inv = inv.restore(db, "solid", "id", *sid)?;
                 inv = crate::recipe::drop_role_comp(db, *sid, inv)?;
                 db.prepare_cached("DELETE FROM solid WHERE id=?1")?.execute([sid])?;
-                touched.push(*sid);
+                touched.push(Touched { id: *sid, wrote: None });
                 rows_inv.get_or_insert(());
             }
         }

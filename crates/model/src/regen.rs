@@ -819,7 +819,8 @@ fn run(db: &Connection, mut p: Plan, idx: &mut Index) -> Result<Inv, Error> {
             built = mem.iter().map(MemberRec::built).collect();
         }
         let mut solids = vec![];
-        let inv = crate::steel_conn::sync_ids(db, &built, &p.conns, &mut solids)?;
+        // with the geometry changed, every solid's quantities are regenerated below instead
+        let inv = crate::steel_conn::sync_ids(db, &built, &p.conns, &mut solids, !geo_changed)?;
         if !(geo_changed && exists(db, "solid")?) {
             crate::solids::refresh(db, &solids)?;
         }

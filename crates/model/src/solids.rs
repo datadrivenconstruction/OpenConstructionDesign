@@ -475,6 +475,17 @@ pub(crate) fn write(db: &Connection, s: &SolidSpec, id: Option<i64>) -> Result<i
         frame_json(&s.frame).to_string(),
         form_json(&s.form).to_string(),
     );
+    write_text(db, s, &plane, &def, id)
+}
+
+/// [`write`] with the plane and definition text of `s` already made.
+pub(crate) fn write_text(
+    db: &Connection,
+    s: &SolidSpec,
+    plane: &str,
+    def: &str,
+    id: Option<i64>,
+) -> Result<i64, Error> {
     let (kind, void) = (s.form.kind(), i64::from(s.void));
     let (cls, pre) = match &s.ifc {
         Some(c) => (Some(c.class.as_str()), Some(c.predefined.as_str())),
@@ -602,7 +613,7 @@ mod cut;
 mod smooth;
 
 pub(crate) use cut::mesh_of;
-pub(crate) use cut::{prune_hosts, refresh, regenerate};
+pub(crate) use cut::{prune_hosts, refresh, regenerate, Touched, Wrote};
 
 // ---------- views ----------
 
