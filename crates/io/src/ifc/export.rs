@@ -105,6 +105,24 @@ impl Ctx {
         let rel = rel.map_or(NONE.to_string(), r);
         self.s.add("IFCLOCALPLACEMENT", &[rel, r(axis)])
     }
+    /// Identity placement in `rel` shared by a run of elements, made on first use so a level
+    /// with none of them writes no placement that nothing references.
+    fn shared_origin(&mut self, slot: &mut Option<u32>, rel: u32) -> u32 {
+        self.place_at(slot, rel, [0.0; 3], None)
+    }
+    /// Placement at `at` in `rel`, x along `x_dir`, made on first use: an element that may need
+    /// it (a piece with openings) writes none when it does not.
+    fn place_at(&mut self, slot: &mut Option<u32>, rel: u32, at: [f64; 3], x_dir: Option<[f64; 3]>) -> u32 {
+        if let Some(p) = *slot {
+            return p;
+        }
+        let o = self.point3(at[0], at[1], at[2]);
+        let xd = x_dir.map(|d| self.s.add("IFCDIRECTION", &[reals(&d)]));
+        let ax = self.axis3(o, xd);
+        let p = self.placement(Some(rel), ax);
+        *slot = Some(p);
+        p
+    }
     fn rooted(&mut self, name: &str, kind: &str, id: i64, label: &str, rest: &[String]) -> u32 {
         let g = self.g.get(kind, id);
         let mut a = vec![g, NONE.into(), text(label), NONE.into()];
@@ -688,10 +706,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let loc = |p: V2| ((p - w.a).dot(d), (p - w.a).dot(n));
 
             // placement in the storey frame
-            let p = c.point3(w.a.x, w.a.y, w.base_offset);
-            let xd = c.s.add("IFCDIRECTION", &[reals(&[d.x, d.y, 0.0])]);
-            let ax = c.axis3(p, Some(xd));
-            let wpl = c.placement(Some(pl), ax);
+            let mut wpl_slot = None;
+            let (w_at, w_x) = ([w.a.x, w.a.y, w.base_offset], Some([d.x, d.y, 0.0]));
+            let mut wpl_of = |c: &mut Ctx| c.place_at(&mut wpl_slot, pl, w_at, w_x);
             // a spline wall's piece: the IfcWall of the whole wall (written at its first piece)
             // stands in for the piece's own; the piece frame still places its openings
             let group = match spline_of.get(&w.id) {
@@ -699,7 +716,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     Some(&e) => e,
                     None => {
                         let host = spline_walls::Host {
-                            wpl,
+                            wpl: wpl_of(&mut c),
                             loc: &loc,
                             body_ctx,
                             axis_ctx,
@@ -921,6 +938,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         "IFCPRODUCTDEFINITIONSHAPE",
                         &[s(NONE), s(NONE), list(&[axis, body])],
                     );
+                    let wpl = wpl_of(&mut c);
                     let wall = c.rooted(
                         "IFCWALL",
                         "wall",
@@ -1000,10 +1018,12 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         (x, y, q.z - st.base)
                     });
                     let o3 = c.point3(0.0, 0.0, 0.0);
+                    let wpl = wpl_of(&mut c);
                     let ax = c.axis3(o3, None);
                     (c.placement(Some(wpl), ax), fs, "Tessellation")
                 } else {
                     let p = c.point3(oc.0, oc.1, sill);
+                    let wpl = wpl_of(&mut c);
                     let ax = c.axis3(p, ox);
                     let opl = c.placement(Some(wpl), ax);
                     let p2 = c.point2(0.0, 0.0);
@@ -1093,6 +1113,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     } else {
                         c.axis3(p, xd)
                     };
+                    let wpl = wpl_of(&mut c);
                     let fpl = c.placement(Some(wpl), ax);
                     let items = fill_body(&mut c, door, width, oh, total);
                     let rep = c.s.add(

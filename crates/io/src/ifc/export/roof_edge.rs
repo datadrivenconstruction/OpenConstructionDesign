@@ -92,9 +92,7 @@ pub(super) fn items(
     let e = |x: ddc_model::Error| x.to_string();
     let label = |v: &str| format!("IFCLABEL({})", text(v));
     let num = |v: f64| format!("IFCREAL({})", real(v));
-    let o = c.point3(0.0, 0.0, 0.0);
-    let ax = c.axis3(o, None);
-    let pl = c.placement(Some(g.storey_pl), ax);
+    let mut shared = None;
     for id in model.sweeps(Some(level)).map_err(e)? {
         // a broken row is skipped (as in views), not a failure of the whole export
         let Ok(sp) = model.sweep(id) else {
@@ -113,6 +111,7 @@ pub(super) fn items(
             skip(c, "sweep", id, "empty geometry");
             continue;
         };
+        let pl = c.shared_origin(&mut shared, g.storey_pl);
         let ent = c.rooted(
             ent_name,
             "sweep",
@@ -140,6 +139,7 @@ pub(super) fn items(
         };
         // an opening in the roof from the lantern box
         let open = body(c, g, &frame, elev).map(|opds| {
+            let pl = c.shared_origin(&mut shared, g.storey_pl);
             c.rooted(
                 "IFCOPENINGELEMENT",
                 "skylight-open",
@@ -153,6 +153,7 @@ pub(super) fn items(
             skip(c, "skylight", id, "empty geometry");
             continue;
         };
+        let pl = c.shared_origin(&mut shared, g.storey_pl);
         let ent = c.rooted(
             "IFCWINDOW",
             "skylight",
@@ -203,6 +204,7 @@ pub(super) fn items(
             skip(c, "soffit", id, "empty geometry");
             continue;
         };
+        let pl = c.shared_origin(&mut shared, g.storey_pl);
         let ent = c.rooted(
             "IFCCOVERING",
             "soffit",
@@ -229,6 +231,7 @@ pub(super) fn items(
             skip(c, "taper", id, "empty geometry");
             continue;
         };
+        let pl = c.shared_origin(&mut shared, g.storey_pl);
         let ent = c.rooted(
             "IFCCOVERING",
             "taper",

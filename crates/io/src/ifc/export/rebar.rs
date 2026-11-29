@@ -498,6 +498,11 @@ mod tests {
         assert!(ifc.contains("IFCRELASSIGNSTOGROUP"));
         assert_eq!(ifc.matches("=IFCRELSERVICESBUILDINGS(").count(), 1);
         assert!(!ifc.contains(".PIN_JOINED_MEMBER."));
+        // IFC2X3 has no shared placement of the model: none is left behind unreferenced
+        let o = crate::ifc::IfcOptions { schema: crate::ifc::IfcSchema::Ifc2x3, ..Default::default() };
+        let (t2, _) = crate::ifc::export_ifc_with(&m, &o).unwrap();
+        let rep = crate::ifc::validate_ifc(t2.as_bytes());
+        assert!(rep.is_clean(), "{:?}", rep.errors);
 
         // one released end: still a rigid-joined member, the pin is that end's condition
         let adj = |a, b| AnalyticalAdj {

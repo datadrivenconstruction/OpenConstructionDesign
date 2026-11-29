@@ -733,6 +733,25 @@ fn placement(c: &mut Chk) {
             }
         }
     }
+    // a placement nothing points at places nothing: a writer dropped its owner
+    fn refs(v: &Value, out: &mut std::collections::HashSet<u32>) {
+        match v {
+            Value::Ref(r) => {
+                out.insert(*r);
+            }
+            Value::List(l) | Value::Typed(_, l) => l.iter().for_each(|x| refs(x, out)),
+            _ => {}
+        }
+    }
+    let mut used = std::collections::HashSet::new();
+    for (id, _) in c.f.iter() {
+        c.args(id).iter().for_each(|v| refs(v, &mut used));
+    }
+    for id in c.ids("IFCLOCALPLACEMENT") {
+        if !used.contains(&id) {
+            c.err("placement", id, "IfcLocalPlacement that nothing references".into());
+        }
+    }
 }
 
 fn materials(c: &mut Chk) {

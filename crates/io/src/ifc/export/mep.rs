@@ -272,9 +272,7 @@ pub(super) fn runs(
         .collect();
     let label = |v: &str| format!("IFCLABEL({})", text(v));
     let ftext = |v: &str| format!("IFCTEXT({})", text(v));
-    let o = c.point3(0.0, 0.0, 0.0);
-    let ax = c.axis3(o, None);
-    let pl = c.placement(Some(g.storey_pl), ax);
+    let mut shared = None;
     let mut on_level = BTreeMap::new();
     for id in model.mep_runs(None).map_err(e)? {
         let spec = model.mep_run(id).map_err(e)?;
@@ -291,6 +289,7 @@ pub(super) fn runs(
         let pds = body(c, g, &merge(&meshes), elev);
         let (class, pre) = segment_class(spec.section.domain);
         let size = spec.size_label();
+        let pl = c.shared_origin(&mut shared, g.storey_pl);
         let ent = c.rooted(
             class,
             "mep-run",
@@ -378,6 +377,7 @@ pub(super) fn runs(
         };
         let pds = body(c, g, m, elev);
         let (class, pre) = fitting_class(dom, &f.kind);
+        let pl = c.shared_origin(&mut shared, g.storey_pl);
         let ent = c.rooted(
             class,
             "mep-fit",
@@ -431,13 +431,12 @@ pub(super) fn cables(
     if pieces.is_empty() {
         return Ok(());
     }
-    let o = c.point3(0.0, 0.0, 0.0);
-    let ax = c.axis3(o, None);
-    let pl = c.placement(Some(g.storey_pl), ax);
+    let mut shared = None;
     for (k, (circuit, t)) in pieces.iter().enumerate() {
         let key = *circuit * 1_000 + k as i64;
         let pds = body(c, g, &ddc_model::cable_mesh(&t.points), elev);
         let name = format!("{circuit}:{k}");
+        let pl = c.shared_origin(&mut shared, g.storey_pl);
         let ent = c.rooted(
             "IFCCABLESEGMENT",
             "cable",
