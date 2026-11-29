@@ -19,6 +19,7 @@ pub mod dock_fold;
 pub mod ctx_chips;
 pub mod demo;
 pub mod depth_chip;
+pub mod first_frame;
 pub mod found;
 pub mod keys;
 pub mod kit;
@@ -466,6 +467,7 @@ pub struct PanelUi {
     pending: Option<(String, Mode)>,
     last: Option<(String, Mode)>,
     again: bool,
+    first_frame: first_frame::FirstFrame,
     pub consent: Option<String>,
     pub consent_snapshots: bool,
     pub local_wait: bool,
@@ -1043,6 +1045,7 @@ impl PanelUi {
         self.trim_log();
         self.chat_dirty = true;
         self.journal = ddc_ai::TaskJournal::new(&text);
+        self.first_frame.turn_started(first_frame::pose_of(&app.view.camera));
         self.last = Some((text.clone(), mode));
         self.pending = Some((text, mode));
         self.retry.reset();
@@ -1863,6 +1866,12 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         .or_else(|| facts.agents.first().map(|a| &a.plan))
         .filter(|_| st.visible() && st.preview_on)
         .map(|p| p.preview.clone());
+    let first = shown.as_ref().and_then(|p| first_frame::whole(p));
+    if st.first_frame.want(shown.is_some(), first_frame::pose_of(&app.view.camera)) {
+        if let Some((b, level)) = first {
+            zoom(app, &b, level);
+        }
+    }
     preview::publish(shown, dark);
     preview::set_before(crate::ai::ghost::read_before(ctx, preview::rev() != 0));
 
