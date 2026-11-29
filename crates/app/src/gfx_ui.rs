@@ -429,6 +429,13 @@ pub fn apply_cli(a: &mut EditorApp, argv: &[String]) {
     }
 }
 
+/// A style chosen on the command line stays over the one saved in the project.
+pub fn pin_style(a: &mut EditorApp, s: VisualStyle) {
+    a.view.nav.style = s;
+    a.view.gfx.saved_style = s;
+    a.view.gfx.loaded_for = Some(a.ed.project.work_path().map(Path::to_path_buf));
+}
+
 pub fn style_icon(s: VisualStyle) -> &'static str {
     match s {
         VisualStyle::ShadedEdges => "style-shaded",

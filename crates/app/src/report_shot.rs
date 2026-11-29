@@ -9,8 +9,9 @@ use crate::headless_file::{FileArgs, Loaded};
 use crate::shell::EditorApp;
 use crate::shot;
 use ddc_geom::v2;
-use ddc_model::SectionSpec;
-use ddc_render::{Aabb, OrbitCamera};
+use ddc_model::{SectionSpec, ViewKind};
+use ddc_render::glam::Vec3;
+use ddc_render::{Aabb, OrbitCamera, VisualStyle};
 use egui::{self, Color32};
 use crate::RenderState;
 use serde_json::{json, Value};
@@ -36,6 +37,8 @@ pub enum Shot {
     Plan,
     View3d,
     Section,
+    /// `--view section:N` / `elevation:S`: a section or elevation view the project has.
+    Named,
 }
 
 impl Shot {
@@ -44,13 +47,78 @@ impl Shot {
             Shot::Plan => "plan",
             Shot::View3d => "3d",
             Shot::Section => "section",
+            Shot::Named => "view",
         }
     }
+}
+
+/// `section:N` or `elevation:S` split into the kind of view and its key; plain views are none.
+pub fn named_view(v: &str) -> Option<(ViewKind, &str)> {
+    let (kind, key) = v.split_once(':')?;
+    let k = match kind {
+        "section" => ViewKind::Section,
+        "elevation" => ViewKind::Elevation,
+        _ => return None,
+    };
+    Some((k, key.trim()))
+}
+
+/// A `--view` value: one of [`VIEWS`], `section:N` or `elevation:S`.
+pub fn valid_view(v: &str) -> bool {
+    VIEWS.contains(&v) || named_view(v).is_some_and(|(_, key)| !key.is_empty())
+}
+
+/// The view `key` names among `list` (id, name): its number from 1, a compass side letter
+/// (N, S, E, W) or its name.
+pub fn pick_view(list: &[(i64, String)], key: &str) -> Option<i64> {
+    if let Ok(n) = key.parse::<usize>() {
+        return list.get(n.checked_sub(1)?).map(|x| x.0);
+    }
+    let side = ["N", "S", "E", "W"]
+        .iter()
+        .zip(ddc_model::COMPASS)
+        .find(|(c, _)| c.eq_ignore_ascii_case(key))
+        .map(|(_, n)| n);
+    match side {
+        Some(n) => list.iter().find(|x| x.1 == n).map(|x| x.0),
+        None => list.iter().find(|x| x.1.eq_ignore_ascii_case(key)).map(|x| x.0),
+    }
+}
+
+/// Opens the view `--view section:N` / `elevation:S` names; plain views change nothing. A view
+/// the project does not have is an error; `create` first adds the four compass elevations when
+/// an elevation is asked for and the project has none by that name.
+pub fn open_named(app: &mut EditorApp, v: &str, create: bool) -> Result<(), String> {
+    let Some((kind, key)) = named_view(v) else { return Ok(()) };
+    let list = |app: &EditorApp| -> Vec<(i64, String)> {
+        app.ed.views.iter().filter(|(_, s)| s.kind == kind).map(|(i, s)| (*i, s.name.clone())).collect()
+    };
+    let mut views = list(app);
+    let mut id = pick_view(&views, key);
+    if id.is_none() && create && kind == ViewKind::Elevation {
+        app.ed.add_compass();
+        app.ed.status = None;
+        app.ed.status_sev = None;
+        views = list(app);
+        id = pick_view(&views, key);
+    }
+    let id = id.ok_or_else(|| {
+        let what = if kind == ViewKind::Section { "section" } else { "elevation" };
+        let have = if views.is_empty() {
+            "none".to_string()
+        } else {
+            views.iter().map(|x| x.1.as_str()).collect::<Vec<_>>().join(", ")
+        };
+        format!("--view {v}: no such {what} view; the project has: {have}")
+    })?;
+    app.open_view(id);
+    Ok(())
 }
 
 /// The images one `--view` value asks for, in painting order.
 pub fn shots(view: &str) -> &'static [Shot] {
     match view {
+        v if named_view(v).is_some() => &[Shot::Named],
         "3d" => &[Shot::View3d],
         "section" => &[Shot::Section],
         "both" => &[Shot::Plan, Shot::View3d],
@@ -73,12 +141,192 @@ pub fn out_path(out: &Path, view: &str, s: Shot) -> PathBuf {
 }
 
 thread_local! {
-    static PAPER: Cell<bool> = const { Cell::new(false) };
+    static PAPER: Cell<Option<Color32>> = const { Cell::new(None) };
 }
 
-/// The 3D ground while a report image is painted on this thread: plain white.
+/// The 3D ground while a report image is painted on this thread: white unless `--bg` says else.
 pub fn paper() -> Option<Color32> {
-    PAPER.with(Cell::get).then_some(Color32::WHITE) // design-lint: data (report paper is white in both modes)
+    PAPER.with(Cell::get)
+}
+
+/// `--bg`: what the 3D view is painted on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bg {
+    White,
+    /// Painted on white and on black, the alpha worked out from the two.
+    Transparent,
+    Rgb([u8; 3]),
+}
+
+impl Bg {
+    pub fn parse(s: &str) -> Result<Bg, String> {
+        let bad = || format!("--bg {s}: expected white, transparent or #rrggbb");
+        match s.to_ascii_lowercase().as_str() {
+            "white" => Ok(Bg::White),
+            "transparent" => Ok(Bg::Transparent),
+            h => {
+                let h = h.strip_prefix('#').ok_or_else(bad)?;
+                let v = match h.len() {
+                    3 => h.chars().flat_map(|c| [c, c]).collect::<String>(),
+                    6 => h.to_string(),
+                    _ => return Err(bad()),
+                };
+                let n = u32::from_str_radix(&v, 16).map_err(|_| bad())?;
+                Ok(Bg::Rgb([(n >> 16) as u8, (n >> 8) as u8, n as u8]))
+            }
+        }
+    }
+
+    fn paper(self) -> Color32 {
+        match self {
+            Bg::Rgb([r, g, b]) => Color32::from_rgb(r, g, b),
+            _ => Color32::WHITE, // design-lint: data (report paper)
+        }
+    }
+}
+
+/// How the 3D still of `--file --screenshot` is posed and painted.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Look {
+    pub style: Option<VisualStyle>,
+    pub bg: Option<Bg>,
+    /// `--camera EX,EY,EZ[:TX,TY,TZ]`: the eye and the target in model metres.
+    pub camera: Option<([f64; 3], Option<[f64; 3]>)>,
+    /// `--turntable N`: N frames of one turn around the model.
+    pub turntable: Option<u32>,
+    /// `--supersample N`: painted N times larger each way and averaged down (1 is off).
+    pub supersample: u32,
+}
+
+fn xyz(t: &str) -> Option<[f64; 3]> {
+    let v: Vec<f64> = t.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
+    <[f64; 3]>::try_from(v).ok().filter(|p| p.iter().all(|c| c.is_finite()))
+}
+
+impl Look {
+    /// The look flags of the command line; `get` reads the value of a flag.
+    pub fn from_args(get: &dyn Fn(&str) -> Result<Option<String>, String>) -> Result<Look, String> {
+        let style = match get("--style")? {
+            None => None,
+            Some(k) => Some(VisualStyle::parse(&k).ok_or_else(|| {
+                let all: Vec<&str> = VisualStyle::ALL.iter().map(|v| v.key()).collect();
+                format!("--style {k}: expected one of {}", all.join(", "))
+            })?),
+        };
+        let bg = get("--bg")?.map(|b| Bg::parse(&b)).transpose()?;
+        let camera = match get("--camera")? {
+            None => None,
+            Some(c) => {
+                let bad = || format!("--camera {c}: expected EX,EY,EZ or EX,EY,EZ:TX,TY,TZ in metres");
+                let (e, t) = c.split_once(':').map_or((c.as_str(), None), |(e, t)| (e, Some(t)));
+                let eye = xyz(e).ok_or_else(bad)?;
+                let target = t.map(|t| xyz(t).ok_or_else(bad)).transpose()?;
+                Some((eye, target))
+            }
+        };
+        let turntable = match get("--turntable")? {
+            None => None,
+            Some(n) => Some(
+                n.parse::<u32>()
+                    .ok()
+                    .filter(|n| (2..=720).contains(n))
+                    .ok_or_else(|| format!("--turntable {n}: expected a whole number of frames from 2 to 720"))?,
+            ),
+        };
+        let supersample = match get("--supersample")? {
+            None => 1,
+            Some(n) => n
+                .parse::<u32>()
+                .ok()
+                .filter(|n| (1..=4).contains(n))
+                .ok_or_else(|| format!("--supersample {n}: expected 1 to 4"))?,
+        };
+        Ok(Look { style, bg, camera, turntable, supersample })
+    }
+
+    /// The flags that only the 3D view takes must not be dropped quietly by another `--view`.
+    pub fn check(&self, view: &str) -> Result<(), String> {
+        if shots(view).contains(&Shot::View3d) {
+            return Ok(());
+        }
+        for (set, flag) in [
+            (self.style.is_some(), "--style"),
+            (self.bg.is_some(), "--bg"),
+            (self.camera.is_some(), "--camera"),
+            (self.turntable.is_some(), "--turntable"),
+        ] {
+            if set {
+                return Err(format!("{flag} applies to the 3D view; --view {view} does not show it"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// `src` of `dim`, each `s` by `s` block averaged into one pixel.
+fn downscale(src: &[u8], dim: (u32, u32), s: u32) -> Vec<u8> {
+    if s <= 1 {
+        return src.to_vec();
+    }
+    let (w, h) = (dim.0 / s, dim.1 / s);
+    let mut out = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let mut acc = [0u32; 4];
+            for (dy, dx) in (0..s).flat_map(|dy| (0..s).map(move |dx| (dy, dx))) {
+                let i = (((y * s + dy) * dim.0 + x * s + dx) * 4) as usize;
+                for c in 0..4 {
+                    acc[c] += u32::from(src[i + c]);
+                }
+            }
+            out.extend(acc.map(|a| ((a + s * s / 2) / (s * s)) as u8));
+        }
+    }
+    out
+}
+
+/// Coverage from the two paintings above which a pixel is taken as fully solid.
+const SOLID_ALPHA: f32 = 0.84;
+
+/// One image from the same view painted on white and on black: where the two differ the
+/// pixel is partly see-through, and its colour is taken from the black one.
+fn matte(on_white: &[u8], on_black: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(on_white.len());
+    for (w, b) in on_white.chunks_exact(4).zip(on_black.chunks_exact(4)) {
+        let diff: i32 = (0..3).map(|c| i32::from(w[c]) - i32::from(b[c])).sum();
+        let raw = (1.0 - diff as f32 / 765.0).clamp(0.0, 1.0);
+        // haze and ambient light follow the background a little: a surface that differs by
+        // less than this between the two paintings is solid, not see-through
+        let a = if raw >= SOLID_ALPHA { 1.0 } else { raw };
+        if a < 0.004 {
+            out.extend([0, 0, 0, 0]);
+        } else {
+            out.extend((0..3).map(|c| (f32::from(b[c]) / raw.max(0.004)).round().clamp(0.0, 255.0) as u8));
+            out.push((a * 255.0).round() as u8);
+        }
+    }
+    out
+}
+
+/// The orbit camera looking from `eye` at `target` (scene metres).
+fn aim(cam: &mut OrbitCamera, eye: Vec3, target: Vec3) {
+    let d = eye - target;
+    let len = d.length().max(0.05);
+    cam.target = target;
+    cam.distance = len;
+    cam.yaw = d.y.atan2(d.x);
+    cam.pitch = (d.z / len).clamp(-1.0, 1.0).asin();
+}
+
+/// The 3D camera of a shot: `--camera` or the south-west 3/4 view, turned by `turn` radians.
+fn camera_for(look: &Look, b: &Aabb, aspect: f32, elevation: f64, turn: f32) -> OrbitCamera {
+    let mut c = camera_sw(b, aspect);
+    if let Some((eye, target)) = look.camera {
+        let scene = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, (p[2] - elevation) as f32);
+        aim(&mut c, scene(eye), target.map_or((b.min + b.max) * 0.5, scene));
+    }
+    c.yaw += turn;
+    c
 }
 
 /// The plan level: `pick` is a level name or a storey number counted from the ground floor
@@ -151,9 +399,10 @@ pub fn luma_spread(rgba: &[u8]) -> f64 {
     (s2 / n - m * m).max(0.0).sqrt()
 }
 
-/// `src` (`dim`) centred into `want`: cropped where larger, white where smaller.
+/// `src` (`dim`) centred into `want`: cropped where larger, where smaller the edge pixels are
+/// repeated (the margin continues the view's own background, whatever `--bg` made it).
 fn fit_into(src: &[u8], dim: (u32, u32), want: (u32, u32)) -> Vec<u8> {
-    if dim == want {
+    if dim == want || dim.0 == 0 || dim.1 == 0 {
         return src.to_vec();
     }
     let mut out = vec![255u8; (want.0 * want.1 * 4) as usize];
@@ -162,15 +411,9 @@ fn fit_into(src: &[u8], dim: (u32, u32), want: (u32, u32)) -> Vec<u8> {
         (dim.1 as i64 - want.1 as i64) / 2,
     );
     for y in 0..want.1 as i64 {
-        let sy = y + dy;
-        if sy < 0 || sy >= dim.1 as i64 {
-            continue;
-        }
+        let sy = (y + dy).clamp(0, dim.1 as i64 - 1);
         for x in 0..want.0 as i64 {
-            let sx = x + dx;
-            if sx < 0 || sx >= dim.0 as i64 {
-                continue;
-            }
+            let sx = (x + dx).clamp(0, dim.0 as i64 - 1);
             let s = ((sy * dim.0 as i64 + sx) * 4) as usize;
             let d = ((y * want.0 as i64 + x) * 4) as usize;
             out[d..d + 4].copy_from_slice(&src[s..s + 4]);
@@ -294,10 +537,20 @@ fn paint_one(
     rs: &RenderState,
     app: &mut EditorApp,
     s: Shot,
-    size: (u32, u32),
+    fa: &FileArgs,
     level: i64,
+    turn: f32,
     info: &mut serde_json::Map<String, Value>,
 ) -> Result<Timed, String> {
+    let size = fa.size;
+    let ss = fa.look.supersample.max(1);
+    let big = (size.0 * ss, size.1 * ss);
+    let grab = |t: Result<Timed, String>| {
+        t.map(|mut t| {
+            t.rgba = downscale(&t.rgba, big, ss);
+            t
+        })
+    };
     match s {
         Shot::Plan => {
             app.section = None;
@@ -305,22 +558,43 @@ fn paint_one(
             app.ed.set_level(level);
             let name = app.ed.levels().into_iter().find(|l| l.0 == level).map(|l| l.1);
             info.insert("plan_level".into(), json!(name));
-            capture(rs, app, size, &mut |app, r| {
+            grab(capture(rs, app, big, &mut |app, r| {
                 app.plan.fit_in(&app.ed, r.size());
-            })
+            }))
         }
         Shot::View3d => {
             app.section = None;
             app.view3d = true;
-            PAPER.with(|p| p.set(true));
-            let r = capture(rs, app, size, &mut |app, r| {
-                let aspect = r.width() / r.height().max(1.0);
-                if let Some(b) = app.scene.bounds {
-                    app.view.camera = camera_sw(&b, aspect);
-                }
-            });
-            PAPER.with(|p| p.set(false));
-            r
+            if let Some(st) = fa.look.style {
+                crate::gfx_ui::pin_style(app, st);
+            }
+            let look = &fa.look;
+            let elevation = app.ed.elevation;
+            let mut go = |paper: Color32| {
+                PAPER.with(|p| p.set(Some(paper)));
+                let r = capture(rs, app, big, &mut |app, r| {
+                    let aspect = r.width() / r.height().max(1.0);
+                    if let Some(b) = app.scene.bounds {
+                        app.view.camera = camera_for(look, &b, aspect, elevation, turn);
+                    }
+                });
+                PAPER.with(|p| p.set(None));
+                grab(r)
+            };
+            let bg = look.bg.unwrap_or(Bg::White);
+            if bg == Bg::Transparent {
+                let (white, black) = (go(Color32::WHITE)?, go(Color32::BLACK)?);
+                let rgba = matte(&white.rgba, &black.rgba);
+                Ok(Timed { rgba, ..white })
+            } else {
+                go(bg.paper())
+            }
+        }
+        Shot::Named => {
+            app.view3d = false;
+            open_named(app, &fa.view, true)?;
+            app.sview.refit();
+            grab(capture(rs, app, big, &mut |_, _| {}))
         }
         Shot::Section => {
             let bb = app
@@ -339,7 +613,7 @@ fn paint_one(
                 "section".into(),
                 json!({"name": spec.name, "a": [spec.a.0, spec.a.1], "b": [spec.b.0, spec.b.1], "depth": spec.depth}),
             );
-            capture(rs, app, size, &mut |_, _| {})
+            grab(capture(rs, app, big, &mut |_, _| {}))
         }
     }
 }
@@ -351,6 +625,13 @@ pub fn section_skip(plan_bbox: Option<[f64; 4]>) -> Option<Value> {
         Some(_) => None,
         None => Some(json!({"step": "--view section", "why": "nothing to cut: the project has no elements"})),
     }
+}
+
+/// `<stem>_007.png` for frame 7 of a turntable written for `out`; wide enough for `n` frames.
+pub fn turn_path(out: &Path, f: u32, n: u32) -> PathBuf {
+    let stem = out.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let w = (n - 1).to_string().len().max(3);
+    out.with_file_name(format!("{stem}_{f:0w$}.png"))
 }
 
 /// The images `fa.view` asks for, written next to `--screenshot`; returns the report's
@@ -378,17 +659,23 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
                 continue;
             }
         }
-        let path = out_path(&out, &fa.view, s);
-        let t = paint_one(rs, &mut app, s, fa.size, level, &mut info)?;
-        shot::save_png(&path, fa.size, &t.rgba)?;
-        pngs.push(path.display().to_string());
+        // a turntable is a numbered set of 3D frames; every other image is one file
+        let turns = fa.look.turntable.filter(|_| s == Shot::View3d).unwrap_or(0);
         let k = match s {
             Shot::Plan => "plan",
             Shot::View3d => "view3d",
             Shot::Section => "section",
+            Shot::Named => "view",
         };
-        timing.insert(format!("{k}_frame_ms"), json!(t.steady_ms));
-        timing.insert(format!("{k}_first_ms"), json!(t.first_ms));
+        for f in 0..turns.max(1) {
+            let path = if turns > 0 { turn_path(&out_path(&out, &fa.view, s), f, turns) } else { out_path(&out, &fa.view, s) };
+            let turn = std::f32::consts::TAU * f as f32 / turns.max(1) as f32;
+            let t = paint_one(rs, &mut app, s, fa, level, turn, &mut info)?;
+            shot::save_png(&path, fa.size, &t.rgba)?;
+            pngs.push(path.display().to_string());
+            timing.insert(format!("{k}_frame_ms"), json!(t.steady_ms));
+            timing.insert(format!("{k}_first_ms"), json!(t.first_ms));
+        }
     }
     let mut v = json!({
         "size": [fa.size.0, fa.size.1], "png": pngs,
@@ -417,6 +704,90 @@ mod tests {
         assert_eq!(out_path(out, "all", Shot::Section), Path::new("d/o_section.png"));
         assert_eq!(out_path(out, "both", Shot::View3d), Path::new("d/o_3d.png"));
         assert_eq!(out_path(out, "section", Shot::Section), Path::new("d/o.png"));
+    }
+
+    #[test]
+    fn a_smaller_canvas_is_padded_with_its_own_edge_not_white() {
+        // 1x2 black canvas into 3x4: the margin repeats black, nothing turns white
+        let src = [0u8, 0, 0, 255, 0, 0, 0, 255];
+        let out = fit_into(&src, (1, 2), (3, 4));
+        assert!(out.chunks_exact(4).all(|p| p == [0, 0, 0, 255]), "{out:?}");
+        assert_eq!(fit_into(&src, (1, 2), (1, 2)), src.to_vec());
+    }
+
+    #[test]
+    fn named_views_are_found_or_refused() {
+        assert!(valid_view("section:1") && valid_view("elevation:S") && valid_view("3d"));
+        assert!(!valid_view("elevation:") && !valid_view("roof:1") && !valid_view("sections"));
+        assert_eq!(shots("elevation:S"), &[Shot::Named]);
+        let list = vec![(7, "A-A".to_string()), (8, "North".to_string()), (9, "South".to_string())];
+        assert_eq!(pick_view(&list, "1"), Some(7));
+        assert_eq!(pick_view(&list, "S"), Some(9));
+        assert_eq!(pick_view(&list, "south"), Some(9));
+        assert_eq!(pick_view(&list, "a-a"), Some(7));
+        assert_eq!((pick_view(&list, "0"), pick_view(&list, "4"), pick_view(&list, "E")), (None, None, None));
+    }
+
+    #[test]
+    fn a_missing_view_is_an_error_not_the_plan() {
+        let mut app = EditorApp::new(small_project(), None, String::new());
+        let e = open_named(&mut app, "section:3", false).unwrap_err();
+        assert!(e.contains("--view section:3") && e.contains("no such section"), "{e}");
+        let e = open_named(&mut app, "elevation:S", false).unwrap_err();
+        assert!(e.contains("no such elevation"), "{e}");
+        assert!(open_named(&mut app, "elevation:S", true).is_ok(), "the elevations are made for a file shot");
+        assert!(open_named(&mut app, "plan", false).is_ok());
+    }
+
+    #[test]
+    fn look_flags_parse_and_refuse() {
+        let args = |v: &[(&str, &str)]| {
+            let v: Vec<(String, String)> = v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+            Look::from_args(&move |f: &str| Ok(v.iter().find(|x| x.0 == f).map(|x| x.1.clone())))
+        };
+        let l = args(&[("--camera", "10,-20,8:0,0,3"), ("--turntable", "36"), ("--supersample", "2"), ("--bg", "#fff"), ("--style", "xray")]).unwrap();
+        assert_eq!(l.camera, Some(([10.0, -20.0, 8.0], Some([0.0, 0.0, 3.0]))));
+        assert_eq!((l.turntable, l.supersample, l.bg), (Some(36), 2, Some(Bg::Rgb([255, 255, 255]))));
+        assert_eq!(l.style, Some(VisualStyle::XRay));
+        assert_eq!(args(&[]).unwrap(), Look { supersample: 1, ..Look::default() });
+        for bad in [("--camera", "1,2"), ("--turntable", "1"), ("--supersample", "9"), ("--bg", "red"), ("--style", "nope")] {
+            assert!(args(&[bad]).unwrap_err().contains(bad.0), "{bad:?}");
+        }
+        assert_eq!(Bg::parse("Transparent"), Ok(Bg::Transparent));
+        let cam = args(&[("--camera", "1,2,3")]).unwrap();
+        assert!(cam.check("plan").unwrap_err().contains("--camera"));
+        assert!(cam.check("both").is_ok() && Look::default().check("plan").is_ok());
+    }
+
+    #[test]
+    fn supersampling_averages_and_a_matte_finds_the_alpha() {
+        // 2x2 block of black and white pixels averages to grey
+        let px: Vec<u8> = [[0, 0, 0, 255], [255, 255, 255, 255], [255, 255, 255, 255], [0, 0, 0, 255]].concat();
+        assert_eq!(downscale(&px, (2, 2), 2), vec![128, 128, 128, 255]);
+        assert_eq!(downscale(&px, (2, 2), 1), px);
+        // opaque red, a half see-through red, and empty
+        let white = [255, 0, 0, 255, 255, 128, 128, 255, 255, 255, 255, 255];
+        let black = [255, 0, 0, 255, 128, 0, 0, 255, 0, 0, 0, 255];
+        let m = matte(&white, &black);
+        assert_eq!(&m[0..4], &[255, 0, 0, 255]);
+        assert!(m[7] > 120 && m[7] < 135 && m[4] == 255, "{m:?}");
+        assert_eq!(&m[8..12], &[0, 0, 0, 0]);
+        // a lit wall that haze tints by a few levels between the two paintings stays solid
+        let m = matte(&[191, 188, 184, 255], &[182, 180, 176, 255]);
+        assert_eq!(m[3], 255, "{m:?}");
+        assert!(m[0] >= 182 && m[0] <= 195);
+    }
+
+    #[test]
+    fn a_turntable_is_numbered_and_the_camera_turns() {
+        assert_eq!(turn_path(Path::new("d/o.png"), 7, 36), Path::new("d/o_007.png"));
+        assert_eq!(turn_path(Path::new("o.png"), 7, 2000), Path::new("o_0007.png"));
+        let b = Aabb { min: Vec3::new(0.0, 0.0, 0.0), max: Vec3::new(10.0, 10.0, 6.0) };
+        let look = Look { camera: Some(([30.0, 5.0, 5.0], Some([5.0, 5.0, 3.0]))), ..Look::default() };
+        let c = camera_for(&look, &b, 1.5, 1.0, 0.0);
+        assert!((c.eye() - Vec3::new(30.0, 5.0, 4.0)).length() < 1e-3 && (c.target - Vec3::new(5.0, 5.0, 2.0)).length() < 1e-4);
+        let t = camera_for(&look, &b, 1.5, 1.0, 1.0);
+        assert!((t.yaw - c.yaw - 1.0).abs() < 1e-6 && (t.distance - c.distance).abs() < 1e-6);
     }
 
     #[test]

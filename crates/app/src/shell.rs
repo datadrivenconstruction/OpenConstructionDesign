@@ -1274,7 +1274,13 @@ impl EditorApp {
 
         let s = &mut self.sh;
         let bottom = d.row + self.chrome.tasks.window_h;
-        let clicked = widgets::toasts::show(ctx, &s.theme, &s.cat, &mut s.toasts, bottom);
+        // toasts are notes to the person at the screen, never part of a picture
+        let clicked = if crate::ai::render_off::capturing() {
+            s.toasts.live.clear();
+            None
+        } else {
+            widgets::toasts::show(ctx, &s.theme, &s.cat, &mut s.toasts, bottom)
+        };
         let entry = s.toasts.fired_entry.take();
         match clicked.as_deref() {
             Some(ddc_ui::notify::HISTORY_CMD) => status_bar::open_messages(ctx),
@@ -2074,6 +2080,19 @@ mod tests {
             ..Default::default()
         };
         let _ = ctx.run(input, |c| a.ui(c, None));
+    }
+
+    #[test]
+    fn toasts_are_not_kept_or_drawn_into_a_capture() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        a.sh.toasts.push(ddc_ui::notify::Level::Info, "a note", None);
+        frame(&mut a, &ctx, 1.0, vec![]);
+        assert!(!a.sh.toasts.live.is_empty(), "a toast shows on screen");
+        let _on = crate::ai::render_off::CaptureGuard::on();
+        frame(&mut a, &ctx, 2.0, vec![]);
+        assert!(a.sh.toasts.live.is_empty(), "and is gone from a picture");
     }
 
     fn letter(k: egui::Key) -> egui::Event {

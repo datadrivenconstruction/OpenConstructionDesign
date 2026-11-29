@@ -414,6 +414,10 @@ fn strip_ui(
 
 /// The strip: first problem file, the rest as a count.
 fn strip(a: &mut EditorApp, ctx: &egui::Context) {
+    // a picture of the model is not a note to the person at the screen
+    if crate::ai::render_off::capturing() {
+        return;
+    }
     let Some((source, item)) = a
         .src
         .watch
@@ -710,6 +714,23 @@ mod tests {
 
     fn changed() -> Item {
         Item::Changed { path: PathBuf::from("a.ifc"), stamp: FileStamp { hash: "h1".into(), ..Default::default() } }
+    }
+
+    #[test]
+    fn the_strip_is_not_drawn_into_a_capture() {
+        let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, String::new());
+        app.src.watch.items.insert("ifc:A".into(), Item::Missing);
+        let drawn = |app: &mut EditorApp| {
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            for _ in 0..2 {
+                ctx.run(egui::RawInput::default(), |c| strip(app, c));
+            }
+            ctx.memory(|m| m.area_rect(egui::Id::new("src_watch_strip")).is_some())
+        };
+        assert!(drawn(&mut app), "the strip shows on screen");
+        let _on = crate::ai::render_off::CaptureGuard::on();
+        assert!(!drawn(&mut app), "and not in a picture");
     }
 
     #[test]

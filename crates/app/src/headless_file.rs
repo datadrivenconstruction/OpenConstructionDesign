@@ -42,7 +42,16 @@ ddc-app --file <path> [options]     run on a real file without a window
                         plan; both also writes <out>_3d.png, all also <out>_3d.png and
                         <out>_section.png), --size WxH (default 1600x1000).
                         plan: the ground floor fitted; 3d: perspective from the south-west
-                        on white; section: vertical cut along the long axis at mid-depth
+                        on white; section: vertical cut along the long axis at mid-depth;
+                        section:N or elevation:S (N, S, E, W or a number): that view of the
+                        project (the four elevations are made when it has none)
+  --style <key>         3D look: shaded, shaded_plain, realistic, consistent, hidden_line,
+                        wireframe or xray (default: the style saved in the project)
+  --bg white|transparent|#rrggbb   3D background (default white)
+  --camera EX,EY,EZ[:TX,TY,TZ]   3D eye and target in model metres (default: the whole
+                        model from the south-west)
+  --turntable <n>       n frames of one turn around the model, <out>_000.png ... (3D)
+  --supersample <1-4>   paint that many times larger each way and average down
   --level <n|name>      plan level: storey from the ground floor (0, 1, -1…) or a name
   --press <command-id>  (windowed --screenshot, not with --file) run a command, e.g.
                         file.import, before the capture; unknown id exits 1. Native file
@@ -124,6 +133,8 @@ pub struct FileArgs {
     pub screenshot: Option<PathBuf>,
     pub view: String,
     pub size: (u32, u32),
+    /// `--style`, `--bg`, `--camera`, `--turntable`, `--supersample` of the 3D still.
+    pub look: crate::report_shot::Look,
     /// `--level`: the plan level of the screenshot (`report_shot::plan_level`).
     pub level: Option<String>,
     pub underlay: Option<PathBuf>,
@@ -200,9 +211,13 @@ pub fn parse(argv: &[String]) -> Result<Option<FileArgs>, String> {
         ),
     };
     let view = get("--view")?.unwrap_or_else(|| "plan".into());
-    if !crate::report_shot::VIEWS.contains(&view.as_str()) {
-        return Err(format!("--view {view}: expected plan, 3d, section, both or all"));
+    if !crate::report_shot::valid_view(&view) {
+        return Err(format!(
+            "--view {view}: expected plan, 3d, section, both, all, section:N or elevation:S"
+        ));
     }
+    let look = crate::report_shot::Look::from_args(&get)?;
+    look.check(&view)?;
     let size = match get("--size")? {
         None => crate::report_shot::SIZE,
         Some(s) => s
@@ -223,6 +238,7 @@ pub fn parse(argv: &[String]) -> Result<Option<FileArgs>, String> {
         screenshot: path(get("--screenshot")?),
         view,
         size,
+        look,
         level: get("--level")?,
         underlay: path(get("--underlay")?),
         save: path(get("--save")?),

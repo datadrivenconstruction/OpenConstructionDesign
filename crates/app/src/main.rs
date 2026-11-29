@@ -1036,41 +1036,6 @@ fn draw_section_scene(ed: &mut Editor) -> Result<(), String> {
     Ok(())
 }
 
-/// `--view section:N` / `elevation:S`: open that view in the shot.
-fn open_shot_view(app: &mut EditorApp, v: &str) {
-    let Some((kind, key)) = v.split_once(':') else {
-        return;
-    };
-    let k = match kind {
-        "section" => ddc_model::ViewKind::Section,
-        "elevation" => ddc_model::ViewKind::Elevation,
-        _ => return,
-    };
-    let list: Vec<(i64, String)> = app
-        .ed
-        .views
-        .iter()
-        .filter(|(_, s)| s.kind == k)
-        .map(|(i, s)| (*i, s.name.clone()))
-        .collect();
-    let by_side = ["N", "S", "E", "W"]
-        .iter()
-        .zip(ddc_model::COMPASS)
-        .find(|(c, _)| c.eq_ignore_ascii_case(key))
-        .map(|(_, n)| n);
-    let id = match (key.parse::<usize>(), by_side) {
-        (Ok(n), _) => list.get(n.saturating_sub(1)).map(|x| x.0),
-        (_, Some(n)) => list.iter().find(|x| x.1 == n).map(|x| x.0),
-        _ => list
-            .iter()
-            .find(|x| x.1.eq_ignore_ascii_case(key))
-            .map(|x| x.0),
-    };
-    if let Some(id) = id {
-        app.open_view(id);
-    }
-}
-
 /// Render one window frame offscreen and save it as PNG.
 fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
     ddc_app::shot_press::set_screenshot_mode(true);
@@ -1181,7 +1146,11 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
         Some(n) => app.open_onboarding(n),
         None => app.chrome.onboard.quiet = true,
     }
-    open_shot_view(&mut app, &a.view);
+    // a section or elevation the project does not have is a usage error, not a plan
+    if let Err(e) = ddc_app::report_shot::open_named(&mut app, &a.view, false) {
+        eprintln!("error: {e}");
+        std::process::exit(2);
+    }
     if let Some(dir) = &a.reveal_out {
         // a show that cannot be written is a usage outcome (exit 2), like a bad argument
         let n = ddc_app::reveal::camera_arg(&argv)
