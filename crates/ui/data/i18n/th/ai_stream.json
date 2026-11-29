@@ -14,5 +14,66 @@
  "ai.stream.writing": "โมเดลกำลังเขียน {n} โทเค็น",
  "ai.stream.rate": "{n} โทเค็น/วินาที",
  "ai.stream.building": "กำลังสร้างฉบับร่างที่นี่: {done} จาก {total}",
- "ai.stream.incomplete": "ฉบับร่างไม่สมบูรณ์ ยังไม่มีอะไรถูกนำไปใช้กับโมเดล"
+ "ai.stream.incomplete": "ฉบับร่างไม่สมบูรณ์ ยังไม่มีอะไรถูกนำไปใช้กับโมเดล",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# องค์ประกอบ",
+  "other": "# องค์ประกอบ"
+ },
+ "ai.stream.made.wall": {
+  "one": "# ผนัง",
+  "other": "# ผนัง"
+ },
+ "ai.stream.made.opening": {
+  "one": "# ช่องเปิด",
+  "other": "# ช่องเปิด"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# ผนังม่านกระจก",
+  "other": "# ผนังม่านกระจก"
+ },
+ "ai.stream.made.slab": {
+  "one": "# แผ่นพื้น",
+  "other": "# แผ่นพื้น"
+ },
+ "ai.stream.made.room": {
+  "one": "# ห้อง",
+  "other": "# ห้อง"
+ },
+ "ai.stream.made.col": {
+  "one": "# เสา",
+  "other": "# เสา"
+ },
+ "ai.stream.made.beam": {
+  "one": "# คาน",
+  "other": "# คาน"
+ },
+ "ai.stream.made.roof": {
+  "one": "# หลังคา",
+  "other": "# หลังคา"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# ฝ้าเพดาน",
+  "other": "# ฝ้าเพดาน"
+ },
+ "ai.stream.made.stair": {
+  "one": "# บันได",
+  "other": "# บันได"
+ },
+ "ai.stream.made.railing": {
+  "one": "# ราวกั้น",
+  "other": "# ราวกั้น"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# แนวระบบ",
+  "other": "# แนวระบบ"
+ },
+ "ai.stream.made.comp": {
+  "one": "# ส่วนประกอบ",
+  "other": "# ส่วนประกอบ"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# เมช",
+  "other": "# เมช"
+ }
 }

@@ -14,5 +14,81 @@
  "ai.stream.writing": "המודל כותב, {n} טוקנים",
  "ai.stream.rate": "{n} טוקנים/שנ׳",
  "ai.stream.building": "הטיוטה נבנית כאן: {done} מתוך {total}",
- "ai.stream.incomplete": "הטיוטה לא שלמה. שום דבר לא הוחל על המודל."
+ "ai.stream.incomplete": "הטיוטה לא שלמה. שום דבר לא הוחל על המודל.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# אלמנט",
+  "two": "# אלמנטים",
+  "other": "# אלמנטים"
+ },
+ "ai.stream.made.wall": {
+  "one": "# קיר",
+  "two": "# קירות",
+  "other": "# קירות"
+ },
+ "ai.stream.made.opening": {
+  "one": "# פתח",
+  "two": "# פתחים",
+  "other": "# פתחים"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# קיר מסך",
+  "two": "# קירות מסך",
+  "other": "# קירות מסך"
+ },
+ "ai.stream.made.slab": {
+  "one": "# לוח רצפה",
+  "two": "# לוחות רצפה",
+  "other": "# לוחות רצפה"
+ },
+ "ai.stream.made.room": {
+  "one": "# חדר",
+  "two": "# חדרים",
+  "other": "# חדרים"
+ },
+ "ai.stream.made.col": {
+  "one": "# עמוד",
+  "two": "# עמודים",
+  "other": "# עמודים"
+ },
+ "ai.stream.made.beam": {
+  "one": "# קורה",
+  "two": "# קורות",
+  "other": "# קורות"
+ },
+ "ai.stream.made.roof": {
+  "one": "# גג",
+  "two": "# גגות",
+  "other": "# גגות"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# תקרה",
+  "two": "# תקרות",
+  "other": "# תקרות"
+ },
+ "ai.stream.made.stair": {
+  "one": "# גרם מדרגות",
+  "two": "# גרמי מדרגות",
+  "other": "# גרמי מדרגות"
+ },
+ "ai.stream.made.railing": {
+  "one": "# מעקה",
+  "two": "# מעקות",
+  "other": "# מעקות"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# קו תשתית",
+  "two": "# קווי תשתית",
+  "other": "# קווי תשתית"
+ },
+ "ai.stream.made.comp": {
+  "one": "# רכיב",
+  "two": "# רכיבים",
+  "other": "# רכיבים"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# רשת תלת-ממדית",
+  "two": "# רשתות תלת-ממדיות",
+  "other": "# רשתות תלת-ממדיות"
+ }
 }

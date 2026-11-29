@@ -14,5 +14,66 @@
  "ai.stream.writing": "Το μοντέλο γράφει, {n} tokens",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "Το προσχέδιο χτίζεται εδώ: {done} από {total}",
- "ai.stream.incomplete": "Το προσχέδιο είναι ημιτελές. Τίποτα δεν εφαρμόστηκε στο μοντέλο."
+ "ai.stream.incomplete": "Το προσχέδιο είναι ημιτελές. Τίποτα δεν εφαρμόστηκε στο μοντέλο.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# στοιχείο",
+  "other": "# στοιχεία"
+ },
+ "ai.stream.made.wall": {
+  "one": "# τοίχος",
+  "other": "# τοίχοι"
+ },
+ "ai.stream.made.opening": {
+  "one": "# άνοιγμα",
+  "other": "# ανοίγματα"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# πρόσοψη κουρτίνας",
+  "other": "# προσόψεις κουρτίνας"
+ },
+ "ai.stream.made.slab": {
+  "one": "# πλάκα",
+  "other": "# πλάκες"
+ },
+ "ai.stream.made.room": {
+  "one": "# χώρος",
+  "other": "# χώροι"
+ },
+ "ai.stream.made.col": {
+  "one": "# υποστύλωμα",
+  "other": "# υποστυλώματα"
+ },
+ "ai.stream.made.beam": {
+  "one": "# δοκός",
+  "other": "# δοκοί"
+ },
+ "ai.stream.made.roof": {
+  "one": "# στέγη",
+  "other": "# στέγες"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# οροφή",
+  "other": "# οροφές"
+ },
+ "ai.stream.made.stair": {
+  "one": "# σκάλα",
+  "other": "# σκάλες"
+ },
+ "ai.stream.made.railing": {
+  "one": "# κιγκλίδωμα",
+  "other": "# κιγκλιδώματα"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# διαδρομή δικτύων",
+  "other": "# διαδρομές δικτύων"
+ },
+ "ai.stream.made.comp": {
+  "one": "# συστατικό",
+  "other": "# συστατικά"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# πλέγμα",
+  "other": "# πλέγματα"
+ }
 }

@@ -14,5 +14,66 @@
  "ai.stream.writing": "Model yazıyor, {n} token",
  "ai.stream.rate": "{n} tok/sn",
  "ai.stream.building": "Taslak burada oluşturuluyor: {done} / {total}",
- "ai.stream.incomplete": "Taslak eksik. Modele hiçbir şey uygulanmadı."
+ "ai.stream.incomplete": "Taslak eksik. Modele hiçbir şey uygulanmadı.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# eleman",
+  "other": "# eleman"
+ },
+ "ai.stream.made.wall": {
+  "one": "# duvar",
+  "other": "# duvar"
+ },
+ "ai.stream.made.opening": {
+  "one": "# açıklık",
+  "other": "# açıklık"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# giydirme cephe",
+  "other": "# giydirme cephe"
+ },
+ "ai.stream.made.slab": {
+  "one": "# döşeme",
+  "other": "# döşeme"
+ },
+ "ai.stream.made.room": {
+  "one": "# oda",
+  "other": "# oda"
+ },
+ "ai.stream.made.col": {
+  "one": "# kolon",
+  "other": "# kolon"
+ },
+ "ai.stream.made.beam": {
+  "one": "# kiriş",
+  "other": "# kiriş"
+ },
+ "ai.stream.made.roof": {
+  "one": "# çatı",
+  "other": "# çatı"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# tavan",
+  "other": "# tavan"
+ },
+ "ai.stream.made.stair": {
+  "one": "# merdiven",
+  "other": "# merdiven"
+ },
+ "ai.stream.made.railing": {
+  "one": "# korkuluk",
+  "other": "# korkuluk"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# tesisat hattı",
+  "other": "# tesisat hattı"
+ },
+ "ai.stream.made.comp": {
+  "one": "# bileşen",
+  "other": "# bileşen"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# mesh",
+  "other": "# mesh"
+ }
 }

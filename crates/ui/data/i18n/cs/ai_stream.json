@@ -14,5 +14,81 @@
  "ai.stream.writing": "Model píše, tokenů: {n}",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "Koncept se tvoří zde: {done} z {total}",
- "ai.stream.incomplete": "Návrh je neúplný. Do modelu nebylo nic použito."
+ "ai.stream.incomplete": "Návrh je neúplný. Do modelu nebylo nic použito.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# prvek",
+  "few": "# prvky",
+  "other": "# prvků"
+ },
+ "ai.stream.made.wall": {
+  "one": "# stěna",
+  "few": "# stěny",
+  "other": "# stěn"
+ },
+ "ai.stream.made.opening": {
+  "one": "# otvor",
+  "few": "# otvory",
+  "other": "# otvorů"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# lehký obvodový plášť",
+  "few": "# lehké obvodové pláště",
+  "other": "# lehkých obvodových plášťů"
+ },
+ "ai.stream.made.slab": {
+  "one": "# deska",
+  "few": "# desky",
+  "other": "# desek"
+ },
+ "ai.stream.made.room": {
+  "one": "# místnost",
+  "few": "# místnosti",
+  "other": "# místností"
+ },
+ "ai.stream.made.col": {
+  "one": "# sloup",
+  "few": "# sloupy",
+  "other": "# sloupů"
+ },
+ "ai.stream.made.beam": {
+  "one": "# nosník",
+  "few": "# nosníky",
+  "other": "# nosníků"
+ },
+ "ai.stream.made.roof": {
+  "one": "# střecha",
+  "few": "# střechy",
+  "other": "# střech"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# podhled",
+  "few": "# podhledy",
+  "other": "# podhledů"
+ },
+ "ai.stream.made.stair": {
+  "one": "# schodiště",
+  "few": "# schodiště",
+  "other": "# schodišť"
+ },
+ "ai.stream.made.railing": {
+  "one": "# zábradlí",
+  "few": "# zábradlí",
+  "other": "# zábradlí"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# instalační trasa",
+  "few": "# instalační trasy",
+  "other": "# instalačních tras"
+ },
+ "ai.stream.made.comp": {
+  "one": "# komponenta",
+  "few": "# komponenty",
+  "other": "# komponent"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# polygonová síť",
+  "few": "# polygonové sítě",
+  "other": "# polygonových sítí"
+ }
 }

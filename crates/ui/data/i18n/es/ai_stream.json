@@ -14,5 +14,66 @@
  "ai.stream.writing": "El modelo está escribiendo, {n} tokens",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "El borrador se construye aquí: {done} de {total}",
- "ai.stream.incomplete": "El borrador está incompleto. No se aplicó nada al modelo."
+ "ai.stream.incomplete": "El borrador está incompleto. No se aplicó nada al modelo.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# elemento",
+  "other": "# elementos"
+ },
+ "ai.stream.made.wall": {
+  "one": "# muro",
+  "other": "# muros"
+ },
+ "ai.stream.made.opening": {
+  "one": "# hueco",
+  "other": "# huecos"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# muro cortina",
+  "other": "# muros cortina"
+ },
+ "ai.stream.made.slab": {
+  "one": "# losa",
+  "other": "# losas"
+ },
+ "ai.stream.made.room": {
+  "one": "# sala",
+  "other": "# salas"
+ },
+ "ai.stream.made.col": {
+  "one": "# pilar",
+  "other": "# pilares"
+ },
+ "ai.stream.made.beam": {
+  "one": "# viga",
+  "other": "# vigas"
+ },
+ "ai.stream.made.roof": {
+  "one": "# cubierta",
+  "other": "# cubiertas"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# techo",
+  "other": "# techos"
+ },
+ "ai.stream.made.stair": {
+  "one": "# escalera",
+  "other": "# escaleras"
+ },
+ "ai.stream.made.railing": {
+  "one": "# barandilla",
+  "other": "# barandillas"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# recorrido de instalaciones",
+  "other": "# recorridos de instalaciones"
+ },
+ "ai.stream.made.comp": {
+  "one": "# componente",
+  "other": "# componentes"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# malla",
+  "other": "# mallas"
+ }
 }

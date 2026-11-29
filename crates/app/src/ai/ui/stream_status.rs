@@ -29,6 +29,8 @@ pub enum Ev {
     Tokens { first: Instant, last: Instant, n: u64 },
     /// This computer builds the draft: `done` of `total` elements.
     Build(Instant, u64, u64),
+    /// A step ended and the draft now creates these elements, by table.
+    Made(Instant, Vec<(String, u32)>),
 }
 
 impl Ev {
@@ -41,7 +43,8 @@ impl Ev {
             | Ev::Heartbeat(t)
             | Ev::Done(t)
             | Ev::Cancel(t)
-            | Ev::Build(t, _, _) => *t,
+            | Ev::Build(t, _, _)
+            | Ev::Made(t, _) => *t,
             Ev::Tokens { last, .. } => *last,
         }
     }
@@ -79,6 +82,8 @@ pub struct StatusRow {
     pub rate: Option<u64>,
     /// The draft is being built here: elements done of all.
     pub build: Option<(u64, u64)>,
+    /// What the draft creates so far, by table, as the last step left it.
+    pub made: Vec<(String, u32)>,
 }
 
 impl StatusRow {
@@ -96,6 +101,7 @@ impl StatusRow {
             written: 0,
             rate: None,
             build: None,
+            made: vec![],
         }
     }
 
@@ -118,7 +124,7 @@ pub fn stream_status(events: &[Ev], now: Instant) -> StatusRow {
     let mut end: Option<Instant> = None;
     for e in &turn[1..] {
         last = last.max(e.at());
-        if !matches!(e, Ev::Build(..)) {
+        if !matches!(e, Ev::Build(..) | Ev::Made(..)) {
             row.build = None;
         }
         match e {
@@ -146,6 +152,7 @@ pub fn stream_status(events: &[Ev], now: Instant) -> StatusRow {
                 }
             }
             Ev::Build(_, done, total) => row.build = Some((*done, *total)),
+            Ev::Made(_, m) => row.made = m.clone(),
             Ev::Done(t) => {
                 end = Some(*t);
                 row.phase = Phase::Idle;
@@ -204,6 +211,9 @@ pub fn push(events: &mut Vec<Ev>, e: Ev) {
     if let Ev::Build(..) = e {
         events.retain(|x| !matches!(x, Ev::Build(..)));
     }
+    if let Ev::Made(..) = e {
+        events.retain(|x| !matches!(x, Ev::Made(..)));
+    }
     if let (Some(last), Ev::Text(_) | Ev::Heartbeat(_)) = (events.last_mut(), &e) {
         if matches!(last, Ev::Text(_) | Ev::Heartbeat(_)) {
             // a heartbeat after text must not turn the phase back to waiting
@@ -223,6 +233,44 @@ fn fmt_count(n: u64) -> String {
         format!("{:.1}k", n as f64 / 1000.0)
     } else {
         n.to_string()
+    }
+}
+
+/// Most kinds named in the live count; the total covers the rest.
+const MADE_KINDS: usize = 3;
+
+/// "12 elements: 3 walls, 2 slabs": the largest kinds first; empty while the draft creates none.
+pub fn made_text(cat: &ddc_ui::i18n::Catalog, made: &[(String, u32)]) -> String {
+    let total: u64 = made.iter().map(|m| u64::from(m.1)).sum();
+    if total == 0 {
+        return String::new();
+    }
+    let mut kinds: Vec<&(String, u32)> = made.iter().filter(|m| m.1 > 0).collect();
+    kinds.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let list: Vec<String> = kinds
+        .iter()
+        .take(MADE_KINDS)
+        .map(|(t, n)| cat.plural(&format!("ai.stream.made.{t}"), u64::from(*n)))
+        .collect();
+    if kinds.len() == 1 {
+        return list.join("");
+    }
+    let total = cat.plural("ai.stream.made.total", total);
+    cat.tf(
+        "ai.stream.made",
+        &[("total", &total), ("list", &list.join(", "))],
+    )
+}
+
+/// The live line with the count of what the draft creates; a stalled or building row stays as is.
+pub fn with_made(line: String, row: &StatusRow, made: &str, sep: &str) -> String {
+    if made.is_empty() || line.is_empty() || row.stalled || row.build.is_some() {
+        return line;
+    }
+    // the count goes before the seconds, which always close the line
+    match line.rfind(sep) {
+        Some(at) => format!("{}{sep}{made}{}", &line[..at], &line[at..]),
+        None => format!("{line}{sep}{made}"),
     }
 }
 
@@ -419,6 +467,43 @@ mod tests {
         let r = stream_status(&v, at(b, 4));
         assert_eq!(r.build, Some((240, 3000)));
         assert_eq!(line(Lang::En, &r), "Building the draft here: 240 of 3000 \u{b7} 4 s");
+    }
+
+    #[test]
+    fn the_live_line_counts_what_the_draft_creates_after_every_step() {
+        let b = Instant::now();
+        let mut v = log(b, &[(0, "start"), (1, "tool"), (2, "end")]);
+        let made = |m: &[(&str, u32)]| m.iter().map(|(t, n)| (t.to_string(), *n)).collect();
+        push(&mut v, Ev::Made(at(b, 2), made(&[("wall", 4)])));
+        let cat = ddc_ui::i18n::Catalog::new(Lang::En);
+        let sep = crate::tr_in(Lang::En, "ai.stream.sep", &[]);
+        let text = |r: &StatusRow| with_made(line(Lang::En, r), r, &made_text(&cat, &r.made), &sep);
+        let r = stream_status(&v, at(b, 3));
+        assert_eq!(text(&r), "Working \u{b7} 1 tool \u{b7} 4 walls \u{b7} 3 s");
+        push(&mut v, Ev::ToolStart(at(b, 4), "create_slabs".into()));
+        push(&mut v, Ev::ToolEnd(at(b, 5)));
+        let all = made(&[("wall", 4), ("slab", 2), ("col", 6), ("beam", 1)]);
+        push(&mut v, Ev::Made(at(b, 5), all));
+        let r = stream_status(&v, at(b, 6));
+        // only the latest count is kept; the largest kinds come first, the total covers the rest
+        assert_eq!(v.iter().filter(|e| matches!(e, Ev::Made(..))).count(), 1);
+        assert_eq!(
+            made_text(&cat, &r.made),
+            "13 elements: 6 columns, 4 walls, 2 slabs"
+        );
+        assert!(text(&r).ends_with("13 elements: 6 columns, 4 walls, 2 slabs \u{b7} 6 s"));
+        let ru = ddc_ui::i18n::Catalog::new(Lang::Ru);
+        assert!(!made_text(&ru, &r.made).contains("ai.stream"));
+        // nothing created yet: the line stays as it was
+        assert_eq!(made_text(&cat, &[]), "");
+        let idle = stream_status(&log(b, &[(0, "start"), (1, "tool")]), at(b, 2));
+        assert_eq!(
+            with_made(line(Lang::En, &idle), &idle, "", &sep),
+            line(Lang::En, &idle)
+        );
+        // a new turn starts from zero
+        push(&mut v, Ev::Start(at(b, 9)));
+        assert!(stream_status(&v, at(b, 10)).made.is_empty());
     }
 
     #[test]

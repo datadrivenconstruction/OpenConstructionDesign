@@ -14,5 +14,81 @@
  "ai.stream.writing": "Model piše, tokena: {n}",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "Nacrt se gradi ovdje: {done} od {total}",
- "ai.stream.incomplete": "Nacrt je nepotpun. Ništa nije primijenjeno na model."
+ "ai.stream.incomplete": "Nacrt je nepotpun. Ništa nije primijenjeno na model.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# element",
+  "few": "# elementa",
+  "other": "# elemenata"
+ },
+ "ai.stream.made.wall": {
+  "one": "# zid",
+  "few": "# zida",
+  "other": "# zidova"
+ },
+ "ai.stream.made.opening": {
+  "one": "# otvor",
+  "few": "# otvora",
+  "other": "# otvora"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# ostakljena fasada",
+  "few": "# ostakljene fasade",
+  "other": "# ostakljenih fasada"
+ },
+ "ai.stream.made.slab": {
+  "one": "# ploča",
+  "few": "# ploče",
+  "other": "# ploča"
+ },
+ "ai.stream.made.room": {
+  "one": "# prostorija",
+  "few": "# prostorije",
+  "other": "# prostorija"
+ },
+ "ai.stream.made.col": {
+  "one": "# stup",
+  "few": "# stupa",
+  "other": "# stupova"
+ },
+ "ai.stream.made.beam": {
+  "one": "# greda",
+  "few": "# grede",
+  "other": "# greda"
+ },
+ "ai.stream.made.roof": {
+  "one": "# krov",
+  "few": "# krova",
+  "other": "# krovova"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# strop",
+  "few": "# stropa",
+  "other": "# stropova"
+ },
+ "ai.stream.made.stair": {
+  "one": "# stubište",
+  "few": "# stubišta",
+  "other": "# stubišta"
+ },
+ "ai.stream.made.railing": {
+  "one": "# ograda",
+  "few": "# ograde",
+  "other": "# ograda"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# instalacijska trasa",
+  "few": "# instalacijske trase",
+  "other": "# instalacijskih trasa"
+ },
+ "ai.stream.made.comp": {
+  "one": "# komponenta",
+  "few": "# komponente",
+  "other": "# komponenti"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# mreža",
+  "few": "# mreže",
+  "other": "# mreža"
+ }
 }

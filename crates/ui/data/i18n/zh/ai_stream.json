@@ -14,5 +14,66 @@
  "ai.stream.writing": "模型正在写入，{n} 个令牌",
  "ai.stream.rate": "{n} 令牌/秒",
  "ai.stream.building": "正在此处构建草稿：{done} / {total}",
- "ai.stream.incomplete": "草稿不完整。未向模型应用任何内容。"
+ "ai.stream.incomplete": "草稿不完整。未向模型应用任何内容。",
+ "ai.stream.made": "{total}：{list}",
+ "ai.stream.made.total": {
+  "other": "元素 #",
+  "one": "元素 #"
+ },
+ "ai.stream.made.wall": {
+  "other": "墙 #",
+  "one": "墙 #"
+ },
+ "ai.stream.made.opening": {
+  "other": "洞口 #",
+  "one": "洞口 #"
+ },
+ "ai.stream.made.curtain_wall": {
+  "other": "幕墙 #",
+  "one": "幕墙 #"
+ },
+ "ai.stream.made.slab": {
+  "other": "楼板 #",
+  "one": "楼板 #"
+ },
+ "ai.stream.made.room": {
+  "other": "房间 #",
+  "one": "房间 #"
+ },
+ "ai.stream.made.col": {
+  "other": "柱 #",
+  "one": "柱 #"
+ },
+ "ai.stream.made.beam": {
+  "other": "梁 #",
+  "one": "梁 #"
+ },
+ "ai.stream.made.roof": {
+  "other": "屋顶 #",
+  "one": "屋顶 #"
+ },
+ "ai.stream.made.ceiling": {
+  "other": "天花板 #",
+  "one": "天花板 #"
+ },
+ "ai.stream.made.stair": {
+  "other": "楼梯 #",
+  "one": "楼梯 #"
+ },
+ "ai.stream.made.railing": {
+  "other": "栏杆 #",
+  "one": "栏杆 #"
+ },
+ "ai.stream.made.mep_run": {
+  "other": "管线路由 #",
+  "one": "管线路由 #"
+ },
+ "ai.stream.made.comp": {
+  "other": "构件 #",
+  "one": "构件 #"
+ },
+ "ai.stream.made.mesh": {
+  "other": "网格 #",
+  "one": "网格 #"
+ }
 }

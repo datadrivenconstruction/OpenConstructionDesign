@@ -14,5 +14,96 @@
  "ai.stream.writing": "Модель пишет, токенов: {n}",
  "ai.stream.rate": "{n} ток/с",
  "ai.stream.building": "Черновик строится здесь: {done} из {total}",
- "ai.stream.incomplete": "Черновик неполный. В модель ничего не применено."
+ "ai.stream.incomplete": "Черновик неполный. В модель ничего не применено.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# элемент",
+  "few": "# элемента",
+  "many": "# элементов",
+  "other": "# элемента"
+ },
+ "ai.stream.made.wall": {
+  "one": "# стена",
+  "few": "# стены",
+  "many": "# стен",
+  "other": "# стены"
+ },
+ "ai.stream.made.opening": {
+  "one": "# проём",
+  "few": "# проёма",
+  "many": "# проёмов",
+  "other": "# проёма"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# витражная стена",
+  "few": "# витражные стены",
+  "many": "# витражных стен",
+  "other": "# витражные стены"
+ },
+ "ai.stream.made.slab": {
+  "one": "# плита",
+  "few": "# плиты",
+  "many": "# плит",
+  "other": "# плиты"
+ },
+ "ai.stream.made.room": {
+  "one": "# помещение",
+  "few": "# помещения",
+  "many": "# помещений",
+  "other": "# помещения"
+ },
+ "ai.stream.made.col": {
+  "one": "# колонна",
+  "few": "# колонны",
+  "many": "# колонн",
+  "other": "# колонны"
+ },
+ "ai.stream.made.beam": {
+  "one": "# балка",
+  "few": "# балки",
+  "many": "# балок",
+  "other": "# балки"
+ },
+ "ai.stream.made.roof": {
+  "one": "# крыша",
+  "few": "# крыши",
+  "many": "# крыш",
+  "other": "# крыши"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# потолок",
+  "few": "# потолка",
+  "many": "# потолков",
+  "other": "# потолка"
+ },
+ "ai.stream.made.stair": {
+  "one": "# лестница",
+  "few": "# лестницы",
+  "many": "# лестниц",
+  "other": "# лестницы"
+ },
+ "ai.stream.made.railing": {
+  "one": "# ограждение",
+  "few": "# ограждения",
+  "many": "# ограждений",
+  "other": "# ограждения"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# инженерная трасса",
+  "few": "# инженерные трассы",
+  "many": "# инженерных трасс",
+  "other": "# инженерные трассы"
+ },
+ "ai.stream.made.comp": {
+  "one": "# компонент",
+  "few": "# компонента",
+  "many": "# компонентов",
+  "other": "# компонента"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# сетка",
+  "few": "# сетки",
+  "many": "# сеток",
+  "other": "# сетки"
+ }
 }

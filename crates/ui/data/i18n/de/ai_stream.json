@@ -14,5 +14,66 @@
  "ai.stream.writing": "Das Modell schreibt, {n} Token",
  "ai.stream.rate": "{n} Token/s",
  "ai.stream.building": "Der Entwurf entsteht hier: {done} von {total}",
- "ai.stream.incomplete": "Der Entwurf ist unvollständig. Am Modell wurde nichts angewendet."
+ "ai.stream.incomplete": "Der Entwurf ist unvollständig. Am Modell wurde nichts angewendet.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# Element",
+  "other": "# Elemente"
+ },
+ "ai.stream.made.wall": {
+  "one": "# Wand",
+  "other": "# Wände"
+ },
+ "ai.stream.made.opening": {
+  "one": "# Öffnung",
+  "other": "# Öffnungen"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# Vorhangfassade",
+  "other": "# Vorhangfassaden"
+ },
+ "ai.stream.made.slab": {
+  "one": "# Geschossdecke",
+  "other": "# Geschossdecken"
+ },
+ "ai.stream.made.room": {
+  "one": "# Raum",
+  "other": "# Räume"
+ },
+ "ai.stream.made.col": {
+  "one": "# Stütze",
+  "other": "# Stützen"
+ },
+ "ai.stream.made.beam": {
+  "one": "# Träger",
+  "other": "# Träger"
+ },
+ "ai.stream.made.roof": {
+  "one": "# Dach",
+  "other": "# Dächer"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# Abhangdecke",
+  "other": "# Abhangdecken"
+ },
+ "ai.stream.made.stair": {
+  "one": "# Treppe",
+  "other": "# Treppen"
+ },
+ "ai.stream.made.railing": {
+  "one": "# Geländer",
+  "other": "# Geländer"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# Leitungsführung",
+  "other": "# Leitungsführungen"
+ },
+ "ai.stream.made.comp": {
+  "one": "# Komponente",
+  "other": "# Komponenten"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# Mesh",
+  "other": "# Meshes"
+ }
 }

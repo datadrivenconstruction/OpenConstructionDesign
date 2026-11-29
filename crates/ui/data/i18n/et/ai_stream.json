@@ -14,5 +14,66 @@
  "ai.stream.writing": "Mudel kirjutab, märke: {n}",
  "ai.stream.rate": "{n} märki/s",
  "ai.stream.building": "Kavand valmib siin: {done} / {total}",
- "ai.stream.incomplete": "Mustand on poolik. Midagi ei rakendatud mudelile."
+ "ai.stream.incomplete": "Mustand on poolik. Midagi ei rakendatud mudelile.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# element",
+  "other": "# elementi"
+ },
+ "ai.stream.made.wall": {
+  "one": "# sein",
+  "other": "# seina"
+ },
+ "ai.stream.made.opening": {
+  "one": "# ava",
+  "other": "# ava"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# kardinsein",
+  "other": "# kardinseina"
+ },
+ "ai.stream.made.slab": {
+  "one": "# vahelagi",
+  "other": "# vahelage"
+ },
+ "ai.stream.made.room": {
+  "one": "# ruum",
+  "other": "# ruumi"
+ },
+ "ai.stream.made.col": {
+  "one": "# sammas",
+  "other": "# sammast"
+ },
+ "ai.stream.made.beam": {
+  "one": "# tala",
+  "other": "# tala"
+ },
+ "ai.stream.made.roof": {
+  "one": "# katus",
+  "other": "# katust"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# lagi",
+  "other": "# lage"
+ },
+ "ai.stream.made.stair": {
+  "one": "# trepp",
+  "other": "# treppi"
+ },
+ "ai.stream.made.railing": {
+  "one": "# käsipuu",
+  "other": "# käsipuud"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# tehnotrass",
+  "other": "# tehnotrassi"
+ },
+ "ai.stream.made.comp": {
+  "one": "# komponent",
+  "other": "# komponenti"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# 3D-võrk",
+  "other": "# 3D-võrku"
+ }
 }

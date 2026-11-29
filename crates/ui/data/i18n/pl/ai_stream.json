@@ -14,5 +14,66 @@
  "ai.stream.writing": "Model pisze, tokenów: {n}",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "Szkic powstaje tutaj: {done} z {total}",
- "ai.stream.incomplete": "Szkic jest niekompletny. Nic nie zastosowano do modelu."
+ "ai.stream.incomplete": "Szkic jest niekompletny. Nic nie zastosowano do modelu.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# element",
+  "other": "# elementów"
+ },
+ "ai.stream.made.wall": {
+  "one": "# ściana",
+  "other": "# ścian"
+ },
+ "ai.stream.made.opening": {
+  "one": "# otwór",
+  "other": "# otworów"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# ściana osłonowa",
+  "other": "# ścian osłonowych"
+ },
+ "ai.stream.made.slab": {
+  "one": "# płyta",
+  "other": "# płyt"
+ },
+ "ai.stream.made.room": {
+  "one": "# pomieszczenie",
+  "other": "# pomieszczeń"
+ },
+ "ai.stream.made.col": {
+  "one": "# słup",
+  "other": "# słupów"
+ },
+ "ai.stream.made.beam": {
+  "one": "# belka",
+  "other": "# belek"
+ },
+ "ai.stream.made.roof": {
+  "one": "# dach",
+  "other": "# dachów"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# sufit",
+  "other": "# sufitów"
+ },
+ "ai.stream.made.stair": {
+  "one": "# schody",
+  "other": "# schodów"
+ },
+ "ai.stream.made.railing": {
+  "one": "# balustrada",
+  "other": "# balustrad"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# trasa instalacji",
+  "other": "# tras instalacji"
+ },
+ "ai.stream.made.comp": {
+  "one": "# komponent",
+  "other": "# komponentów"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# siatka",
+  "other": "# siatek"
+ }
 }

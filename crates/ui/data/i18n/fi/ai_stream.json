@@ -14,5 +14,66 @@
  "ai.stream.writing": "Malli kirjoittaa, {n} tokenia",
  "ai.stream.rate": "{n} tok/s",
  "ai.stream.building": "Luonnos rakentuu tässä: {done} / {total}",
- "ai.stream.incomplete": "Luonnos on keskeneräinen. Mitään ei käytetty malliin."
+ "ai.stream.incomplete": "Luonnos on keskeneräinen. Mitään ei käytetty malliin.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# elementti",
+  "other": "# elementtiä"
+ },
+ "ai.stream.made.wall": {
+  "one": "# seinä",
+  "other": "# seinää"
+ },
+ "ai.stream.made.opening": {
+  "one": "# aukko",
+  "other": "# aukkoa"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# verhoseinä",
+  "other": "# verhoseinää"
+ },
+ "ai.stream.made.slab": {
+  "one": "# laatta",
+  "other": "# laattaa"
+ },
+ "ai.stream.made.room": {
+  "one": "# huone",
+  "other": "# huonetta"
+ },
+ "ai.stream.made.col": {
+  "one": "# pilari",
+  "other": "# pilaria"
+ },
+ "ai.stream.made.beam": {
+  "one": "# palkki",
+  "other": "# palkkia"
+ },
+ "ai.stream.made.roof": {
+  "one": "# katto",
+  "other": "# kattoa"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# alakatto",
+  "other": "# alakattoa"
+ },
+ "ai.stream.made.stair": {
+  "one": "# porras",
+  "other": "# porrasta"
+ },
+ "ai.stream.made.railing": {
+  "one": "# kaide",
+  "other": "# kaidetta"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# asennusreitti",
+  "other": "# asennusreittiä"
+ },
+ "ai.stream.made.comp": {
+  "one": "# komponentti",
+  "other": "# komponenttia"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# verkkomalli",
+  "other": "# verkkomallia"
+ }
 }

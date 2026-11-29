@@ -14,5 +14,96 @@
  "ai.stream.writing": "Модель пише, токенів: {n}",
  "ai.stream.rate": "{n} ток/с",
  "ai.stream.building": "Чернетка будується тут: {done} з {total}",
- "ai.stream.incomplete": "Чернетка неповна. До моделі нічого не застосовано."
+ "ai.stream.incomplete": "Чернетка неповна. До моделі нічого не застосовано.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# елемент",
+  "other": "# елементи",
+  "few": "# елементи",
+  "many": "# елементів"
+ },
+ "ai.stream.made.wall": {
+  "one": "# стіна",
+  "other": "# стіни",
+  "few": "# стіни",
+  "many": "# стін"
+ },
+ "ai.stream.made.opening": {
+  "one": "# отвір",
+  "other": "# отвори",
+  "few": "# отвори",
+  "many": "# отворів"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# вітражна стіна",
+  "other": "# вітражні стіни",
+  "few": "# вітражні стіни",
+  "many": "# вітражних стін"
+ },
+ "ai.stream.made.slab": {
+  "one": "# плита",
+  "other": "# плити",
+  "few": "# плити",
+  "many": "# плит"
+ },
+ "ai.stream.made.room": {
+  "one": "# приміщення",
+  "other": "# приміщення",
+  "few": "# приміщення",
+  "many": "# приміщень"
+ },
+ "ai.stream.made.col": {
+  "one": "# колона",
+  "other": "# колони",
+  "few": "# колони",
+  "many": "# колон"
+ },
+ "ai.stream.made.beam": {
+  "one": "# балка",
+  "other": "# балки",
+  "few": "# балки",
+  "many": "# балок"
+ },
+ "ai.stream.made.roof": {
+  "one": "# дах",
+  "other": "# дахи",
+  "few": "# дахи",
+  "many": "# дахів"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# стеля",
+  "other": "# стелі",
+  "few": "# стелі",
+  "many": "# стель"
+ },
+ "ai.stream.made.stair": {
+  "one": "# сходи",
+  "other": "# сходи",
+  "few": "# сходи",
+  "many": "# сходів"
+ },
+ "ai.stream.made.railing": {
+  "one": "# огородження",
+  "other": "# огородження",
+  "few": "# огородження",
+  "many": "# огороджень"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# інженерна траса",
+  "other": "# інженерні траси",
+  "few": "# інженерні траси",
+  "many": "# інженерних трас"
+ },
+ "ai.stream.made.comp": {
+  "one": "# компонент",
+  "other": "# компоненти",
+  "few": "# компоненти",
+  "many": "# компонентів"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# сітка",
+  "other": "# сітки",
+  "few": "# сітки",
+  "many": "# сіток"
+ }
 }

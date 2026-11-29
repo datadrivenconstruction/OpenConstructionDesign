@@ -11,5 +11,66 @@
  "ai.stream.local": "Working on this computer, not waiting for the model service",
  "ai.stream.stop": "Stop",
  "ai.stream.cancelled": "Stopped",
- "ai.stream.incomplete": "The draft is incomplete. Nothing was applied to the model."
+ "ai.stream.incomplete": "The draft is incomplete. Nothing was applied to the model.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# element",
+  "other": "# elements"
+ },
+ "ai.stream.made.wall": {
+  "one": "# wall",
+  "other": "# walls"
+ },
+ "ai.stream.made.opening": {
+  "one": "# opening",
+  "other": "# openings"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# curtain wall",
+  "other": "# curtain walls"
+ },
+ "ai.stream.made.slab": {
+  "one": "# slab",
+  "other": "# slabs"
+ },
+ "ai.stream.made.room": {
+  "one": "# room",
+  "other": "# rooms"
+ },
+ "ai.stream.made.col": {
+  "one": "# column",
+  "other": "# columns"
+ },
+ "ai.stream.made.beam": {
+  "one": "# beam",
+  "other": "# beams"
+ },
+ "ai.stream.made.roof": {
+  "one": "# roof",
+  "other": "# roofs"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# ceiling",
+  "other": "# ceilings"
+ },
+ "ai.stream.made.stair": {
+  "one": "# stair",
+  "other": "# stairs"
+ },
+ "ai.stream.made.railing": {
+  "one": "# railing",
+  "other": "# railings"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# service run",
+  "other": "# service runs"
+ },
+ "ai.stream.made.comp": {
+  "one": "# component",
+  "other": "# components"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# mesh",
+  "other": "# meshes"
+ }
 }

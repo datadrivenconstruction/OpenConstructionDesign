@@ -14,5 +14,66 @@
  "ai.stream.writing": "Загвар бичиж байна, {n} токен",
  "ai.stream.rate": "{n} токен/с",
  "ai.stream.building": "Ноорог энд баригдаж байна: {done} / {total}",
- "ai.stream.incomplete": "Ноорог бүрэн биш байна. Загварт юу ч хэрэгжээгүй."
+ "ai.stream.incomplete": "Ноорог бүрэн биш байна. Загварт юу ч хэрэгжээгүй.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# элемент",
+  "other": "# элемент"
+ },
+ "ai.stream.made.wall": {
+  "one": "# хана",
+  "other": "# хана"
+ },
+ "ai.stream.made.opening": {
+  "one": "# нээлхий",
+  "other": "# нээлхий"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# хөшиг хана",
+  "other": "# хөшиг хана"
+ },
+ "ai.stream.made.slab": {
+  "one": "# хавтан",
+  "other": "# хавтан"
+ },
+ "ai.stream.made.room": {
+  "one": "# өрөө",
+  "other": "# өрөө"
+ },
+ "ai.stream.made.col": {
+  "one": "# багана",
+  "other": "# багана"
+ },
+ "ai.stream.made.beam": {
+  "one": "# дам нуруу",
+  "other": "# дам нуруу"
+ },
+ "ai.stream.made.roof": {
+  "one": "# дээвэр",
+  "other": "# дээвэр"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# тааз",
+  "other": "# тааз"
+ },
+ "ai.stream.made.stair": {
+  "one": "# шат",
+  "other": "# шат"
+ },
+ "ai.stream.made.railing": {
+  "one": "# хашлага",
+  "other": "# хашлага"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# инженерийн шугам",
+  "other": "# инженерийн шугам"
+ },
+ "ai.stream.made.comp": {
+  "one": "# компонент",
+  "other": "# компонент"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# меш",
+  "other": "# меш"
+ }
 }

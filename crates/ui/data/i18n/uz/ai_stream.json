@@ -14,5 +14,66 @@
  "ai.stream.writing": "Model yozmoqda, {n} token",
  "ai.stream.rate": "{n} token/s",
  "ai.stream.building": "Qoralama shu yerda tuzilmoqda: {done} / {total}",
- "ai.stream.incomplete": "Qoralama to'liq emas. Modelga hech narsa qo'llanmadi."
+ "ai.stream.incomplete": "Qoralama to'liq emas. Modelga hech narsa qo'llanmadi.",
+ "ai.stream.made": "{total}: {list}",
+ "ai.stream.made.total": {
+  "one": "# element",
+  "other": "# element"
+ },
+ "ai.stream.made.wall": {
+  "one": "# devor",
+  "other": "# devor"
+ },
+ "ai.stream.made.opening": {
+  "one": "# teshik",
+  "other": "# teshik"
+ },
+ "ai.stream.made.curtain_wall": {
+  "one": "# parda devor",
+  "other": "# parda devor"
+ },
+ "ai.stream.made.slab": {
+  "one": "# plita",
+  "other": "# plita"
+ },
+ "ai.stream.made.room": {
+  "one": "# xona",
+  "other": "# xona"
+ },
+ "ai.stream.made.col": {
+  "one": "# kolonna",
+  "other": "# kolonna"
+ },
+ "ai.stream.made.beam": {
+  "one": "# to'sin",
+  "other": "# to'sin"
+ },
+ "ai.stream.made.roof": {
+  "one": "# tom",
+  "other": "# tom"
+ },
+ "ai.stream.made.ceiling": {
+  "one": "# shift",
+  "other": "# shift"
+ },
+ "ai.stream.made.stair": {
+  "one": "# zina",
+  "other": "# zina"
+ },
+ "ai.stream.made.railing": {
+  "one": "# to'siq",
+  "other": "# to'siq"
+ },
+ "ai.stream.made.mep_run": {
+  "one": "# muhandislik trassasi",
+  "other": "# muhandislik trassasi"
+ },
+ "ai.stream.made.comp": {
+  "one": "# komponent",
+  "other": "# komponent"
+ },
+ "ai.stream.made.mesh": {
+  "one": "# mesh",
+  "other": "# mesh"
+ }
 }
