@@ -146,6 +146,7 @@ fn plan(ed: &Editor, n: usize, stale: bool, blocked: bool) -> Arc<PlanView> {
         expires_in: None,
         deliver: None,
         self_check: None,
+        origin: Default::default(),
     })
 }
 

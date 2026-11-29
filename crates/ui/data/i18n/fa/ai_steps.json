@@ -37,5 +37,9 @@
  "ai.step.why.stale": "مدل در حین اجرای گام تغییر کرد",
  "ai.step.why.skipped": "گام اجرا نشد: نوبت تمام شد",
  "ai.step.why.other": "گام تمام نشد",
- "ai.step.unknown": "ابزار ناشناخته"
+ "ai.step.unknown": "ابزار ناشناخته",
+ "ai.step.made_by": "گام {n}: {tool}",
+ "ai.step.other": "تغییرات دیگر",
+ "ai.step.jump": "گام‌ها",
+ "ai.step.jump.tip": "رفتن به ابتدای گام"
 }

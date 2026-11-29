@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Моделът се промени, докато стъпката работеше",
  "ai.step.why.skipped": "Стъпката не се изпълни: отговорът приключи",
  "ai.step.why.other": "Стъпката не приключи",
- "ai.step.unknown": "Непознат инструмент"
+ "ai.step.unknown": "Непознат инструмент",
+ "ai.step.made_by": "Стъпка {n}: {tool}",
+ "ai.step.other": "Други промени",
+ "ai.step.jump": "Стъпки",
+ "ai.step.jump.tip": "Към началото на стъпката"
 }

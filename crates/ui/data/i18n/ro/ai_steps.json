@@ -38,5 +38,9 @@
  "ai.step.why.stale": "Modelul s-a schimbat în timpul rulării pasului",
  "ai.step.why.skipped": "Pasul nu a rulat: runda s-a încheiat",
  "ai.step.why.other": "Pasul nu s-a încheiat",
- "ai.step.unknown": "Unealtă necunoscută"
+ "ai.step.unknown": "Unealtă necunoscută",
+ "ai.step.made_by": "Pasul {n}: {tool}",
+ "ai.step.other": "Alte modificări",
+ "ai.step.jump": "Pași",
+ "ai.step.jump.tip": "Mergi la începutul pasului"
 }

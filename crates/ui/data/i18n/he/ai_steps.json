@@ -38,5 +38,9 @@
  "ai.step.why.stale": "המודל השתנה בזמן שהצעד רץ",
  "ai.step.why.skipped": "הצעד לא רץ: התור הסתיים",
  "ai.step.why.other": "הצעד לא הסתיים",
- "ai.step.unknown": "כלי לא מוכר"
+ "ai.step.unknown": "כלי לא מוכר",
+ "ai.step.made_by": "שלב {n}: {tool}",
+ "ai.step.other": "שינויים אחרים",
+ "ai.step.jump": "שלבים",
+ "ai.step.jump.tip": "מעבר לתחילת השלב"
 }

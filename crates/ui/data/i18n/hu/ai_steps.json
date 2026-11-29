@@ -37,5 +37,9 @@
  "ai.step.why.stale": "A modell megváltozott a lépés futása közben",
  "ai.step.why.skipped": "A lépés nem futott le: a kör véget ért",
  "ai.step.why.other": "A lépés nem fejeződött be",
- "ai.step.unknown": "Ismeretlen eszköz"
+ "ai.step.unknown": "Ismeretlen eszköz",
+ "ai.step.made_by": "Lépés {n}: {tool}",
+ "ai.step.other": "Egyéb módosítások",
+ "ai.step.jump": "Lépések",
+ "ai.step.jump.tip": "Ugrás a lépés elejére"
 }

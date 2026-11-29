@@ -41,5 +41,9 @@
  "ai.step.why.stale": "تغير النموذج أثناء تنفيذ الخطوة",
  "ai.step.why.skipped": "لم تُنفَّذ الخطوة: انتهت الجولة",
  "ai.step.why.other": "لم تكتمل الخطوة",
- "ai.step.unknown": "أداة غير معروفة"
+ "ai.step.unknown": "أداة غير معروفة",
+ "ai.step.made_by": "الخطوة {n}: {tool}",
+ "ai.step.other": "تغييرات أخرى",
+ "ai.step.jump": "الخطوات",
+ "ai.step.jump.tip": "الانتقال إلى بداية الخطوة"
 }

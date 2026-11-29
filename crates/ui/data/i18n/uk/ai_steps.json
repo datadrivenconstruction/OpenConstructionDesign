@@ -39,5 +39,9 @@
  "ai.step.why.stale": "Модель змінилася під час виконання кроку",
  "ai.step.why.skipped": "Крок не виконувався: хід завершено",
  "ai.step.why.other": "Крок не завершився",
- "ai.step.unknown": "Невідомий інструмент"
+ "ai.step.unknown": "Невідомий інструмент",
+ "ai.step.made_by": "Крок {n}: {tool}",
+ "ai.step.other": "Інші зміни",
+ "ai.step.jump": "Кроки",
+ "ai.step.jump.tip": "До початку кроку"
 }

@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Qadam ishlayotganda model o'zgardi",
  "ai.step.why.skipped": "Qadam ishlamadi: navbat tugadi",
  "ai.step.why.other": "Qadam tugamadi",
- "ai.step.unknown": "Noma'lum vosita"
+ "ai.step.unknown": "Noma'lum vosita",
+ "ai.step.made_by": "{n}-qadam: {tool}",
+ "ai.step.other": "Boshqa o'zgarishlar",
+ "ai.step.jump": "Qadamlar",
+ "ai.step.jump.tip": "Qadam boshiga o'tish"
 }

@@ -66,6 +66,8 @@ pub struct Step {
     pub ms: Option<u32>,
     /// The failure text, masked and shortened.
     pub err: Option<String>,
+    /// The worker's number of this step (`StepLink`); 0 for a step from a saved chat.
+    pub seq: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +101,7 @@ impl Step {
             started_ms: now_ms,
             ms: None,
             err: None,
+            seq: 0,
         }
     }
 
@@ -189,6 +192,7 @@ impl Step {
             started_ms: 0,
             ms,
             err,
+            seq: 0,
         })
     }
 }
@@ -501,13 +505,51 @@ fn state_glyph(ui: &mut Ui, cx: &Cx<'_>, state: State) {
     resp.on_hover_text(cat.t(state_key(state)));
 }
 
-fn row(ui: &mut Ui, cx: &Cx<'_>, s: &Step, at: (usize, usize), now: u64) {
+/// What a step card knows of the draft: the plan rows by step and the steps' numbers.
+#[derive(Clone, Copy)]
+pub struct Link<'a> {
+    pub prov: Option<super::provenance::Prov<'a>>,
+    pub numbers: &'a std::collections::HashMap<u32, super::provenance::StepNo>,
+}
+
+/// The step's number and what it left in the draft; `None` for a step that left nothing there.
+fn made(link: Link<'_>, s: &Step) -> Option<(usize, logic::Counts)> {
+    let p = link.prov.filter(|_| s.seq != 0)?;
+    let c = p.counts(s.seq);
+    (c.total() > 0).then(|| (link.numbers.get(&s.seq).map_or(0, |n| n.n), c))
+}
+
+fn row(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    s: &Step,
+    at: (usize, usize),
+    now: u64,
+    link: Link<'_>,
+    acts: &mut Vec<super::Action>,
+    hot: &mut Option<Vec<ddc_model::ElKey>>,
+) {
     let (th, cat) = (cx.th, cx.cat);
     let state = s.state();
-    ui.horizontal(|ui| {
+    let made = made(link, s);
+    let lit = made.is_some() && super::provenance::lit(ui.ctx()) == Some(s.seq);
+    let bg = ui.painter().add(egui::Shape::Noop);
+    let line = ui.horizontal(|ui| {
         state_glyph(ui, cx, state);
         glyph(ui, th, group_icon(s.group()), th.c("text.secondary"))
             .on_hover_text(cat.t(group_key(s.group())));
+        if let Some((n, _)) = made.filter(|m| m.0 > 0) {
+            let tone = if lit {
+                kit::Tone::Accent
+            } else {
+                kit::Tone::Neutral
+            };
+            let tip = cat.tf(
+                "ai.step.made_by",
+                &[("n", &n.to_string()), ("tool", &tool_name(cat, &s.name))],
+            );
+            kit::badge(ui, th, &n.to_string(), tone).on_hover_text(tip);
+        }
         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
             let dur = match state {
                 State::Running | State::Ok | State::Failed => fmt_dur(cat, s.duration(now)),
@@ -518,6 +560,19 @@ fn row(ui: &mut Ui, cx: &Cx<'_>, s: &Step, at: (usize, usize), now: u64) {
                     .font(th.font(Role::Caption))
                     .color(th.c("text.disabled")),
             );
+            if let (Some((_, c)), Some(p)) = (made, link.prov) {
+                for (k, n, tip) in [
+                    (ddc_model::RowKind::Deleted, c.deleted, "ai.plan.deleted"),
+                    (ddc_model::RowKind::Changed, c.changed, "ai.plan.changed"),
+                    (ddc_model::RowKind::Created, c.created, "ai.plan.created"),
+                ] {
+                    if let Some(r) = super::plan_card::chip(ui, th, k, n, &cat.t(tip)) {
+                        if r.clicked() {
+                            acts.push(super::Action::Zoom(p.keys(s.seq)));
+                        }
+                    }
+                }
+            }
             ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
                 let col = if state == State::Failed {
                     th.c("text.primary")
@@ -533,6 +588,17 @@ fn row(ui: &mut Ui, cx: &Cx<'_>, s: &Step, at: (usize, usize), now: u64) {
             });
         });
     });
+    if let (Some(_), Some(p)) = (made, link.prov) {
+        let rect = line.response.rect;
+        if ui.rect_contains_pointer(rect) {
+            super::provenance::hover(ui.ctx(), s.seq);
+            *hot = Some(p.keys(s.seq));
+        }
+        if lit || ui.rect_contains_pointer(rect) {
+            let fill = egui::epaint::RectShape::filled(rect, th.radius("sm"), th.c("bg.hover"));
+            ui.painter().set(bg, fill);
+        }
+    }
     if state != State::Failed {
         return;
     }
@@ -584,7 +650,15 @@ fn row(ui: &mut Ui, cx: &Cx<'_>, s: &Step, at: (usize, usize), now: u64) {
 }
 
 /// The card for one run of steps; `at` keeps its open state apart from other runs.
-pub fn card(ui: &mut Ui, cx: &Cx<'_>, run: &[&Step], at: usize) {
+pub fn card(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    run: &[&Step],
+    at: usize,
+    link: Link<'_>,
+    acts: &mut Vec<super::Action>,
+    hot: &mut Option<Vec<ddc_model::ElKey>>,
+) {
     let (th, cat) = (cx.th, cx.cat);
     let now = now_ms();
     let sum = run_summary(run, now);
@@ -631,7 +705,7 @@ pub fn card(ui: &mut Ui, cx: &Cx<'_>, run: &[&Step], at: usize) {
         });
         if open {
             for (i, s) in run.iter().enumerate() {
-                row(ui, cx, s, (at, i), now);
+                row(ui, cx, s, (at, i), now, link, acts, hot);
             }
         }
     });

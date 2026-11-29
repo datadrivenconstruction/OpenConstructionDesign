@@ -37,5 +37,9 @@
  "ai.step.why.stale": "El modelo cambió mientras se ejecutaba el paso",
  "ai.step.why.skipped": "El paso no se ejecutó: el turno terminó",
  "ai.step.why.other": "El paso no terminó",
- "ai.step.unknown": "Herramienta desconocida"
+ "ai.step.unknown": "Herramienta desconocida",
+ "ai.step.made_by": "Paso {n}: {tool}",
+ "ai.step.other": "Otros cambios",
+ "ai.step.jump": "Pasos",
+ "ai.step.jump.tip": "Ir al inicio del paso"
 }

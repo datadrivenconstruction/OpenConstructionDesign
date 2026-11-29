@@ -76,6 +76,7 @@ fn plan_of(ed: &Editor, items: Vec<PlanItem>) -> Arc<PlanView> {
         expires_in: None,
         deliver: None,
         self_check: None,
+        origin: Default::default(),
     })
 }
 

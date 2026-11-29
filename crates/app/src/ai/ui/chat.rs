@@ -369,7 +369,15 @@ fn body(
     if st.log.is_empty() && f.plan.is_none() && state == PanelState::Idle && !own_examples {
         suggestions(ui, st, cx, icons, acts);
     }
-    log(ui, st, cx, icons, f.busy || st.starting, acts, hot);
+    log(
+        ui,
+        st,
+        cx,
+        icons,
+        (f.busy || st.starting, f.plan.as_deref()),
+        acts,
+        hot,
+    );
     if state == PanelState::Idle && f.plan.is_none() {
         follow_ups(ui, st, cx, acts);
     }
@@ -799,13 +807,20 @@ fn log(
     st: &PanelUi,
     cx: &Cx<'_>,
     icons: &mut IconCache,
-    busy: bool,
+    (busy, plan): (bool, Option<&crate::ai::plan::PlanView>),
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
     let (th, cat) = (cx.th, cx.cat);
     let undo_top = super::receipt::undo_head(cx.ed);
     let items = &st.log;
+    let numbers = super::provenance::numbers(items);
+    let link = super::steps::Link {
+        prov: plan
+            .filter(|p| !p.origin.is_empty())
+            .map(super::provenance::Prov::of),
+        numbers: &numbers,
+    };
     let mut i = 0;
     while i < items.len() {
         match &items[i] {
@@ -813,7 +828,7 @@ fn log(
                 let end = (i..items.len())
                     .find(|j| !matches!(items[*j], Entry::Tool { .. }))
                     .unwrap_or(items.len());
-                tools(ui, cx, &items[i..end], i);
+                tools(ui, cx, &items[i..end], i, link, acts, hot);
                 i = end;
                 continue;
             }
@@ -1073,7 +1088,15 @@ fn bubble(ui: &mut Ui, cx: &Cx<'_>, text: &str) {
 }
 
 /// A run of tool calls is one quiet card; see `steps`.
-fn tools(ui: &mut Ui, cx: &Cx<'_>, run: &[Entry], at: usize) {
+fn tools(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    run: &[Entry],
+    at: usize,
+    link: super::steps::Link<'_>,
+    acts: &mut Vec<Action>,
+    hot: &mut Option<Vec<ElKey>>,
+) {
     let run: Vec<&super::steps::Step> = run
         .iter()
         .filter_map(|e| match e {
@@ -1081,7 +1104,7 @@ fn tools(ui: &mut Ui, cx: &Cx<'_>, run: &[Entry], at: usize) {
             _ => None,
         })
         .collect();
-    super::steps::card(ui, cx, &run, at);
+    super::steps::card(ui, cx, &run, at, link, acts, hot);
 }
 
 fn composer(

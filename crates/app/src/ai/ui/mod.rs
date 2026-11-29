@@ -32,6 +32,7 @@ pub mod plan_card;
 pub mod plan_delta;
 pub mod proposal_card;
 pub mod proposal_draft;
+pub mod provenance;
 pub mod receipt;
 pub mod recall;
 pub mod requirements;
@@ -711,12 +712,20 @@ impl PanelUi {
                         _ => self.log.push(Entry::Assistant(t)),
                     }
                 }
-                UiEvent::Tool { name, ok: None, .. } => {
+                UiEvent::Tool {
+                    name,
+                    ok: None,
+                    seq,
+                    ..
+                } => {
                     self.tool_running = true;
-                    self.log
-                        .push(Entry::Tool(steps::Step::start(&name, steps::now_ms())));
+                    let mut s = steps::Step::start(&name, steps::now_ms());
+                    s.seq = seq;
+                    self.log.push(Entry::Tool(s));
                 }
-                UiEvent::Tool { name, ok, err, .. } => {
+                UiEvent::Tool {
+                    name, ok, err, seq, ..
+                } => {
                     self.tool_running = false;
                     let at = steps::now_ms();
                     let open = self.log.iter_mut().rev().find_map(|e| match e {
@@ -729,6 +738,7 @@ impl PanelUi {
                         Some(s) => s.finish(ok == Some(true), err.as_deref(), at),
                         None => {
                             let mut s = steps::Step::start(&name, at);
+                            s.seq = seq;
                             s.finish(ok == Some(true), err.as_deref(), at);
                             self.log.push(Entry::Tool(s));
                         }

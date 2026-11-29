@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Modellen ændrede sig, mens trinnet kørte",
  "ai.step.why.skipped": "Trinnet kørte ikke: turen sluttede",
  "ai.step.why.other": "Trinnet blev ikke afsluttet",
- "ai.step.unknown": "Ukendt værktøj"
+ "ai.step.unknown": "Ukendt værktøj",
+ "ai.step.made_by": "Trin {n}: {tool}",
+ "ai.step.other": "Andre ændringer",
+ "ai.step.jump": "Trin",
+ "ai.step.jump.tip": "Gå til trinnets start"
 }

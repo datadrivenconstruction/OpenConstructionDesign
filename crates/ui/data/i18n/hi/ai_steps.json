@@ -37,5 +37,9 @@
  "ai.step.why.stale": "चरण चलते समय मॉडल बदल गया",
  "ai.step.why.skipped": "चरण नहीं चला: बातचीत समाप्त हो गई",
  "ai.step.why.other": "चरण पूरा नहीं हुआ",
- "ai.step.unknown": "अज्ञात टूल"
+ "ai.step.unknown": "अज्ञात टूल",
+ "ai.step.made_by": "चरण {n}: {tool}",
+ "ai.step.other": "अन्य बदलाव",
+ "ai.step.jump": "चरण",
+ "ai.step.jump.tip": "चरण की शुरुआत पर जाएँ"
 }

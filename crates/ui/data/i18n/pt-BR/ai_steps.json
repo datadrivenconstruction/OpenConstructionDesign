@@ -37,5 +37,9 @@
  "ai.step.why.stale": "O modelo mudou enquanto a etapa era executada",
  "ai.step.why.skipped": "A etapa não foi executada: o turno terminou",
  "ai.step.why.other": "A etapa não foi concluída",
- "ai.step.unknown": "Ferramenta desconhecida"
+ "ai.step.unknown": "Ferramenta desconhecida",
+ "ai.step.made_by": "Etapa {n}: {tool}",
+ "ai.step.other": "Outras alterações",
+ "ai.step.jump": "Etapas",
+ "ai.step.jump.tip": "Ir para o início da etapa"
 }

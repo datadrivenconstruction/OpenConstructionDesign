@@ -37,5 +37,9 @@
  "ai.step.why.stale": "步骤运行期间模型已更改",
  "ai.step.why.skipped": "该步骤未运行：本轮已结束",
  "ai.step.why.other": "该步骤未能完成",
- "ai.step.unknown": "未知工具"
+ "ai.step.unknown": "未知工具",
+ "ai.step.made_by": "步骤 {n}：{tool}",
+ "ai.step.other": "其他更改",
+ "ai.step.jump": "步骤",
+ "ai.step.jump.tip": "转到步骤开头"
 }
