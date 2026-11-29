@@ -37,5 +37,9 @@
  "ai.step.why.stale": "ধাপ চলার সময় মডেল বদলেছে",
  "ai.step.why.skipped": "ধাপটি চলেনি: পর্ব শেষ হয়েছে",
  "ai.step.why.other": "ধাপটি শেষ হয়নি",
- "ai.step.unknown": "অজানা টুল"
+ "ai.step.unknown": "অজানা টুল",
+ "ai.step.made_by": "ধাপ {n}: {tool}",
+ "ai.step.other": "অন্যান্য পরিবর্তন",
+ "ai.step.jump": "ধাপ",
+ "ai.step.jump.tip": "ধাপের শুরুতে যান"
 }

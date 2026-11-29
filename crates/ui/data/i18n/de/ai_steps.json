@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Das Modell hat sich während des Schritts geändert",
  "ai.step.why.skipped": "Der Schritt lief nicht: der Durchlauf wurde beendet",
  "ai.step.why.other": "Der Schritt wurde nicht beendet",
- "ai.step.unknown": "Unbekanntes Werkzeug"
+ "ai.step.unknown": "Unbekanntes Werkzeug",
+ "ai.step.made_by": "Schritt {n}: {tool}",
+ "ai.step.other": "Weitere Änderungen",
+ "ai.step.jump": "Schritte",
+ "ai.step.jump.tip": "Zum Anfang des Schritts"
 }

@@ -38,5 +38,9 @@
  "ai.step.why.stale": "Model se promijenio dok je korak radio",
  "ai.step.why.skipped": "Korak nije pokrenut: odgovor je završio",
  "ai.step.why.other": "Korak nije završio",
- "ai.step.unknown": "Nepoznat alat"
+ "ai.step.unknown": "Nepoznat alat",
+ "ai.step.made_by": "Korak {n}: {tool}",
+ "ai.step.other": "Ostale promjene",
+ "ai.step.jump": "Koraci",
+ "ai.step.jump.tip": "Idi na početak koraka"
 }

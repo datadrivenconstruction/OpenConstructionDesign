@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Кадам иштеп жатканда модель өзгөрдү",
  "ai.step.why.skipped": "Кадам иштеген жок: жооп аяктады",
  "ai.step.why.other": "Кадам аяктаган жок",
- "ai.step.unknown": "Белгисиз курал"
+ "ai.step.unknown": "Белгисиз курал",
+ "ai.step.made_by": "{n}-кадам: {tool}",
+ "ai.step.other": "Башка өзгөртүүлөр",
+ "ai.step.jump": "Кадамдар",
+ "ai.step.jump.tip": "Кадамдын башына өтүү"
 }

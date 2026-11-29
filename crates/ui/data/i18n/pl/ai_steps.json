@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Model zmienił się podczas działania kroku",
  "ai.step.why.skipped": "Krok nie został uruchomiony: tura się zakończyła",
  "ai.step.why.other": "Krok nie został zakończony",
- "ai.step.unknown": "Nieznane narzędzie"
+ "ai.step.unknown": "Nieznane narzędzie",
+ "ai.step.made_by": "Krok {n}: {tool}",
+ "ai.step.other": "Inne zmiany",
+ "ai.step.jump": "Kroki",
+ "ai.step.jump.tip": "Przejdź do początku kroku"
 }

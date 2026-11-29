@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Het model is gewijzigd terwijl de stap liep",
  "ai.step.why.skipped": "De stap is niet uitgevoerd: de beurt is beëindigd",
  "ai.step.why.other": "De stap is niet voltooid",
- "ai.step.unknown": "Onbekend hulpmiddel"
+ "ai.step.unknown": "Onbekend hulpmiddel",
+ "ai.step.made_by": "Stap {n}: {tool}",
+ "ai.step.other": "Overige wijzigingen",
+ "ai.step.jump": "Stappen",
+ "ai.step.jump.tip": "Naar het begin van de stap"
 }

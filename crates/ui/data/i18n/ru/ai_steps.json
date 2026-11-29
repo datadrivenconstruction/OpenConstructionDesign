@@ -39,5 +39,9 @@
  "ai.step.why.stale": "Модель изменилась во время шага",
  "ai.step.why.skipped": "Шаг не выполнялся: ход завершён",
  "ai.step.why.other": "Шаг не завершился",
- "ai.step.unknown": "Неизвестный инструмент"
+ "ai.step.unknown": "Неизвестный инструмент",
+ "ai.step.made_by": "Шаг {n}: {tool}",
+ "ai.step.other": "Прочие изменения",
+ "ai.step.jump": "Шаги",
+ "ai.step.jump.tip": "К началу шага"
 }

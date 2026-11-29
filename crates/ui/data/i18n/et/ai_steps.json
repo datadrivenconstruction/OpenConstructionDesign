@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Mudel muutus sammu ajal",
  "ai.step.why.skipped": "Samm ei käivitunud: vestlus lõppes",
  "ai.step.why.other": "Samm ei lõppenud",
- "ai.step.unknown": "Tundmatu tööriist"
+ "ai.step.unknown": "Tundmatu tööriist",
+ "ai.step.made_by": "Samm {n}: {tool}",
+ "ai.step.other": "Muud muudatused",
+ "ai.step.jump": "Sammud",
+ "ai.step.jump.tip": "Mine sammu algusesse"
 }

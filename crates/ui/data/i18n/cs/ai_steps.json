@@ -38,5 +38,9 @@
  "ai.step.why.stale": "Model se změnil během běhu kroku",
  "ai.step.why.skipped": "Krok neproběhl: kolo skončilo",
  "ai.step.why.other": "Krok nebyl dokončen",
- "ai.step.unknown": "Neznámý nástroj"
+ "ai.step.unknown": "Neznámý nástroj",
+ "ai.step.made_by": "Krok {n}: {tool}",
+ "ai.step.other": "Další změny",
+ "ai.step.jump": "Kroky",
+ "ai.step.jump.tip": "Přejít na začátek kroku"
 }

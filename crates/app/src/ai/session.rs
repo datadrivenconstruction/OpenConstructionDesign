@@ -34,7 +34,7 @@ use serde_json::{json, Value as J};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, OnceLock};
 use std::thread;
 use web_time::{Duration, Instant};
@@ -221,6 +221,10 @@ pub enum FromWorker {
         name: String,
         ok: Option<bool>,
         err: Option<String>,
+        /// The step's number (`StepLink`), the same at its start and its end.
+        seq: u32,
+        /// At the end of a step: the elements the draft creates by table, after it.
+        made: Option<Vec<(String, u32)>>,
     },
     Plan(Arc<PlanView>),
     Usage(UsageTotals),
@@ -333,6 +337,10 @@ pub enum UiEvent {
         code: Option<&'static str>,
         /// The failure as the model got it (cause and detail), for logs and evals.
         detail: Option<String>,
+        /// The step's number: plan items it added carry it in `PlanView::origin`.
+        seq: u32,
+        /// At the end of a step: the elements the draft creates by table, after it.
+        made: Option<Vec<(String, u32)>>,
     },
     Usage(UsageTotals),
     Sent(SentEntry),
@@ -541,6 +549,8 @@ pub struct Core {
     turn_wait: Option<TurnWait>,
     /// When the running turn began; its length goes to the log with the turn.
     turn_t0: Option<Instant>,
+    /// The chat tool step running now, if any.
+    step_link: Arc<StepLink>,
 }
 
 struct TurnWait {
@@ -548,10 +558,51 @@ struct TurnWait {
     last: Option<ddc_ai::UsageTotals>,
 }
 
+/// Step numbers unique in the process: a new session never reuses an old chat's numbers.
+static NEXT_STEP: AtomicU32 = AtomicU32::new(0);
+
+/// The running chat tool step, shared by the event sink and the tool host on the worker thread:
+/// the sink numbers the step, the host stamps the items it adds and leaves what the draft holds.
+#[derive(Default)]
+pub struct StepLink {
+    seq: AtomicU32,
+    made: std::sync::Mutex<Option<Vec<(String, u32)>>>,
+}
+
+impl StepLink {
+    /// Numbers a step that starts now.
+    pub fn begin(&self) -> u32 {
+        let seq = NEXT_STEP.fetch_add(1, Ordering::Relaxed) + 1;
+        self.seq.store(seq, Ordering::Relaxed);
+        if let Ok(mut m) = self.made.lock() {
+            *m = None;
+        }
+        seq
+    }
+
+    /// The running step's number; 0 outside a step.
+    pub fn current(&self) -> u32 {
+        self.seq.load(Ordering::Relaxed)
+    }
+
+    pub fn leave(&self, made: Vec<(String, u32)>) {
+        if let Ok(mut m) = self.made.lock() {
+            *m = Some(made);
+        }
+    }
+
+    /// Ends the step: its number and what it left.
+    pub fn end(&self) -> (u32, Option<Vec<(String, u32)>>) {
+        let seq = self.seq.swap(0, Ordering::Relaxed);
+        (seq, self.made.lock().ok().and_then(|mut m| m.take()))
+    }
+}
+
 /// The conversation's events as worker messages; `last` keeps the latest usage for the audit.
 fn turn_events<'a>(
     tx: mpsc::Sender<FromWorker>,
     stop: CancelToken,
+    link: Arc<StepLink>,
     last: &'a mut Option<ddc_ai::UsageTotals>,
 ) -> impl FnMut(ConvoEvent) + 'a {
     move |e: ConvoEvent| {
@@ -564,16 +615,23 @@ fn turn_events<'a>(
                 name,
                 ok: None,
                 err: None,
+                seq: link.begin(),
+                made: None,
             },
             ConvoEvent::ToolEnd {
                 name,
                 is_error,
                 detail,
-            } => FromWorker::Tool {
-                name,
-                ok: Some(!is_error),
-                err: detail,
-            },
+            } => {
+                let (seq, made) = link.end();
+                FromWorker::Tool {
+                    name,
+                    ok: Some(!is_error),
+                    err: detail,
+                    seq,
+                    made,
+                }
+            }
             ConvoEvent::Usage(u) => {
                 *last = Some(u);
                 FromWorker::Usage(u)
@@ -705,6 +763,19 @@ impl Core {
     /// The folder for agents' dry runs; copies in memory have none.
     pub(super) fn scratch_dir(&self) -> Result<PathBuf, String> {
         Ok(self.copies.dir().ok_or(NO_FOLDER)?.to_path_buf())
+    }
+
+    /// Items added since item `before` belong to the running chat step; the step leaves what
+    /// the draft now creates for the status line.
+    pub(crate) fn stamp_step(&mut self, before: u32) {
+        let seq = self.step_link.current();
+        if seq == 0 {
+            return;
+        }
+        for it in self.plan.items.iter().filter(|i| i.id > before) {
+            self.plan.origin.entry(it.id).or_insert(seq);
+        }
+        self.step_link.leave(self.plan.made_by_table());
     }
 
     pub fn next_item_id(&self) -> u32 {
@@ -1061,6 +1132,7 @@ impl Core {
             // dropping every item drops the files with them
             deliver: self.plan.deliver.filter(|_| !self.plan.items.is_empty()),
             self_check: critic_hook::self_check(self),
+            origin: self.plan.origin_of_items(),
         })
     }
 
@@ -1089,6 +1161,7 @@ impl Core {
             expires_in: None,
             deliver: None,
             self_check: None,
+            origin: Default::default(),
         }
     }
 
@@ -1405,7 +1478,12 @@ impl Core {
         };
         self.turn_t0 = Some(Instant::now());
         let res = {
-            let mut on_event = turn_events(self.tx.clone(), self.stop.clone(), &mut last);
+            let mut on_event = turn_events(
+                self.tx.clone(),
+                self.stop.clone(),
+                self.step_link.clone(),
+                &mut last,
+            );
             conv.run_turn(text, note, mode, &mut *self, &mut on_event)
         };
         self.after_turn(res, kept, last);
@@ -1418,7 +1496,12 @@ impl Core {
         };
         let mut last = w.last;
         let res = {
-            let mut on_event = turn_events(self.tx.clone(), self.stop.clone(), &mut last);
+            let mut on_event = turn_events(
+                self.tx.clone(),
+                self.stop.clone(),
+                self.step_link.clone(),
+                &mut last,
+            );
             conv.resume_turn(&mut *self, &mut on_event)
         };
         self.after_turn(res, w.kept, last);
@@ -1733,7 +1816,10 @@ impl ToolHost for Core {
         }
         self.drain_inbox();
         let images = self.images;
-        self.call_tool(name, args, cx, images)
+        let before = self.plan.next_item;
+        let out = self.call_tool(name, args, cx, images);
+        self.stamp_step(before);
+        out
     }
 }
 
@@ -1842,6 +1928,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         checkpoints: Default::default(),
         turn_wait: None,
         turn_t0: None,
+        step_link: Arc::default(),
     };
     core.take_copy(source)?;
     core.open_scratch()?;
@@ -2920,7 +3007,7 @@ impl UiSession {
     fn on_message(&mut self, m: FromWorker, ed: &mut Editor) {
         match m {
             FromWorker::Text(t) => self.events.push_back(UiEvent::Text(t)),
-            FromWorker::Tool { name, ok, err } => {
+            FromWorker::Tool { name, ok, err, seq, made } => {
                 if ok == Some(false) {
                     let e = tool_error_entry(&self.session, &self.endpoint, &self.model_name, &name, err.as_deref());
                     audit_write(&ed.model, &e);
@@ -2929,7 +3016,7 @@ impl UiSession {
                 let code = err.as_deref().and_then(super::refusals::code_of);
                 let detail = err.clone();
                 let err = err.map(|e| super::refusals::human(&e));
-                self.events.push_back(UiEvent::Tool { name, ok, err, code, detail })
+                self.events.push_back(UiEvent::Tool { name, ok, err, code, detail, seq, made })
             }
             FromWorker::Plan(v) => {
                 self.acked = v.ack;
@@ -3485,6 +3572,7 @@ mod tests {
             expires_in: None,
             deliver: None,
             self_check: None,
+            origin: Default::default(),
         }
     }
 

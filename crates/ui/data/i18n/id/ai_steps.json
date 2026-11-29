@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Model berubah saat langkah berjalan",
  "ai.step.why.skipped": "Langkah tidak berjalan: giliran berakhir",
  "ai.step.why.other": "Langkah tidak selesai",
- "ai.step.unknown": "Alat tidak dikenal"
+ "ai.step.unknown": "Alat tidak dikenal",
+ "ai.step.made_by": "Langkah {n}: {tool}",
+ "ai.step.other": "Perubahan lain",
+ "ai.step.jump": "Langkah",
+ "ai.step.jump.tip": "Ke awal langkah"
 }

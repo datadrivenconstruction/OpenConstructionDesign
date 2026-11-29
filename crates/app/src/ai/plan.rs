@@ -628,6 +628,8 @@ pub struct PlanView {
     pub deliver: Option<crate::deliver::Outputs>,
     /// Critic rounds run on this draft and the findings still open after them.
     pub self_check: Option<super::critic_hook::SelfCheck>,
+    /// The chat tool step (`StepLink` number) that added each item; items from elsewhere have none.
+    pub origin: HashMap<u32, u32>,
 }
 
 /// The agents that proposed the ticked items, each named once (the person's own items excluded).
@@ -735,11 +737,38 @@ pub struct PlanState {
     pub refill: std::collections::VecDeque<(Option<u32>, u8, String)>,
     /// Replans each item descends from: the automatic turn stops at `replan::MAX_TRIES`.
     pub tries: HashMap<u32, u8>,
+    /// The chat tool step that added each item, for the card's step badges.
+    pub origin: HashMap<u32, u32>,
 }
 
 impl PlanState {
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
+    }
+
+    /// `origin` of the items still in the plan.
+    pub fn origin_of_items(&self) -> HashMap<u32, u32> {
+        self.items
+            .iter()
+            .filter_map(|i| Some((i.id, *self.origin.get(&i.id)?)))
+            .collect()
+    }
+
+    /// Elements the plan creates, by table, counted once each, in table order.
+    pub fn made_by_table(&self) -> Vec<(String, u32)> {
+        let mut seen: HashSet<ElKey> = HashSet::new();
+        let mut by: std::collections::BTreeMap<String, u32> = Default::default();
+        for k in self
+            .steps
+            .iter()
+            .flat_map(|s| s.1.iter())
+            .flat_map(super::exec::created_keys)
+        {
+            if super::rows::ELEMENT_TABLES.contains(&k.0.as_str()) && seen.insert(k.clone()) {
+                *by.entry(k.0).or_default() += 1;
+            }
+        }
+        by.into_iter().collect()
     }
 
     pub fn compiled(&self, base_head: u64) -> CompiledPlan {

@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Modellen ändrades medan steget kördes",
  "ai.step.why.skipped": "Steget kördes inte: turen avslutades",
  "ai.step.why.other": "Steget avslutades inte",
- "ai.step.unknown": "Okänt verktyg"
+ "ai.step.unknown": "Okänt verktyg",
+ "ai.step.made_by": "Steg {n}: {tool}",
+ "ai.step.other": "Övriga ändringar",
+ "ai.step.jump": "Steg",
+ "ai.step.jump.tip": "Gå till stegets början"
 }

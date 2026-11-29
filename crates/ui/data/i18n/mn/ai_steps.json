@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Алхам ажиллах үед загвар өөрчлөгдсөн",
  "ai.step.why.skipped": "Алхам ажиллаагүй: эргэлт дууссан",
  "ai.step.why.other": "Алхам дуусаагүй",
- "ai.step.unknown": "Тодорхойгүй хэрэгсэл"
+ "ai.step.unknown": "Тодорхойгүй хэрэгсэл",
+ "ai.step.made_by": "Алхам {n}: {tool}",
+ "ai.step.other": "Бусад өөрчлөлт",
+ "ai.step.jump": "Алхмууд",
+ "ai.step.jump.tip": "Алхмын эхлэл рүү очих"
 }

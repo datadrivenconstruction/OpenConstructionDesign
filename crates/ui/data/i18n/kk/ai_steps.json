@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Қадам орындалып жатқанда модель өзгерді",
  "ai.step.why.skipped": "Қадам орындалмады: жауап аяқталды",
  "ai.step.why.other": "Қадам аяқталмады",
- "ai.step.unknown": "Белгісіз құрал"
+ "ai.step.unknown": "Белгісіз құрал",
+ "ai.step.made_by": "{n}-қадам: {tool}",
+ "ai.step.other": "Басқа өзгерістер",
+ "ai.step.jump": "Қадамдар",
+ "ai.step.jump.tip": "Қадамның басына өту"
 }

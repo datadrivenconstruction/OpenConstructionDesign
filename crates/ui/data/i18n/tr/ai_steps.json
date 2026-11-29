@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Adım çalışırken model değişti",
  "ai.step.why.skipped": "Adım çalışmadı: tur bitti",
  "ai.step.why.other": "Adım tamamlanmadı",
- "ai.step.unknown": "Bilinmeyen araç"
+ "ai.step.unknown": "Bilinmeyen araç",
+ "ai.step.made_by": "Adım {n}: {tool}",
+ "ai.step.other": "Diğer değişiklikler",
+ "ai.step.jump": "Adımlar",
+ "ai.step.jump.tip": "Adımın başına git"
 }

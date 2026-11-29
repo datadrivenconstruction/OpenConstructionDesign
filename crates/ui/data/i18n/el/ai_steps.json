@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Το μοντέλο άλλαξε ενώ εκτελούνταν το βήμα",
  "ai.step.why.skipped": "Το βήμα δεν εκτελέστηκε: ο γύρος τελείωσε",
  "ai.step.why.other": "Το βήμα δεν ολοκληρώθηκε",
- "ai.step.unknown": "Άγνωστο εργαλείο"
+ "ai.step.unknown": "Άγνωστο εργαλείο",
+ "ai.step.made_by": "Βήμα {n}: {tool}",
+ "ai.step.other": "Άλλες αλλαγές",
+ "ai.step.jump": "Βήματα",
+ "ai.step.jump.tip": "Μετάβαση στην αρχή του βήματος"
 }

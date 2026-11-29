@@ -37,5 +37,9 @@
  "ai.step.why.stale": "Malli muuttui vaiheen aikana",
  "ai.step.why.skipped": "Vaihetta ei suoritettu: vuoro päättyi",
  "ai.step.why.other": "Vaihe ei päättynyt",
- "ai.step.unknown": "Tuntematon työkalu"
+ "ai.step.unknown": "Tuntematon työkalu",
+ "ai.step.made_by": "Vaihe {n}: {tool}",
+ "ai.step.other": "Muut muutokset",
+ "ai.step.jump": "Vaiheet",
+ "ai.step.jump.tip": "Siirry vaiheen alkuun"
 }

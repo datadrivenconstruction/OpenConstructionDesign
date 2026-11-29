@@ -37,5 +37,9 @@
  "ai.step.why.stale": "手順の実行中にモデルが変更されました",
  "ai.step.why.skipped": "この手順は実行されませんでした: ターンが終了しました",
  "ai.step.why.other": "この手順は完了しませんでした",
- "ai.step.unknown": "不明なツール"
+ "ai.step.unknown": "不明なツール",
+ "ai.step.made_by": "ステップ {n}: {tool}",
+ "ai.step.other": "その他の変更",
+ "ai.step.jump": "ステップ",
+ "ai.step.jump.tip": "ステップの先頭へ移動"
 }

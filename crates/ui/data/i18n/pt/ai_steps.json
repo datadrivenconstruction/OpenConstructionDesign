@@ -37,5 +37,9 @@
  "ai.step.why.stale": "The model changed while the step ran",
  "ai.step.why.skipped": "The step did not run: the turn ended",
  "ai.step.why.other": "The step did not finish",
- "ai.step.unknown": "Unknown tool"
+ "ai.step.unknown": "Unknown tool",
+ "ai.step.made_by": "Passo {n}: {tool}",
+ "ai.step.other": "Outras alterações",
+ "ai.step.jump": "Passos",
+ "ai.step.jump.tip": "Ir para o início do passo"
 }

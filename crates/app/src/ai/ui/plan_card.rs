@@ -487,6 +487,9 @@ fn item_row(
     let (th, cat) = (cx.th, cx.cat);
     let it = &plan.items[index];
     let counts = logic::item_counts(&plan.diff, it.id);
+    let from = super::provenance::Prov::of(plan).step_of(it.id);
+    let step = from.and_then(|seq| super::provenance::number_of(&st.log, seq));
+    let lit = from.is_some() && super::provenance::lit(ui.ctx()) == from;
     let bg = ui.painter().add(Shape::Noop);
     let at_cursor = st.cursor == Some(it.id);
     // an id per item keeps hover and open state on the same row when the list changes
@@ -531,6 +534,13 @@ fn item_row(
                 if let Some(name) = logic::agent_of(&it.actor) {
                     kit::badge(ui, th, name, kit::Tone::Accent);
                 }
+                if let Some(s) = &step {
+                    let tone = if lit { kit::Tone::Accent } else { kit::Tone::Neutral };
+                    let n = s.n.to_string();
+                    let tool = super::steps::tool_name(cat, &s.name);
+                    let tip = cat.tf("ai.step.made_by", &[("n", &n), ("tool", &tool)]);
+                    kit::badge(ui, th, &n, tone).on_hover_text(tip);
+                }
                 let title = ui.add(
                     egui::Label::new(
                         RichText::new(&it.title)
@@ -552,8 +562,11 @@ fn item_row(
     let hover = ui.rect_contains_pointer(rect);
     if hover {
         *hot = Some(logic::keys_of(&plan.diff, it.id));
+        if let Some(seq) = from {
+            super::provenance::hover(ui.ctx(), seq);
+        }
     }
-    if hover || at_cursor {
+    if hover || at_cursor || lit {
         let fill = th.c("bg.hover");
         ui.painter().set(
             bg,
