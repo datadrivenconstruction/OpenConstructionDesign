@@ -425,13 +425,13 @@ impl EditorApp {
         match act {
             Some(Act::Pick) => {
                 let filter = tr("dlg.imp.filter", &[]);
-                if let Some(p) = crate::shot_press::guard(|| {
-                    crate::file_pick::Dlg::new()
-                        .add_filter(filter, drawing_win::import_exts().as_slice())
-                        .pick_file()
-                }) {
-                    self.import_path = p.to_string_lossy().into_owned();
-                }
+                crate::file_pick::Dlg::new()
+                    .add_filter(filter, drawing_win::import_exts().as_slice())
+                    .pick_file_then(self, |app, p| {
+                        if let Some(p) = p {
+                            app.import_path = p.to_string_lossy().into_owned();
+                        }
+                    });
             }
             Some(Act::Go(p)) => {
                 self.import_flow.outcome = None;

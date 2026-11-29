@@ -462,7 +462,8 @@ fn confirm(app: &mut EditorApp, c: &Card, add: bool) {
 }
 
 /// File dialog with the filters of section 2.1: all supported first, then per family.
-pub fn pick(app: &mut EditorApp, door: Door) -> Outcome {
+/// The dialog does not block the frame: the chosen files are requested in a later frame.
+pub fn pick(app: &mut EditorApp, door: Door) {
     let c = &app.sh.cat;
     let all: Vec<&str> = if door == Door::Import {
         ALL.iter().copied().filter(|e| *e != "ddc").collect()
@@ -485,12 +486,13 @@ pub fn pick(app: &mut EditorApp, door: Door) -> Outcome {
             app.chrome.start.open = false;
             app.welcome_closed = true;
         }
-        return Outcome::Nothing;
+        return;
     }
-    match crate::shot_press::guard(|| d.pick_files()) {
-        Some(files) if !files.is_empty() => request(app, files, door),
-        _ => Outcome::Nothing,
-    }
+    d.pick_files_then(app, move |app, files| {
+        if let Some(files) = files.filter(|f| !f.is_empty()) {
+            request(app, files, door);
+        }
+    });
 }
 
 pub fn h_open(app: &mut EditorApp) {

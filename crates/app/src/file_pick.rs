@@ -68,6 +68,23 @@ fn scripted() -> Option<Option<PathBuf>> {
     SCRIPT.with(|s| s.borrow_mut().as_mut().map(|q| q.pop_front()))
 }
 
+/// Tests: stands in for the OS dialog (blocks like one); every native picker asks it first.
+#[cfg(test)]
+type FakeOs = std::sync::Arc<dyn Fn() -> Option<Vec<PathBuf>> + Send + Sync>;
+#[cfg(test)]
+static FAKE_OS: std::sync::Mutex<Option<FakeOs>> = std::sync::Mutex::new(None);
+
+#[cfg(test)]
+fn fake_os() -> Option<Option<Vec<PathBuf>>> {
+    let f = FAKE_OS.lock().ok()?.clone()?;
+    Some(f())
+}
+
+#[cfg(not(test))]
+fn fake_os() -> Option<Option<Vec<PathBuf>>> {
+    None
+}
+
 /// Native file dialog builder with a screenshot-mode gate.
 pub struct Dlg {
     inner: FileDialog,
@@ -109,7 +126,10 @@ impl Dlg {
             return p;
         }
         let Self { inner, blocked } = self;
-        crate::shot_press::guarded(blocked, || inner.pick_file())
+        crate::shot_press::guarded(blocked, || match fake_os() {
+            Some(r) => r.and_then(|v| v.into_iter().next()),
+            None => inner.pick_file(),
+        })
     }
 
     pub fn pick_files(self) -> Option<Vec<PathBuf>> {
@@ -117,7 +137,10 @@ impl Dlg {
             return None;
         }
         let Self { inner, blocked } = self;
-        crate::shot_press::guarded(blocked, || inner.pick_files())
+        crate::shot_press::guarded(blocked, || match fake_os() {
+            Some(r) => r,
+            None => inner.pick_files(),
+        })
     }
 
     pub fn save_file(self) -> Option<PathBuf> {
@@ -125,7 +148,10 @@ impl Dlg {
             return None;
         }
         let Self { inner, blocked } = self;
-        crate::shot_press::guarded(blocked, || inner.save_file())
+        crate::shot_press::guarded(blocked, || match fake_os() {
+            Some(r) => r.and_then(|v| v.into_iter().next()),
+            None => inner.save_file(),
+        })
     }
 
     pub fn pick_folder(self) -> Option<PathBuf> {
@@ -134,6 +160,129 @@ impl Dlg {
         }
         let Self { inner, blocked } = self;
         crate::shot_press::guarded(blocked, || inner.pick_folder())
+    }
+}
+
+/// Work a closed dialog leaves for the next frame: the app applies it as a command.
+type Done = Box<dyn FnOnce(&mut crate::shell::EditorApp) + Send>;
+
+static INBOX: std::sync::Mutex<Vec<Done>> = std::sync::Mutex::new(Vec::new());
+static WAKE: std::sync::Mutex<Option<egui::Context>> = std::sync::Mutex::new(None);
+/// One native dialog at a time: a second request while one is up is dropped.
+static OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// True while a dialog opened by a `*_then` call is up.
+pub fn dialog_open() -> bool {
+    OPEN.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Once per frame: remembers the context so a closing dialog can wake the UI, then applies
+/// every finished dialog's result.
+pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) {
+    if let Ok(mut w) = WAKE.lock() {
+        if w.is_none() {
+            *w = Some(ctx.clone());
+        }
+    }
+    let done = INBOX.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default();
+    for f in done {
+        f(app);
+    }
+}
+
+/// Runs `ask` on a worker thread so the frame loop keeps painting while the OS dialog is up;
+/// `then` gets the answer on the UI thread in a later frame. A scripted or blocked picker
+/// answers at once, without a thread.
+fn later<T: Send + 'static>(
+    app: &mut crate::shell::EditorApp,
+    blocked: bool,
+    scripted: Option<Option<T>>,
+    ask: impl FnOnce() -> Option<T> + Send + 'static,
+    then: impl FnOnce(&mut crate::shell::EditorApp, Option<T>) + Send + 'static,
+) {
+    use std::sync::atomic::Ordering::SeqCst;
+    if let Some(r) = scripted {
+        return then(app, r);
+    }
+    if blocked {
+        return then(app, None);
+    }
+    if OPEN.swap(true, SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let r = ask();
+        if let Ok(mut q) = INBOX.lock() {
+            q.push(Box::new(move |app| {
+                OPEN.store(false, SeqCst);
+                then(app, r)
+            }));
+        }
+        if let Ok(w) = WAKE.lock() {
+            if let Some(c) = w.as_ref() {
+                c.request_repaint();
+            }
+        }
+    });
+}
+
+impl Dlg {
+    /// Like `pick_file`, but the frame is not blocked: `then` runs in a later frame (at once when
+    /// scripted or blocked). `None` means cancelled.
+    pub fn pick_file_then(
+        self,
+        app: &mut crate::shell::EditorApp,
+        then: impl FnOnce(&mut crate::shell::EditorApp, Option<PathBuf>) + Send + 'static,
+    ) {
+        let Self { inner, blocked } = self;
+        later(
+            app,
+            blocked,
+            scripted(),
+            move || match fake_os() {
+                Some(r) => r.and_then(|v| v.into_iter().next()),
+                None => inner.pick_file(),
+            },
+            then,
+        )
+    }
+
+    pub fn pick_files_then(
+        self,
+        app: &mut crate::shell::EditorApp,
+        then: impl FnOnce(&mut crate::shell::EditorApp, Option<Vec<PathBuf>>) + Send + 'static,
+    ) {
+        let Self { inner, blocked } = self;
+        let scripted = scripted().map(|_| None);
+        later(
+            app,
+            blocked,
+            scripted,
+            move || match fake_os() {
+                Some(r) => r,
+                None => inner.pick_files(),
+            },
+            then,
+        )
+    }
+
+    pub fn save_file_then(
+        self,
+        app: &mut crate::shell::EditorApp,
+        then: impl FnOnce(&mut crate::shell::EditorApp, Option<PathBuf>) + Send + 'static,
+    ) {
+        let Self { inner, blocked } = self;
+        let scripted = scripted().map(|_| None);
+        later(
+            app,
+            blocked,
+            scripted,
+            move || match fake_os() {
+                Some(r) => r.and_then(|v| v.into_iter().next()),
+                None => inner.save_file(),
+            },
+            then,
+        )
     }
 }
 
@@ -182,6 +331,101 @@ mod tests {
         assert!(Dlg::with_blocked(true).set_file_name("a.x").set_directory(".").save_file().is_none());
         assert!(Dlg::with_blocked(true).pick_folder().is_none());
         assert!(!confirm_gated(true, "t", "d"));
+    }
+
+    /// While the OS dialog is up the frame returns at once; the answer is applied as a command
+    /// in a later frame, on the UI thread.
+    #[test]
+    fn an_open_dialog_does_not_block_the_frame_and_its_answer_is_applied_later() {
+        use std::sync::mpsc;
+        let _one = DIALOG.lock().unwrap_or_else(|e| e.into_inner());
+        let ctx = egui::Context::default();
+        let mut app = crate::shell::EditorApp::new(
+            crate::editor::Editor::start_project().unwrap(),
+            None,
+            "test".into(),
+        );
+        let (release, gate) = mpsc::channel::<()>();
+        let (got, seen) = mpsc::channel::<(std::thread::ThreadId, Option<PathBuf>)>();
+        let ui = std::thread::current().id();
+        let t0 = std::time::Instant::now();
+        later(
+            &mut app,
+            false,
+            None,
+            move || {
+                gate.recv().unwrap();
+                Some(PathBuf::from("a.ddc"))
+            },
+            move |_, p| got.send((std::thread::current().id(), p)).unwrap(),
+        );
+        assert!(t0.elapsed() < std::time::Duration::from_millis(500), "the call waited for the dialog");
+        assert!(dialog_open());
+        // frames keep running while the dialog is up, and nothing is applied yet
+        for _ in 0..3 {
+            frame(&mut app, &ctx);
+        }
+        assert!(seen.try_recv().is_err());
+        // a second request is dropped while one dialog is up
+        later(&mut app, false, None, || Some(PathBuf::new()), |_, _| panic!("second dialog"));
+        release.send(()).unwrap();
+        let t = std::time::Instant::now();
+        let (on, answer) = loop {
+            frame(&mut app, &ctx);
+            if let Ok(v) = seen.try_recv() {
+                break v;
+            }
+            assert!(t.elapsed() < std::time::Duration::from_secs(5), "answer never applied");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        assert_eq!(on, ui, "applied off the UI thread");
+        assert_eq!(answer, Some(PathBuf::from("a.ddc")));
+        assert!(!dialog_open());
+    }
+
+    /// One native-dialog test at a time: the dialog slot and the fake are global.
+    static DIALOG: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// The real Open and Import commands return before the OS dialog answers.
+    #[test]
+    fn the_open_and_import_commands_return_while_the_dialog_is_up() {
+        use std::sync::{atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc, Arc, Mutex};
+        let _one = DIALOG.lock().unwrap_or_else(|e| e.into_inner());
+        let ctx = egui::Context::default();
+        for cmd in ["file.open", "file.import"] {
+            let mut app = crate::shell::EditorApp::new(
+                crate::editor::Editor::start_project().unwrap(),
+                None,
+                "test".into(),
+            );
+            let (release, gate) = mpsc::channel::<()>();
+            let gate = Mutex::new(gate);
+            let asked = Arc::new(AtomicUsize::new(0));
+            let n = asked.clone();
+            let closed = Arc::new(AtomicBool::new(false));
+            let c = closed.clone();
+            // a dialog that stays up until released (or 8 s, so a blocking caller finishes)
+            *FAKE_OS.lock().unwrap() = Some(Arc::new(move || {
+                n.fetch_add(1, SeqCst);
+                let _ = gate.lock().unwrap().recv_timeout(std::time::Duration::from_secs(8));
+                c.store(true, SeqCst);
+                Some(vec![])
+            }));
+            assert!(app.run(cmd), "{cmd} is not a command");
+            // the command is back while the dialog has not been answered
+            assert!(!closed.load(SeqCst), "{cmd} returned only after the dialog closed");
+            assert!(dialog_open(), "{cmd}: no dialog is up");
+            frame(&mut app, &ctx);
+            release.send(()).unwrap();
+            let t = std::time::Instant::now();
+            while dialog_open() {
+                frame(&mut app, &ctx);
+                assert!(t.elapsed() < std::time::Duration::from_secs(5), "{cmd}: the answer never came");
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert_eq!(asked.load(SeqCst), 1, "{cmd}");
+            *FAKE_OS.lock().unwrap() = None;
+        }
     }
 
     fn scan(dir: &Path, needle: &str, hits: &mut Vec<String>) {

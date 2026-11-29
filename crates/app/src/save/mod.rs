@@ -125,19 +125,21 @@ fn export_ifc_as(a: &mut EditorApp, schema: IfcSchema) {
             d = d.set_directory(dir);
         }
     }
-    let Some(path) = d.save_file() else { return };
-    a.save.export_schema = Some(schema);
-    let source = source_of(&a.ed.model);
-    start(
-        a,
-        Resolved {
-            target: with_ifc_ext(path),
-            over_source: false,
-            source,
-            record: false,
-        },
-    );
-    a.save.export_schema = None;
+    d.save_file_then(a, move |a, path| {
+        let Some(path) = path else { return };
+        a.save.export_schema = Some(schema);
+        let source = source_of(&a.ed.model);
+        start(
+            a,
+            Resolved {
+                target: with_ifc_ext(path),
+                over_source: false,
+                source,
+                record: false,
+            },
+        );
+        a.save.export_schema = None;
+    });
 }
 
 /// `<project or source dir>/<stem>-edited.ifc`: the stem of the source when there is one. `None`
@@ -266,15 +268,14 @@ fn with_ifc_ext(p: PathBuf) -> PathBuf {
 }
 
 fn save_ifc_as(a: &mut EditorApp) {
-    if let Some(path) = ask_path(a) {
-        save_ifc_as_to(a, path);
-    }
+    ask_path(a, save_ifc_as_to);
 }
 
-fn ask_path(a: &mut EditorApp) -> Option<PathBuf> {
+/// Asks for an IFC file without blocking the frame; `then` gets the path in a later frame.
+fn ask_path(a: &mut EditorApp, then: impl FnOnce(&mut EditorApp, PathBuf) + Send + 'static) {
     if a.save.running.is_some() {
         status(a, "job.busy");
-        return None;
+        return;
     }
     let plan = resolve(a);
     let mut d = crate::file_pick::Dlg::new().add_filter("IFC", &[FORMAT]);
@@ -286,7 +287,11 @@ fn ask_path(a: &mut EditorApp) -> Option<PathBuf> {
             d = d.set_directory(dir);
         }
     }
-    d.save_file().map(with_ifc_ext)
+    d.save_file_then(a, move |a, p| {
+        if let Some(p) = p {
+            then(a, with_ifc_ext(p));
+        }
+    });
 }
 
 pub(crate) fn save_ifc_as_to(a: &mut EditorApp, path: PathBuf) {
@@ -317,9 +322,11 @@ fn export_ifc_copy(a: &mut EditorApp) {
             d = d.set_directory(dir);
         }
     }
-    if let Some(path) = d.save_file() {
-        export_copy(a, path);
-    }
+    d.save_file_then(a, |a, path| {
+        if let Some(path) = path {
+            export_copy(a, path);
+        }
+    });
 }
 
 /// One-off export to a file the user named, through the same safe pipeline; nothing is remembered.

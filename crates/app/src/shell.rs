@@ -1271,6 +1271,7 @@ impl EditorApp {
         self.recover_window(ctx);
         crate::project_ui::frame(self, ctx);
         crate::save::frame(self, ctx);
+        crate::file_pick::frame(self, ctx);
 
         let s = &mut self.sh;
         let bottom = d.row + self.chrome.tasks.window_h;
