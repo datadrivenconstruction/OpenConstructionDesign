@@ -65,6 +65,8 @@ fn len(v: f64, unit: &str) -> Option<(f64, &'static str)> {
 fn angle(v: f64, unit: &str) -> Option<(f64, &'static str)> {
     Some(match unit {
         "deg" => (snap_deg(v), "deg"),
+        // a round radian value (0.5) is exact as given; only the others move to degrees
+        "rad" if (v * 1e4).round() / 1e4 == v => (v, "rad"),
         "rad" => (snap_deg(v.to_degrees()), "deg"),
         _ => return None,
     })
