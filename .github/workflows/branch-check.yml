@@ -28,6 +28,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 240
     steps:
+      # the text lints compare bytes, so check out with LF as on the dev machines
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch || github.ref }}
