@@ -1146,6 +1146,9 @@ impl PanelUi {
                     })
                 });
                 let has_receipt = receipt.is_some();
+                if let Some(r) = &receipt {
+                    crate::ai::applied_glow::start(&r.ids);
+                }
                 if connect::policy_flag(&app.ed.model, connect::PLAY_BUILD_KEY, false) {
                     if let Some(r) = &receipt {
                         receipt::play_build(&r.ids);
@@ -1954,6 +1957,9 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
 pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
     set_view_rect(Some(area));
     preview::paint_3d(ctx, &app.view, &app.ed);
+    if app.view3d {
+        crate::ai::applied_glow::paint_3d(app, ctx);
+    }
     found::view_panel(ctx, &app.sh.theme, &app.sh.cat, area);
     if preview::rev() == 0 {
         return;

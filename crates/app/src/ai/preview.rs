@@ -299,7 +299,7 @@ fn outer_ring(rings: &[Vec<V2>]) -> Vec<(f64, f64)> {
 }
 
 /// Outlines that come from the element itself; the rest takes the hull of its mesh.
-fn own_outline(ed: &Editor, key: &ElKey) -> Vec<(f64, f64)> {
+pub(crate) fn own_outline(ed: &Editor, key: &ElKey) -> Vec<(f64, f64)> {
     let id = key.1;
     match key.0.as_str() {
         "wall" => ed
@@ -507,6 +507,7 @@ pub struct Palette {
     pub ai_changed: Color32,
     pub ai_deleted: Color32,
     pub selection: Color32,
+    pub ai_accent: Color32,
 }
 
 /// The shared change kind (`ddc_ui::diff_kind`) of a plan row.
@@ -547,6 +548,7 @@ pub fn pal(dark: bool) -> &'static Palette {
                 ai_changed: c(DiffKind::Changed.token()),
                 ai_deleted: c(DiffKind::Deleted.token()),
                 selection: c("selection"),
+                ai_accent: c("ai.accent"),
             }
         };
         [of(Mode::Light), of(Mode::Dark)]
@@ -775,6 +777,7 @@ fn mark(
 pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn Fn(V2) -> Pos2) {
     let ov = pal(p.ctx().style().visuals.dark_mode);
     let hot = lit(p.ctx());
+    super::applied_glow::paint_plan(p, ed, super::applied_glow::tick(p.ctx()), to_s);
     paint_loose_hot(p, ed, &hot, shown().as_deref(), ov, to_s);
     let Some(set) = shown() else {
         return;
@@ -910,7 +913,7 @@ const BOX_EDGES: [(usize, usize); 12] = [
     (3, 7),
 ];
 
-fn draw_box(p: &Painter, view: &crate::viewport::Viewport, b: &Aabb, dz: f32, st: Stroke) {
+pub(crate) fn draw_box(p: &Painter, view: &crate::viewport::Viewport, b: &Aabb, dz: f32, st: Stroke) {
     draw_box_form(p, view, b, dz, st, ghost::LineForm::Solid);
 }
 

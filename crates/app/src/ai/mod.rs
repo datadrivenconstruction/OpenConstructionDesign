@@ -34,6 +34,7 @@ pub mod checkpoints;
 pub mod receipt;
 pub mod refusals;
 pub mod grid_tool;
+pub mod applied_glow;
 pub mod ghost;
 pub mod lower;
 pub mod materials;
