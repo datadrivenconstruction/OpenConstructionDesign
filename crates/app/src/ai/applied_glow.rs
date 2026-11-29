@@ -54,7 +54,13 @@ pub fn start(keys: &[ElKey]) {
         return;
     }
     let keys = keys.iter().take(MAX_BOXES).cloned().collect();
-    GLOW.with(|g| *g.borrow_mut() = Some(Glow { keys, born: web_time::Instant::now(), boxes: vec![] }));
+    GLOW.with(|g| {
+        *g.borrow_mut() = Some(Glow {
+            keys,
+            born: web_time::Instant::now(),
+            boxes: vec![],
+        })
+    });
 }
 
 pub fn active() -> bool {
@@ -97,7 +103,11 @@ pub fn tick(ctx: &egui::Context) -> f32 {
             ctx.request_repaint();
             return 0.0;
         }
-        ctx.request_repaint_after(std::time::Duration::from_millis(if reduced { 100 } else { 33 }));
+        ctx.request_repaint_after(std::time::Duration::from_millis(if reduced {
+            100
+        } else {
+            33
+        }));
         strength(age, reduced)
     })
 }
@@ -106,7 +116,9 @@ pub fn tick(ctx: &egui::Context) -> f32 {
 fn boxes(app: &EditorApp) -> Vec<ddc_render::Aabb> {
     GLOW.with(|g| {
         let mut g = g.borrow_mut();
-        let Some(glow) = g.as_mut() else { return vec![] };
+        let Some(glow) = g.as_mut() else {
+            return vec![];
+        };
         if glow.boxes.is_empty() {
             glow.boxes = glow
                 .keys
@@ -121,7 +133,9 @@ fn boxes(app: &EditorApp) -> Vec<ddc_render::Aabb> {
 }
 
 fn accent(ctx: &egui::Context, k: f32) -> Color32 {
-    crate::ai::preview::pal(ctx.style().visuals.dark_mode).ai_accent.gamma_multiply(k)
+    crate::ai::preview::pal(ctx.style().visuals.dark_mode)
+        .ai_accent
+        .gamma_multiply(k)
 }
 
 /// In 3D: a soft halo and an outline box around each element.
@@ -130,13 +144,21 @@ pub fn paint_3d(app: &EditorApp, ctx: &egui::Context) {
     if k <= 0.0 || !app.view3d {
         return;
     }
-    let Some(rect) = app.view.frame_rect() else { return };
+    let Some(rect) = app.view.frame_rect() else {
+        return;
+    };
     let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("ddc.ai.applied_glow"));
     ddc_ui::z::canvas(ctx, layer);
     let p = Painter::new(ctx.clone(), layer, rect);
     let dz = app.ed.elevation as f32;
     for b in boxes(app) {
-        crate::ai::preview::draw_box(&p, &app.view, &b, dz, Stroke::new(HALO_PX, accent(ctx, k * HALO_ALPHA)));
+        crate::ai::preview::draw_box(
+            &p,
+            &app.view,
+            &b,
+            dz,
+            Stroke::new(HALO_PX, accent(ctx, k * HALO_ALPHA)),
+        );
         crate::ai::preview::draw_box(&p, &app.view, &b, dz, Stroke::new(LINE_PX, accent(ctx, k)));
     }
 }
@@ -146,18 +168,29 @@ pub fn paint_plan(p: &Painter, ed: &Editor, k: f32, to_s: &dyn Fn(ddc_geom::V2) 
     if k <= 0.0 {
         return;
     }
-    let keys: Vec<ElKey> = GLOW.with(|g| g.borrow().as_ref().map(|g| g.keys.clone()).unwrap_or_default());
+    let keys: Vec<ElKey> = GLOW.with(|g| {
+        g.borrow()
+            .as_ref()
+            .map(|g| g.keys.clone())
+            .unwrap_or_default()
+    });
     let col = accent(p.ctx(), k);
     for key in keys.iter().take(MAX_BOXES) {
         let own = crate::ai::preview::own_outline(ed, key);
         if own.len() < 2 {
             continue;
         }
-        let mut line: Vec<Pos2> = own.iter().map(|(x, y)| to_s(ddc_geom::v2(*x, *y))).collect();
+        let mut line: Vec<Pos2> = own
+            .iter()
+            .map(|(x, y)| to_s(ddc_geom::v2(*x, *y)))
+            .collect();
         if line.len() > 2 {
             line.push(line[0]);
         }
-        p.add(Shape::line(line.clone(), Stroke::new(HALO_PX, col.gamma_multiply(HALO_ALPHA))));
+        p.add(Shape::line(
+            line.clone(),
+            Stroke::new(HALO_PX, col.gamma_multiply(HALO_ALPHA)),
+        ));
         p.add(Shape::line(line, Stroke::new(LINE_PX, col)));
     }
 }
@@ -186,7 +219,10 @@ mod tests {
 
     #[test]
     fn input_ends_it_but_not_the_apply_click_itself() {
-        assert!(!over(0.1, true), "the click that applied is not a reason to stop");
+        assert!(
+            !over(0.1, true),
+            "the click that applied is not a reason to stop"
+        );
         assert!(over(GRACE_S + 0.1, true));
         assert!(!over(1.0, false));
         assert!(over(LIFE_S, false));

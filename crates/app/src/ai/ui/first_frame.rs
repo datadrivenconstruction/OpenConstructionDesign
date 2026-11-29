@@ -8,7 +8,9 @@
 pub type Pose = [f32; 6];
 
 pub fn pose_of(c: &ddc_render::OrbitCamera) -> Pose {
-    [c.target.x, c.target.y, c.target.z, c.yaw, c.pitch, c.distance]
+    [
+        c.target.x, c.target.y, c.target.z, c.yaw, c.pitch, c.distance,
+    ]
 }
 
 #[derive(Default)]
@@ -57,7 +59,10 @@ mod tests {
         f.turn_started(P);
         assert!(!f.want(false, P), "no draft yet");
         assert!(f.want(true, P), "first frame of the draft");
-        assert!(!f.want(true, P), "later updates of the same draft do not frame again");
+        assert!(
+            !f.want(true, P),
+            "later updates of the same draft do not frame again"
+        );
         assert!(!f.want(false, P));
         assert!(f.want(true, P), "a new draft after the old one went");
     }
@@ -69,7 +74,10 @@ mod tests {
         let mut moved = P;
         moved[3] += 0.3;
         assert!(!f.want(true, moved));
-        assert!(!f.want(true, P), "still the same draft: no late frame either");
+        assert!(
+            !f.want(true, P),
+            "still the same draft: no late frame either"
+        );
     }
 
     #[test]
@@ -78,7 +86,10 @@ mod tests {
         let mut set = crate::ai::preview::PreviewSet::default();
         let mk = |x: f32| {
             let mut b = Aabb::EMPTY;
-            b.union(&Aabb { min: [x, 0.0, 0.0].into(), max: [x + 1.0, 1.0, 1.0].into() });
+            b.union(&Aabb {
+                min: [x, 0.0, 0.0].into(),
+                max: [x + 1.0, 1.0, 1.0].into(),
+            });
             b
         };
         set.boxes.insert(("wall".into(), 1), mk(0.0));
