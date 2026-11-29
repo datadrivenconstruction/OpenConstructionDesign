@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.1 (unreleased)
+
+### Interface
+- Right-to-left languages show empty states, toasts, the command palette and pickers in the right order.
+
+### 3D view
+- The 3D view builds component meshes once and a one-level scene places only that level; a latticed member resting on the ground is lifted onto it.
+- A view snapshot that is too large shrinks further before it gives up, and keeps when it was drawn.
+
 ## 1.4.0 (2026-11-29)
 
 ### Command line
