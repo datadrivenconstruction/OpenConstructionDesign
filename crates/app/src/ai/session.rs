@@ -56,6 +56,10 @@ mod mcp_ops;
 #[doc(hidden)]
 pub mod pure_exec;
 mod merge_card;
+mod partial;
+#[cfg(test)]
+mod partial_tests;
+pub use partial::{set_gap_ms as set_partial_gap_ms, PartialMsg};
 pub use lifecycle::{sweep_on_start, sweep_stale_snapshots, SNAP_STALE_AGE};
 /// `Display` of a provider failure, with the wait the server asked for when it named one.
 pub fn provider_text(e: &ddc_ai::ProviderError) -> String {
@@ -269,6 +273,8 @@ pub enum FromWorker {
         text: String,
     },
     IssueDraft(Box<ddc_model::Topic>),
+    /// The draft so far while a turn runs, step by step.
+    Partial(PartialMsg),
     ExportOffer {
         cat: String,
         filter: Option<String>,
@@ -541,6 +547,8 @@ pub struct Core {
     turn_wait: Option<TurnWait>,
     /// When the running turn began; its length goes to the log with the turn.
     turn_t0: Option<Instant>,
+    /// The ghost that grows while a turn runs.
+    partial: partial::Partial,
 }
 
 struct TurnWait {
@@ -1093,6 +1101,7 @@ impl Core {
     }
 
     fn publish(&mut self) {
+        self.partial.note_card();
         match self.build_view(true) {
             Ok(v) => {
                 self.published = !v.items.is_empty();
@@ -1404,6 +1413,7 @@ impl Core {
             None => text,
         };
         self.turn_t0 = Some(Instant::now());
+        self.partial_begin();
         let res = {
             let mut on_event = turn_events(self.tx.clone(), self.stop.clone(), &mut last);
             conv.run_turn(text, note, mode, &mut *self, &mut on_event)
@@ -1485,6 +1495,7 @@ impl Core {
             self.audit_as("user", "cancel", None, None, "ok");
         }
         self.publish_shown();
+        self.partial_end();
         if !self.plan.items.is_empty() {
             let summary = format!(
                 "items={} compiled={} flagged={}",
@@ -1732,8 +1743,12 @@ impl ToolHost for Core {
             return CmdError::new(ErrorCode::Cancelled, "cancelled").outcome();
         }
         self.drain_inbox();
+        // a step the rate held back shows before the next one runs
+        self.partial_tick(cx.cancel.is_cancelled());
         let images = self.images;
-        self.call_tool(name, args, cx, images)
+        let out = self.call_tool(name, args, cx, images);
+        self.partial_tick(cx.cancel.is_cancelled());
+        out
     }
 }
 
@@ -1842,6 +1857,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         checkpoints: Default::default(),
         turn_wait: None,
         turn_t0: None,
+        partial: Default::default(),
     };
     core.take_copy(source)?;
     core.open_scratch()?;
@@ -2010,6 +2026,22 @@ pub struct UiSession {
     /// Requests sent in this session and the last one's text: the source of applied values.
     asks: u32,
     last_ask: String,
+    /// The growing ghost of the running turn: (turn, set), and what arrived, for checks.
+    partial: Option<(u64, Arc<preview::PreviewSet>)>,
+    partial_log: Vec<PartialNote>,
+    #[cfg(test)]
+    partial_last: Option<Arc<preview::PreviewSet>>,
+}
+
+/// One partial snapshot as the UI took it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PartialNote {
+    pub turn: u64,
+    pub seq: u32,
+    pub reset: bool,
+    /// Shaped and counted elements on show after it.
+    pub shaped: usize,
+    pub omitted: usize,
 }
 
 /// Who an Apply of `items` says set the values: a generator, a check fix, or the assistant.
@@ -2143,11 +2175,80 @@ impl UiSession {
             track: Default::default(),
             asks: 0,
             last_ask: String::new(),
+            partial: None,
+            partial_log: vec![],
+            #[cfg(test)]
+            partial_last: None,
         })
     }
 
     pub fn plan(&self) -> Option<&Arc<PlanView>> {
         self.plan.as_ref()
+    }
+
+    /// The ghost of the running turn so far; gone at once on Stop.
+    pub fn partial(&self) -> Option<Arc<preview::PreviewSet>> {
+        self.partial
+            .as_ref()
+            .filter(|_| !self.cancel.is_cancelled())
+            .map(|p| p.1.clone())
+    }
+
+    /// The partial snapshots of the last turn in the order they arrived.
+    pub fn partial_log(&self) -> &[PartialNote] {
+        &self.partial_log
+    }
+
+    fn on_partial(&mut self, m: PartialMsg) {
+        let (turn, seq, reset, set) = match m {
+            PartialMsg::End { turn } => {
+                if self.partial.as_ref().is_some_and(|p| p.0 <= turn) {
+                    self.partial = None;
+                }
+                return;
+            }
+            PartialMsg::Delta { turn, seq, reset, set } => (turn, seq, reset, set),
+        };
+        if self.cancel.is_cancelled() {
+            return;
+        }
+        let prev = self.partial.take();
+        let acc = match prev {
+            Some((t, mut acc)) if t == turn && !reset => {
+                preview::absorb(Arc::make_mut(&mut acc), &set);
+                acc
+            }
+            prev => {
+                // a full snapshot: only what the ghost or the card did not show yet is new
+                let before = prev
+                    .as_ref()
+                    .map(|p| &p.1.kinds)
+                    .or(self.plan.as_ref().map(|p| &p.preview.kinds));
+                let mut all = (*set).clone();
+                all.fresh = set
+                    .kinds
+                    .keys()
+                    .filter(|k| !before.is_some_and(|b| b.contains_key(*k)))
+                    .cloned()
+                    .collect();
+                Arc::new(all)
+            }
+        };
+        if seq == 0 {
+            self.partial_log.clear();
+        }
+        self.partial_log.push(PartialNote {
+            turn,
+            seq,
+            reset,
+            shaped: acc.kinds.len(),
+            omitted: acc.omitted,
+        });
+        #[cfg(test)]
+        {
+            self.partial_last = Some(acc.clone());
+        }
+        self.partial = Some((turn, acc));
     }
 
     /// What a follow-up changed since the person last looked; None when nothing did.
@@ -2211,6 +2312,8 @@ impl UiSession {
         }
         self.cancel.reset();
         self.busy = true;
+        self.partial = None;
+        self.partial_log.clear();
         self.redraft.on_send();
         self.track.clear();
         self.asks += 1;
@@ -2943,6 +3046,8 @@ impl UiSession {
                 self.track.on_plan(&keyed);
                 let fixes = self.redraft.on_plan(&keyed);
                 self.plan = if v.items.is_empty() { None } else { Some(v) };
+                // the card is what the draft holds: the partial ghost has served
+                self.partial = None;
                 if !fixes.is_empty() {
                     self.set_checked(fixes);
                 }
@@ -2965,6 +3070,7 @@ impl UiSession {
             }
             FromWorker::Failed(e) => self.events.push_back(UiEvent::Failed(e)),
             FromWorker::Idle => self.busy = false,
+            FromWorker::Partial(m) => self.on_partial(m),
             FromWorker::AutoTurn => self.busy = true,
             FromWorker::TurnEnd(end) => self.events.push_back(UiEvent::TurnDone(end)),
             FromWorker::Ready { base, work } => self.paths = Some((base, work)),

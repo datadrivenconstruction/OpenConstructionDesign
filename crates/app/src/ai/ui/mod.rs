@@ -340,6 +340,8 @@ pub enum Action {
 #[derive(Clone, Default)]
 pub struct Facts {
     pub plan: Option<Arc<PlanView>>,
+    /// The ghost of the running turn so far: drawn instead of the card's until the turn ends.
+    pub partial: Option<Arc<crate::ai::PreviewSet>>,
     pub has_session: bool,
     pub busy: bool,
     pub stale: bool,
@@ -366,6 +368,7 @@ impl Facts {
             let mut f = match s.as_ref().filter(|_| !inert) {
                 Some(u) => Facts {
                     plan: u.plan().cloned(),
+                    partial: u.partial(),
                     has_session: true,
                     busy: u.is_busy(),
                     stale: u.is_stale(),
@@ -1846,11 +1849,16 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let dark = ctx.style().visuals.dark_mode;
     // with no chat card, the oldest external agent's draft is what plan and 3D preview
     let shown = facts
-        .plan
-        .as_ref()
-        .or_else(|| facts.agents.first().map(|a| &a.plan))
-        .filter(|_| st.visible() && st.preview_on)
-        .map(|p| p.preview.clone());
+        .partial
+        .clone()
+        .or_else(|| {
+            facts
+                .plan
+                .as_ref()
+                .or_else(|| facts.agents.first().map(|a| &a.plan))
+                .map(|p| p.preview.clone())
+        })
+        .filter(|_| st.visible() && st.preview_on);
     preview::publish(shown, dark);
     preview::set_before(crate::ai::ghost::read_before(ctx, preview::rev() != 0));
 
