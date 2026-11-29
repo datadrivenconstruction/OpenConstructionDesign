@@ -974,8 +974,16 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
         let (b, col) = match kind {
             RowKind::Deleted => (set.boxes.get(key), ov.ai_deleted),
             RowKind::Changed => (set.before_boxes.get(key), ov.ai_changed.gamma_multiply(0.7)),
+            // the draft itself: a solid box in its kind colour, so the shell reads on any canvas
             RowKind::Created => (None, ov.ai_created),
         };
+        if *kind != RowKind::Deleted && ghosts < ghost::GHOST_BOXES {
+            if let Some(b) = set.boxes.get(key) {
+                ghosts += 1;
+                let st = ghost::ghost_style(diff_kind(*kind), hot.contains(key), false);
+                draw_box(&p, view, b, dz, Stroke::new(st.map_or(OUTLINE_PX, |s| s.width_px), pal(ctx.style().visuals.dark_mode).ai(*kind)));
+            }
+        }
         let Some(b) = b else {
             continue;
         };

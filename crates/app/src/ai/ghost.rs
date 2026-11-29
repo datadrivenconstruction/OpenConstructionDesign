@@ -39,6 +39,10 @@ pub struct GhostStyle {
 const BASE_PX: f32 = 2.0;
 const HOT_EXTRA_PX: f32 = 1.0;
 const HOT_FILL_GAIN: f32 = 1.5;
+/// Fill strength per kind: high enough that a ghost reads on light and dark canvases alike.
+pub const FILL_ADDED: f32 = 0.45;
+pub const FILL_CHANGED: f32 = 0.38;
+pub const FILL_DELETED: f32 = 0.14;
 
 /// Draft style by change kind. `None` while Before is shown: the model is drawn as it is and the
 /// draft adds nothing on top.
@@ -47,12 +51,12 @@ pub fn ghost_style(kind: DiffKind, hot: bool, before_mode: bool) -> Option<Ghost
         return None;
     }
     let (line, fill) = match kind {
-        // added: solid accent with a body
-        DiffKind::Added => (LineForm::Solid, 0.30),
+        // added: solid accent with a body; strong enough to read on a light canvas
+        DiffKind::Added => (LineForm::Solid, FILL_ADDED),
         // changed: the after state is filled, its before outline is `before_outline_style`
-        DiffKind::Changed => (LineForm::Solid, 0.22),
+        DiffKind::Changed => (LineForm::Solid, FILL_CHANGED),
         // deleted: a dashed ghost with only a faint tint
-        DiffKind::Deleted => (LineForm::Dashed, 0.08),
+        DiffKind::Deleted => (LineForm::Dashed, FILL_DELETED),
         DiffKind::Refused | DiffKind::Conflict => (LineForm::Solid, 0.0),
     };
     Some(GhostStyle {
@@ -235,6 +239,15 @@ mod tests {
         let a = ghost_style(DiffKind::Added, false, false).unwrap();
         assert_eq!(a.line, LineForm::Solid);
         assert!(a.fill > d.fill, "added is the solid accent");
+    }
+
+    #[test]
+    fn ghost_fill_is_strong_enough_to_read_on_a_light_canvas() {
+        let f = |k| ghost_style(k, false, false).unwrap().fill;
+        assert!(f(DiffKind::Added) >= 0.4, "added {}", f(DiffKind::Added));
+        assert!(f(DiffKind::Changed) >= 0.35, "changed {}", f(DiffKind::Changed));
+        assert!(f(DiffKind::Deleted) >= 0.1 && f(DiffKind::Deleted) < 0.2);
+        assert!(f(DiffKind::Added) > f(DiffKind::Changed));
     }
 
     #[test]
