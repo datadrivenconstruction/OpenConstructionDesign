@@ -9,6 +9,16 @@
 - The 3D view builds component meshes once and a one-level scene places only that level; a latticed member resting on the ground is lifted onto it.
 - A view snapshot that is too large shrinks further before it gives up, and keeps when it was drawn.
 
+### Command line
+- Command line frames take a camera, turntable, background and visual style, and render sections and elevations by name.
+- Screenshot scripts can assert element and selection counts and fail with the script line.
+
+### Export
+- IFC export no longer writes placements that no element uses (MEP runs, roof edges, spline-wall pieces).
+
+### Editor
+- Undo is checked on 500 random edits: every step returns to the exact earlier model.
+
 ## 1.4.0 (2026-11-29)
 
 ### Command line
