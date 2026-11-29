@@ -411,8 +411,11 @@ fn journal_len(m: &Model) -> i64 {
 fn run_seq(seed: u64, steps: usize) -> usize {
     let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let (mut m, b) = base();
+    // full dumps (for diffs) only on short runs: 500 of them would hold the memory of the machine;
+    // a failing long run is reproduced as the short prefix `DDC_UNDO_STEPS=<k+1>` with the same seed
+    let keep = steps <= 60;
     let mut hashes = vec![content_hash(&m)];
-    let mut dumps = vec![dump(&m)];
+    let mut dumps = vec![if keep { dump(&m) } else { vec![] }];
     let mut done: Vec<Op> = vec![];
     for _ in 0..steps {
         let op = gen(&mut r, &m, &b);
@@ -429,7 +432,7 @@ fn run_seq(seed: u64, steps: usize) -> usize {
                 "seed {seed}: {op:?} not one op"
             );
             hashes.push(h);
-            dumps.push(dump(&m));
+            dumps.push(if keep { dump(&m) } else { vec![] });
             done.push(op.clone());
         } else {
             assert_eq!(
@@ -445,9 +448,10 @@ fn run_seq(seed: u64, steps: usize) -> usize {
         m.undo().unwrap();
         if content_hash(&m) != hashes[k] {
             panic!(
-                "seed {seed}: undo of {:?}{}",
+                "seed {seed}: undo of step {k} {:?} (reproduce: DDC_UNDO_SEED={seed} DDC_UNDO_STEPS={}){}",
                 done[k],
-                diff(&dump(&m), &dumps[k])
+                k + 1,
+                if keep { diff(&dump(&m), &dumps[k]) } else { String::new() }
             );
         }
         assert!(
@@ -460,7 +464,11 @@ fn run_seq(seed: u64, steps: usize) -> usize {
     for (k, op) in done.iter().enumerate() {
         assert!(apply(&mut re, op), "seed {seed}: redo {op:?} failed");
         if content_hash(&re) != hashes[k + 1] {
-            panic!("seed {seed}: redo {k}{}", diff(&dump(&re), &dumps[k + 1]));
+            panic!(
+                "seed {seed}: redo of step {k} (reproduce: DDC_UNDO_SEED={seed} DDC_UNDO_STEPS={}){}",
+                k + 1,
+                if keep { diff(&dump(&re), &dumps[k + 1]) } else { String::new() }
+            );
         }
     }
     assert_eq!(content_hash(&re), last);
@@ -482,10 +490,33 @@ fn random_sequences_undo_and_redo_exactly() {
         if only.is_some_and(|o| o != s + 1) {
             continue;
         }
-        applied += run_seq(s + 1, 12);
+        applied += run_seq(s + 1, steps_env(12));
     }
     eprintln!(
         "UNDO seqs={n} applied_ops={applied} secs={:.1}",
         t.elapsed().as_secs_f64()
     );
+}
+
+fn steps_env(default: usize) -> usize {
+    std::env::var("DDC_UNDO_STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(default)
+}
+
+/// R11: 500 random commands, every step hashed, a full undo back to the initial state through
+/// every intermediate state, and the replay (redo) reaching each state again. Seeds are fixed so a
+/// failure is reproducible; `DDC_UNDO_LONG` sets the seed count (default 3).
+#[test]
+fn five_hundred_commands_undo_to_the_start_and_redo_to_the_end() {
+    let n: u64 = std::env::var("DDC_UNDO_LONG").ok().and_then(|s| s.parse().ok()).unwrap_or(3);
+    let only: Option<u64> = std::env::var("DDC_UNDO_SEED").ok().and_then(|s| s.parse().ok());
+    let t = std::time::Instant::now();
+    let mut applied = 0;
+    for s in 0..n {
+        if only.is_some_and(|o| o != 1000 + s) {
+            continue;
+        }
+        applied += run_seq(1000 + s, steps_env(500));
+    }
+    assert!(applied >= 100 * n as usize / 4, "too few of the random commands applied: {applied}");
+    eprintln!("UNDO500 seeds={n} applied_ops={applied} secs={:.1}", t.elapsed().as_secs_f64());
 }
