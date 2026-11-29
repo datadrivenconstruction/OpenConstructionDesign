@@ -274,8 +274,9 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
                     s.wait_idle(&mut ed, o.turn_timeout);
                 }
                 Err(e) => {
+                    let why = pv.as_ref().map(|p| blocks(p.issues.iter().chain(&p.main_issues))).unwrap_or_default();
                     receipts.extend(pv.map(|p| receipt_of(&p, 0, false, &case.id)));
-                    failed = Some(format!("apply: {e}"));
+                    failed = Some(format!("apply: {e}{why}"));
                 }
             }
         }
@@ -391,6 +392,14 @@ pub fn run_all(
         .into_iter()
         .zip(cases)
         .map(|(m, c)| m.unwrap_or_else(|| CaseMetrics::not_run(&c.id, "not started")))
+        .collect()
+}
+
+/// The blocking issues of a plan Apply refused, named for the run's note (empty when none).
+fn blocks<'a>(issues: impl Iterator<Item = &'a PlanIssue>) -> String {
+    issues
+        .filter(|i| i.level == IssueLevel::Block)
+        .map(|i| format!("; {} ({})", i.text_key, i.args.join(" of ")))
         .collect()
 }
 
