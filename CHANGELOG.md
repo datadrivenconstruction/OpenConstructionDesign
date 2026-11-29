@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.1 (unreleased)
+## 1.4.1 (2026-11-29)
 
 ### Interface
 - Right-to-left languages show empty states, toasts, the command palette and pickers in the right order.
