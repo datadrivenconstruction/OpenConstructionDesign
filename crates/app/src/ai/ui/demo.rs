@@ -15,7 +15,8 @@ use crate::shell::EditorApp;
 
 const WAIT: Duration = Duration::from_secs(120);
 
-/// The turns of one demo: `chat` answers in words, `build` drafts a house and explains it;
+/// The turns of one demo: `chat` answers in words, `build` drafts a house and explains it, `steps`
+/// drafts in two tool steps;
 /// `empty` (in `seed`) is a connected panel before the first request.
 fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> {
     let text = |s: &str| vec![Script::Text(s.to_string())];
@@ -43,6 +44,32 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
             ],
             ddc_ai::Mode::Propose,
         )),
+        // a draft in several tool steps: the plan rows and the reveal follow the steps
+        "steps" => {
+            let corners = [[0.0, 0.0], [8.0, 0.0], [8.0, 6.0], [0.0, 6.0]];
+            let walls: Vec<_> = (0..4)
+                .map(|i| serde_json::json!({"a": corners[i], "b": corners[(i + 1) % 4]}))
+                .collect();
+            let cols: Vec<_> = corners
+                .iter()
+                .map(|p| serde_json::json!({"at": p}))
+                .collect();
+            let tool = |title: &str, cat: &str, items: Vec<serde_json::Value>| {
+                vec![Script::Tool {
+                    name: "create_elements".to_string(),
+                    args: serde_json::json!({"title": title, "cat": cat, "items": items}),
+                }]
+            };
+            Some((
+                "Four walls around an 8 by 6 m room and a column at each corner",
+                vec![
+                    tool("Outer walls", "wall", walls),
+                    tool("Corner columns", "column", cols),
+                    text("Drafted the walls first, then the columns. Check them, then **Apply**."),
+                ],
+                ddc_ai::Mode::Propose,
+            ))
+        }
         _ => None,
     }
 }
@@ -59,7 +86,7 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         });
         return Ok(());
     }
-    let (prompt, script, mode) = turns(which).ok_or("ai-demo chat|build|empty")?;
+    let (prompt, script, mode) = turns(which).ok_or("ai-demo chat|build|steps|empty")?;
     let cfg = SessionCfg {
         provider: ScriptedProvider::new(script),
         profile: fake::profile(),

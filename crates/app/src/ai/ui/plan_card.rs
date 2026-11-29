@@ -883,7 +883,8 @@ pub fn actions(
             }
             show_all_button(ui, st, cx, acts);
             if Button::quiet(&cat.t("collab_diff.reveal.start")).show(ui, th).clicked() {
-                crate::reveal::request(crate::reveal::from_elem_diffs(&plan.diff), true);
+                let groups = super::provenance::reveal_groups(cat, &st.log, super::provenance::Prov::of(plan));
+                crate::reveal::request_groups(groups, true);
             }
         });
         if let Some((text, tone)) = &reason_text {

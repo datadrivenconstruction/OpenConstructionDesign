@@ -96,6 +96,52 @@ impl<'a> Prov<'a> {
     pub fn keys(self, seq: u32) -> Vec<ElKey> {
         self.of_step(seq).map(|e| e.key.clone()).collect()
     }
+
+    /// The steps of the plan in the order they ran, with their elements; elements no chat step
+    /// made come last under `None`.
+    pub fn groups(self) -> Vec<(Option<u32>, Vec<&'a ElemDiff>)> {
+        let mut by: std::collections::BTreeMap<Option<u32>, Vec<&'a ElemDiff>> = Default::default();
+        for e in self.diff {
+            by.entry(e.item.and_then(|i| self.step_of(i)))
+                .or_default()
+                .push(e);
+        }
+        let rest = by.remove(&None);
+        let mut out: Vec<_> = by.into_iter().collect();
+        out.extend(rest.map(|r| (None, r)));
+        out
+    }
+}
+
+/// The plan's reveal in tool steps: one named group per step in the order the steps ran, the
+/// elements of no chat step last; a plan no chat step made is one unnamed group, as before.
+pub fn reveal_groups(
+    cat: &ddc_ui::i18n::Catalog,
+    log: &[Entry],
+    plan: Prov<'_>,
+) -> Vec<(String, Vec<ddc_model::RevealStep>)> {
+    let groups = plan.groups();
+    if groups.iter().all(|g| g.0.is_none()) {
+        return vec![(String::new(), crate::reveal::from_elem_diffs(plan.diff))];
+    }
+    let numbers = numbers(log);
+    groups
+        .into_iter()
+        .map(|(seq, rows)| {
+            let name = match seq.and_then(|s| numbers.get(&s)) {
+                Some(n) => cat.tf(
+                    "ai.step.made_by",
+                    &[
+                        ("n", &n.n.to_string()),
+                        ("tool", &super::steps::tool_name(cat, &n.name)),
+                    ],
+                ),
+                None => cat.t("ai.step.other"),
+            };
+            let rows: Vec<ElemDiff> = rows.into_iter().cloned().collect();
+            (name, crate::reveal::from_elem_diffs(&rows))
+        })
+        .collect()
 }
 
 fn hot_id() -> egui::Id {
@@ -170,6 +216,8 @@ mod tests {
             p.keys(7),
             vec![("wall".to_string(), 1), ("wall".to_string(), 2)]
         );
+        let g: Vec<(Option<u32>, usize)> = p.groups().iter().map(|g| (g.0, g.1.len())).collect();
+        assert_eq!(g, vec![(Some(7), 2), (Some(9), 2), (None, 1)]);
         // numbers count every step of the chat; a saved step without a number is skipped
         let log = vec![
             step("query_elements", 0),
@@ -253,6 +301,45 @@ mod tests {
             (p.counts(starts[0]).created, p.counts(starts[1]).created),
             (2, 1)
         );
+    }
+
+    #[test]
+    fn the_reveal_of_a_plan_goes_step_by_step_with_step_names() {
+        let cat = ddc_ui::i18n::Catalog::new(ddc_ui::i18n::Lang::En);
+        let diff = vec![
+            el(1, RowKind::Created, 2),
+            el(2, RowKind::Created, 1),
+            el(3, RowKind::Changed, 3),
+        ];
+        let log = vec![step("create_walls", 7), step("create_slabs", 9)];
+        let origin = HashMap::from([(1, 7), (2, 9)]);
+        let g = reveal_groups(
+            &cat,
+            &log,
+            Prov {
+                diff: &diff,
+                origin: &origin,
+            },
+        );
+        let names: Vec<&str> = g.iter().map(|x| x.0.as_str()).collect();
+        assert_eq!(names.len(), 3);
+        assert!(
+            names[0].starts_with("Step 1: ") && names[1].starts_with("Step 2: "),
+            "{names:?}"
+        );
+        assert_eq!(names[2], "Other changes");
+        assert_eq!(g[0].1[0].key, ("wall".to_string(), 2));
+        // no chat step behind the plan (an agent draft, a saved chat): one show as before
+        let none = HashMap::new();
+        let g = reveal_groups(
+            &cat,
+            &log,
+            Prov {
+                diff: &diff,
+                origin: &none,
+            },
+        );
+        assert_eq!((g.len(), g[0].0.as_str(), g[0].1.len()), (1, "", 3));
     }
 
     #[test]
