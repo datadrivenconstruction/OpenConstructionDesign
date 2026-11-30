@@ -409,3 +409,20 @@ fn every_flue_joins_its_boiler_spigot_on_one_system() {
         assert!(up >= p.lines.len() && up < p.lines.len() + p.flues.len());
     }
 }
+
+#[test]
+fn every_solid_names_a_material_with_a_look() {
+    for b in every_kind() {
+        let p = design(b.clone());
+        let mats: BTreeSet<&str> = p
+            .kit
+            .families
+            .iter()
+            .flat_map(|f| f.text.split("mat(\"").skip(1).filter_map(|x| x.split('"').next()))
+            .collect();
+        assert!(!mats.is_empty(), "{b}");
+        for m in mats {
+            assert!(ddc_model::material_look::resolve(m, None).is_some(), "{b}: '{m}' has no look");
+        }
+    }
+}
