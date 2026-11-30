@@ -894,6 +894,9 @@ impl Editor {
 
     /// Saves to `target`, on this thread. The undo history stays.
     pub fn save_project_as(&mut self, target: &Path) -> Result<(), ProjectError> {
+        if crate::ai::apply_job::away() {
+            return Err(ProjectError::Model(Error::Invalid(crate::tr("ai.apply.busy", &[]))));
+        }
         let lock = match self.project.claim(target) {
             Ok(l) => l,
             Err(LockError::Busy) => return Err(ProjectError::Locked(target.to_path_buf())),

@@ -753,6 +753,8 @@ impl EditorApp {
     /// After a caught panic: the last snapshot and a promise to offer it at launch.
     /// A background copy still running finishes first, so two writers never rotate one family.
     pub fn crash_flush(&mut self) {
+        // the editor holds an empty stand-in while an Apply has the model: it is no snapshot
+        crate::ai::apply_job::settle(self);
         // a stuck copy must not cost the edits: past the limit the final copy is written anyway
         self.wait_snapshot(CRASH_WAIT);
         self.flush_autosave();
@@ -799,7 +801,21 @@ impl EditorApp {
     }
 
     /// Snapshot scheduled: the working file is written on its own connection in the background, the in-memory model here.
+    #[cfg(test)]
+    pub(crate) fn write_autosave_now(&mut self) {
+        self.write_autosave();
+    }
+
+    /// When the last snapshot was started.
+    #[cfg(test)]
+    pub(crate) fn autosave_started(&self) -> Instant {
+        self.autosave.last_at
+    }
+
     fn write_autosave(&mut self) {
+        if crate::ai::apply_job::away() {
+            return;
+        }
         // the snapshot carries the placed drawings: when they are not written it is no success
         let side_err = crate::drawing::store::persist(self).err();
         if self.nothing_to_snapshot() {

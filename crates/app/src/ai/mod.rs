@@ -5,6 +5,7 @@
 
 pub mod card;
 pub mod agent_view;
+pub mod apply_job;
 pub mod apply_verify;
 pub mod attach;
 pub mod deliver_tool;

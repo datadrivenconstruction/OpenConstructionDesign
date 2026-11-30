@@ -828,6 +828,28 @@ pub fn apply_merge_verified_src(
     src: Option<ddc_model::ValueSrc>,
     check: &mut dyn FnMut(&mut Editor, i64) -> Result<(), AiError>,
 ) -> Result<Option<AiError>, AiError> {
+    let (pending, op) = apply_begin(ed, p, merge, src)?;
+    let step = ddc_model::perf::span("editor.run_op.model");
+    let wrote = crate::editor::op_write(&mut ed.model, &op);
+    drop(step);
+    apply_end(ed, pending, op, wrote, check)
+}
+
+/// An Apply between its halves on the editor: what was read before the write.
+pub struct Pending {
+    before: crate::editor::OpBefore,
+    top: i64,
+    pushes: u64,
+}
+
+/// The first half of [`apply_merge_verified_src`]: the refusals and the operation to write, which
+/// [`crate::editor::op_write`] writes wherever the model is.
+pub fn apply_begin(
+    ed: &mut Editor,
+    p: &CompiledPlan,
+    merge: Option<(i64, Option<String>)>,
+    src: Option<ddc_model::ValueSrc>,
+) -> Result<(Pending, OpFn), AiError> {
     // run_op without an operation would undo someone else's step
     if p.steps.is_empty() {
         return Err(AiError::EmptyPlan);
@@ -838,14 +860,29 @@ pub fn apply_merge_verified_src(
     let top = ed.model.op_top()?;
     let pushes = ed.pushes;
     let steps = p.steps.clone();
-    let reload = match ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+    let op = OpFn(Arc::new(move |m: &mut Model| {
         // `src` keeps its time: a redo records the same values as the Apply did
         let body = |m: &mut Model| run_stamped(m, &steps, src.as_ref());
         match &merge {
             Some((id, note)) => m.atomic_merge("wall_ai_plan", *id, note.as_deref(), body),
             None => m.atomic("wall_ai_plan", body),
         }
-    }))) {
+    }));
+    let before = ed.op_before();
+    Ok((Pending { before, top, pushes }, op))
+}
+
+/// The second half of [`apply_merge_verified_src`], once `op` is written: the undo step, the
+/// reload and `check` (which gets the op journal's top before the Apply).
+pub fn apply_end(
+    ed: &mut Editor,
+    pending: Pending,
+    op: OpFn,
+    wrote: crate::editor::OpWritten,
+    check: &mut dyn FnMut(&mut Editor, i64) -> Result<(), AiError>,
+) -> Result<Option<AiError>, AiError> {
+    let Pending { before, top, pushes } = pending;
+    let reload = match ed.op_done(before, op, wrote) {
         Ok(()) => None,
         // a failed journal read after a commit falls back to the pushed undo step
         Err(e) if committed(ed.model.op_top(), top, ed.pushes != pushes) => {

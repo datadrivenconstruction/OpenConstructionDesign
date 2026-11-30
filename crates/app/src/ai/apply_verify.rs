@@ -216,44 +216,129 @@ pub fn apply_verified_src(
     audit: &AuditEntry,
     ru: bool,
 ) -> Result<Option<AiError>, AiError> {
-    let mut found: Option<Divergence> = None;
+    let verify = Box::new(|m: &Model, since: u64| check(m, shown, since));
+    let (pending, w) = begin(ed, p, merge, src, shown.base, verify, audit, ru)?;
+    let done = w.run(&mut ed.model);
+    finish(ed, pending, &w, done, p, audit, ru)
+}
+
+/// The check of a written Apply against its card, from the change head before the write.
+pub type Check<'a> = Box<dyn Fn(&Model, u64) -> Result<(), Divergence> + Send + 'a>;
+
+/// The half of a verified Apply that needs only the model: the write and its check. It runs on
+/// the editor's model ([`apply_verified_src`]) or on a worker that holds it (`apply_job`).
+pub struct Write<'a> {
+    op: crate::editor::OpFn,
+    since: u64,
+    check: Check<'a>,
+}
+
+/// What [`Write::run`] did: the write, and the check of it when the write went in.
+pub struct Written {
+    wrote: crate::editor::OpWritten,
+    verdict: Option<Result<(), Divergence>>,
+}
+
+impl Written {
+    /// A write that did not happen, for a worker that stopped before it could tell.
+    pub fn failed(why: &str) -> Written {
+        Written {
+            wrote: crate::editor::OpWritten {
+                wrote: Err(ddc_model::Error::Invalid(why.to_string())),
+                follow: vec![],
+            },
+            verdict: None,
+        }
+    }
+}
+
+impl Write<'_> {
+    pub fn run(&self, m: &mut Model) -> Written {
+        let wrote = crate::editor::op_write(m, &self.op);
+        // a check that panics proves nothing: the write is kept known, so it can be taken back
+        let verdict = wrote.wrote.is_ok().then(|| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (self.check)(m, self.since)))
+                .unwrap_or_else(|_| Err(Divergence::Unreadable("internal error".to_string())))
+        });
+        Written { wrote, verdict }
+    }
+}
+
+/// The first half of [`apply_verified_src`]: refused before anything is written (stale, no base
+/// copy, nothing to apply), or the write to run with what the editor read before it.
+#[allow(clippy::too_many_arguments)]
+pub fn begin<'a>(
+    ed: &mut Editor,
+    p: &CompiledPlan,
+    merge: Option<(i64, Option<String>)>,
+    src: Option<ddc_model::ValueSrc>,
+    base: &Path,
+    check: Check<'a>,
+    audit: &AuditEntry,
+    ru: bool,
+) -> Result<(exec::Pending, Write<'a>), AiError> {
     // copies in memory are checked as files are
-    let res = if shown.base.is_file() || ddc_model::is_memory_copy(shown.base) {
+    if base.is_file() || ddc_model::is_memory_copy(base) {
         let since = ed.model.change_head();
-        exec::apply_merge_verified_src(ed, p, merge, src, &mut |ed: &mut Editor, top: i64| {
-            let Err(d) = check(&ed.model, shown, since) else {
-                return Ok(());
-            };
-            let mut msg = d.text(ru);
-            if let Err(e) = ed.take_back_ai(top) {
-                msg = format!("{msg} {}", crate::tr_lang(ru, "apply_verify.take_back_failed", &[("e", &e)]));
-            }
-            found = Some(d);
-            Err(AiError::Diverged(msg))
-        })
-    } else {
-        // not stale and no copy to measure against: refused, never applied unchecked
-        if p.steps.is_empty() {
-            return Err(AiError::EmptyPlan);
+        let (pending, op) = exec::apply_begin(ed, p, merge, src)?;
+        return Ok((pending, Write { op, since, check }));
+    }
+    // not stale and no copy to measure against: refused, never applied unchecked
+    if p.steps.is_empty() {
+        return Err(AiError::EmptyPlan);
+    }
+    if ed.model.plan_stale(p.base_head) {
+        return Err(AiError::Stale);
+    }
+    let d = Divergence::NoBase;
+    let msg = d.text(ru);
+    diverged(ed, &d, &msg, p, audit);
+    Err(AiError::Diverged(msg))
+}
+
+/// The second half of [`apply_verified_src`] once `w` ran: the undo step, and the step taken
+/// back on any difference from the card.
+pub fn finish(
+    ed: &mut Editor,
+    pending: exec::Pending,
+    w: &Write<'_>,
+    done: Written,
+    p: &CompiledPlan,
+    audit: &AuditEntry,
+    ru: bool,
+) -> Result<Option<AiError>, AiError> {
+    let Written { wrote, mut verdict } = done;
+    let mut found: Option<Divergence> = None;
+    let since = w.since;
+    let res = exec::apply_end(ed, pending, w.op.clone(), wrote, &mut |ed: &mut Editor, top: i64| {
+        // a write that failed after its commit is checked here, on the model as it came back
+        let v = verdict.take().unwrap_or_else(|| (w.check)(&ed.model, since));
+        let Err(d) = v else {
+            return Ok(());
+        };
+        let mut msg = d.text(ru);
+        if let Err(e) = ed.take_back_ai(top) {
+            msg = format!("{msg} {}", crate::tr_lang(ru, "apply_verify.take_back_failed", &[("e", &e)]));
         }
-        if ed.model.plan_stale(p.base_head) {
-            return Err(AiError::Stale);
-        }
-        found = Some(Divergence::NoBase);
-        Err(AiError::Diverged(Divergence::NoBase.text(ru)))
-    };
+        found = Some(d);
+        Err(AiError::Diverged(msg))
+    });
     if let (Some(d), Err(AiError::Diverged(msg))) = (&found, &res) {
-        let mut e = audit.clone();
-        e.event = "apply_check".to_string();
-        e.status = "diverged".to_string();
-        // the journal reads in one language whatever the UI shows
-        e.text = Some(d.text(false));
-        e.plan = Some(format!("steps={}", p.steps.len()));
-        e.op_seq = None;
-        crate::ai::session::audit_write(&ed.model, &e);
-        ed.say(crate::status::Severity::Warning, msg.clone());
+        diverged(ed, d, msg, p, audit);
     }
     res
+}
+
+fn diverged(ed: &mut Editor, d: &Divergence, msg: &str, p: &CompiledPlan, audit: &AuditEntry) {
+    let mut e = audit.clone();
+    e.event = "apply_check".to_string();
+    e.status = "diverged".to_string();
+    // the journal reads in one language whatever the UI shows
+    e.text = Some(d.text(false));
+    e.plan = Some(format!("steps={}", p.steps.len()));
+    e.op_seq = None;
+    crate::ai::session::audit_write(&ed.model, &e);
+    ed.say(crate::status::Severity::Warning, msg.to_string());
 }
 
 /// Elements that take a change of the type row `key`; `None` for a row that is not a type.
