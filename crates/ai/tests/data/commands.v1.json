@@ -5225,6 +5225,44 @@
             "description": "Family definition text",
             "type": "string"
           },
+          "place": {
+            "additionalProperties": false,
+            "description": "Also place one instance, shown as a draft in the model: Apply places it, Edit in place opens the family to change first",
+            "properties": {
+              "at": {
+                "description": "Insertion point [x, y] or [x, y, z] in metres",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              "level": {
+                "description": "Level id or full level name; default the current level",
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "rotation": {
+                "description": "Rotation about z, degrees",
+                "type": "number"
+              },
+              "type": {
+                "description": "Type name of the family; default its first type",
+                "maxLength": 80,
+                "type": "string"
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "type": "object"
+          },
           "title": {
             "description": "Short plan item title, shown to the person",
             "maxLength": 200,
@@ -5338,10 +5376,10 @@
           }
         ]
       },
-      "summary": "Plan: load a family definition.",
+      "summary": "Plan: load a family definition. To make a family from a phrase or a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.",
       "surface": "all",
       "text": "api.cmd.load_family",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

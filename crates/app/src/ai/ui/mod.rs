@@ -251,6 +251,9 @@ pub enum Action {
     RollbackApplied(i64),
     /// "Make working": the draft families the apply with undo-log row `op_seq` wrote.
     PromoteFamilies(i64),
+    /// "Edit in place" on a placed family item: its text opens in the family editor and the
+    /// item leaves Apply, so the two paths never both land.
+    EditFamily(u32),
     ConsentProject {
         snapshots: bool,
     },
@@ -1380,6 +1383,24 @@ impl PanelUi {
                     u.set_checked(list);
                 }
             }),
+            Action::EditFamily(id) => {
+                let text = with_session(|s| {
+                    let p = s.as_ref()?.plan()?;
+                    p.items.iter().find(|i| i.id == id).and_then(|i| match &i.op {
+                        crate::ai::plan::PlanOp::PlaceFamily(f) => Some((f.name.clone(), f.def.clone())),
+                        _ => None,
+                    })
+                });
+                if let Some((name, def)) = text {
+                    self.family_drafts.retain(|d| d.0 != name);
+                    self.family_drafts.push((name, def, None, (0, 0)));
+                    with_session(|s| {
+                        if let Some(u) = s.as_mut() {
+                            u.set_checked(vec![(id, false)]);
+                        }
+                    });
+                }
+            }
             Action::SetVariant(id) => with_session(|s| {
                 if let Some(u) = s.as_mut() {
                     u.set_variant(id);
