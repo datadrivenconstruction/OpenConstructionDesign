@@ -525,3 +525,137 @@ fn huge(total: usize) {
     let last = parts[parts.len() - 1];
     assert!(last.last && last.rows >= total, "{last:?}");
 }
+
+/// An Apply on a worker is heard part by part while it writes, so the window can show the rows
+/// grow; the model comes back with the plan in it whole, in one undo step.
+#[test]
+fn an_apply_on_a_worker_reports_its_parts_while_it_writes() {
+    use crate::ai::exec::APPLY_PART;
+    // at least two full parts before the last
+    let total = 2 * APPLY_PART + 1;
+    let mut fx = fixture("worker", 1);
+    let shape = ddc_model::MemberShape::Rect { b: 0.2, h: 0.2 };
+    let mt = fx.live.model.add_member_type("worker-C200", &shape, "Concrete").unwrap();
+    fx.live.reload().unwrap();
+    resync(&fx);
+    let level = fx.live.level;
+    let col = |k: usize| ddc_model::ColumnSpec {
+        level,
+        top_level: None,
+        member_type: mt,
+        structural: false,
+        at: ((k % 1000) as f64, (k / 1000) as f64),
+        base_offset: 0.0,
+        top_offset: 3.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let steps = vec![ModelStep::Columns { specs: (0..total).map(col).collect(), expect: vec![] }];
+    let (p, card, tr) = draft(&fx, steps);
+    let top = fx.live.model.op_top().unwrap();
+    let base = fx.base.clone();
+    let verify: Check<'static> = Box::new(move |m: &Model, since: u64| {
+        check(m, &shown(&base, &card, tr), since)
+    });
+    let (pending, w) = begin(&mut fx.live, &p, None, None, &fx.base.clone(), verify, &audit(), false).unwrap();
+    let mut job = crate::ai::apply_job::spawn(&mut fx.live, w).unwrap_or_else(|_| panic!("no worker"));
+    let mut heard_running = 0;
+    let (w, done) = loop {
+        if let Some(x) = job.poll(&mut fx.live) {
+            break x;
+        }
+        // heard before the write was known to be done
+        heard_running = job.parts.iter().filter(|x| !x.last).count();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    };
+    assert!(heard_running >= 2, "parts heard while the Apply wrote: {heard_running} of {:?}", job.parts);
+    let r = finish(&mut fx.live, pending, &w, done, &p, &audit(), false);
+    assert_eq!(r, Ok(None));
+    let n: i64 = fx.live.model.sql().query_row("SELECT count(*) FROM col", [], |r| r.get(0)).unwrap();
+    assert_eq!(n as usize, total, "the model came back with every body of the plan");
+    assert_eq!(fx.live.model.op_top().unwrap(), top + 1, "one undo step");
+    let last = job.parts[job.parts.len() - 1];
+    assert!(last.last && last.rows >= total, "{last:?}");
+}
+
+/// Polls a worker to its end; a worker that never hands the model back fails the test.
+fn finish_job(fx: &mut Fx, mut job: crate::ai::apply_job::Handle) -> (Write<'static>, Written) {
+    let t = std::time::Instant::now();
+    loop {
+        if let Some(x) = job.poll(&mut fx.live) {
+            return x;
+        }
+        assert!(t.elapsed().as_secs() < 120, "the model was never handed back");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+/// What stops a write after its first rows are in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Stop {
+    Refused,
+    Panics,
+    Unstarted,
+    CheckPanics,
+}
+
+fn stopped_worker(stop: Stop) {
+    let mut fx = fixture(&format!("stop_{stop:?}"), 1);
+    let (p, card, tr) = draft(&fx, vec![new_walls(&fx, &[100.0, 110.0])]);
+    let before = state(&fx.live);
+    let base = fx.base.clone();
+    let verify: Check<'static> = Box::new(move |m: &Model, since: u64| {
+        assert!(stop != Stop::CheckPanics, "injected");
+        check(m, &shown(&base, &card, tr), since)
+    });
+    let (pending, mut w) = begin(&mut fx.live, &p, None, None, &fx.base.clone(), verify, &audit(), false).unwrap();
+    // the plan's own write runs first, so the rows are there when it stops
+    let op = w.op.clone();
+    if matches!(stop, Stop::Refused | Stop::Panics) {
+        w.op = crate::editor::OpFn(Arc::new(move |m: &mut Model| {
+            let n = m.op_top()?;
+            (op.0)(m)?;
+            assert!(m.op_top()? > n, "half of the write is in");
+            if stop == Stop::Panics {
+                panic!("injected");
+            }
+            Err(ddc_model::Error::Invalid("halfway".into()))
+        }));
+    }
+    if stop == Stop::Unstarted {
+        crate::jobs::inject_panic("ai-apply");
+    }
+    let job = crate::ai::apply_job::spawn(&mut fx.live, w).unwrap_or_else(|_| panic!("no worker"));
+    assert!(crate::ai::apply_job::away());
+    let (w, done) = finish_job(&mut fx, job);
+    assert!(!crate::ai::apply_job::away());
+    let r = finish(&mut fx.live, pending, &w, done, &p, &audit(), false);
+    assert!(r.is_err(), "{stop:?}: {r:?}");
+    assert_eq!(state(&fx.live), before, "{stop:?}: the model is as it was");
+    // the model that came back is whole: the same Apply goes through
+    if stop != Stop::CheckPanics {
+        let (p, card, tr) = draft(&fx, vec![new_walls(&fx, &[100.0, 110.0])]);
+        let r = apply_verified(&mut fx.live, &p, None, &shown(&fx.base, &card, tr), &audit(), false);
+        assert_eq!(r, Ok(None), "{stop:?}");
+    }
+}
+
+#[test]
+fn a_worker_that_fails_halfway_hands_the_model_back_unchanged() {
+    stopped_worker(Stop::Refused);
+}
+
+#[test]
+fn a_worker_that_panics_halfway_hands_the_model_back_unchanged() {
+    stopped_worker(Stop::Panics);
+}
+
+#[test]
+fn a_worker_that_panics_at_its_start_hands_the_model_back() {
+    stopped_worker(Stop::Unstarted);
+}
+
+#[test]
+fn a_check_that_panics_on_the_worker_takes_the_write_back() {
+    stopped_worker(Stop::CheckPanics);
+}

@@ -3032,15 +3032,40 @@ impl UiSession {
 
     /// Apply of the card revision `rev` the person saw: a newer card arrived meanwhile is refused.
     pub fn apply_rev(&mut self, ed: &mut Editor, rev: u64) -> Result<i64, AiError> {
+        let job = self.apply_rev_begin(ed, rev)?;
+        self.apply_here(ed, job)
+    }
+
+    /// [`Self::apply_rev`] up to the write, which the caller runs (`apply_job`) and hands to
+    /// [`Self::apply_end`].
+    pub fn apply_rev_begin(&mut self, ed: &mut Editor, rev: u64) -> Result<ApplyJob, AiError> {
         if rev != self.redraft.rev() {
             return Err(AiError::ReviewNeeded);
         }
-        self.apply(ed)
+        self.apply_begin(ed)
     }
 
     /// The person's Apply: one `run_op`, one undo step, nothing else.
     pub fn apply(&mut self, ed: &mut Editor) -> Result<i64, AiError> {
-        let _s = ddc_model::perf::span("apply.total");
+        let job = self.apply_begin(ed)?;
+        self.apply_here(ed, job)
+    }
+
+    fn apply_here(&mut self, ed: &mut Editor, mut job: ApplyJob) -> Result<i64, AiError> {
+        let ran = job.write.take().map(|w| {
+            let ran = run_here(ed, &w);
+            job.write = Some(w);
+            ran
+        });
+        let (done, parts) = match ran {
+            Some((d, p)) => (Some(d), p),
+            None => (None, vec![]),
+        };
+        self.apply_end(ed, job, done, parts)
+    }
+
+    /// The first half of [`Self::apply`]: the refusals, and the write to run.
+    pub fn apply_begin(&mut self, ed: &mut Editor) -> Result<ApplyJob, AiError> {
         let Some(p) = self.plan.clone() else {
             return Err(AiError::EmptyPlan);
         };
@@ -3065,54 +3090,79 @@ impl UiSession {
         }
         // read before the write: a failed read after the commit must not undo the bookkeeping
         let top = ed.model.op_top()?;
-        let mut stamp: Option<(super::exec::CellValues, ddc_model::ValueSrc)> = None;
-        let res = if self.stale {
-            Err(AiError::Stale)
-        } else {
-            // checked against the base copy the card was diffed with; no copy: refused
-            let base = self.paths.as_ref().map(|x| x.0.clone()).unwrap_or_default();
+        let mut job = ApplyJob { p: p.clone(), by, top, stamp: None, begun: Err(AiError::Stale), write: None };
+        if self.stale {
+            return Ok(job);
+        }
+        // checked against the base copy the card was diffed with; no copy: refused
+        let base = self.paths.as_ref().map(|x| x.0.clone()).unwrap_or_default();
+        let audit = AuditEntry {
+            session: self.session.clone(),
+            actor: "user".to_string(),
+            endpoint: Some(self.endpoint.clone()),
+            model: Some(self.model_name.clone()),
+            ..AuditEntry::default()
+        };
+        let ru = crate::ui_is_ru();
+        // AI values start unverified; one clock read, so a redo records the same time
+        let src = ddc_model::ValueSrc::ai(
+            src_kind(&p.items),
+            ddc_model::value_src::now_s(),
+            &self.session,
+            &format!("{}#{}", self.session, self.asks),
+            &self.last_ask,
+        );
+        let before = super::exec::CellValues::read(&ed.model, &p.compiled.steps)?;
+        job.stamp = Some((before, src.clone()));
+        let merge = self.merge_of.clone();
+        let (card, at) = (p.clone(), base.clone());
+        // the check owns what it reads: it may run on the worker that holds the model
+        let verify: super::apply_verify::Check<'static> = Box::new(move |m: &Model, since: u64| {
             let shown = super::apply_verify::Shown {
-                base: &base,
-                diff: &p.diff,
-                truncated: p.truncated,
-                scan: p.scan,
+                base: &at,
+                diff: &card.diff,
+                truncated: card.truncated,
+                scan: card.scan,
                 limit: DIFF_LIMIT,
             };
-            let audit = AuditEntry {
-                session: self.session.clone(),
-                actor: "user".to_string(),
-                endpoint: Some(self.endpoint.clone()),
-                model: Some(self.model_name.clone()),
-                ..AuditEntry::default()
-            };
-            let ru = crate::ui_is_ru();
-            // AI values start unverified; one clock read, so a redo records the same time
-            let src = ddc_model::ValueSrc::ai(
-                src_kind(&p.items),
-                ddc_model::value_src::now_s(),
-                &self.session,
-                &format!("{}#{}", self.session, self.asks),
-                &self.last_ask,
-            );
-            let before = super::exec::CellValues::read(&ed.model, &p.compiled.steps)?;
-            stamp = Some((before, src.clone()));
-            let merge = self.merge_of.clone();
-            let (c, s) = (&p.compiled, Some(src));
-            let parts = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
-            let heard = parts.clone();
-            let r = super::exec::with_progress(Box::new(move |x| heard.borrow_mut().push(x)), || {
-                super::apply_verify::apply_verified_src(ed, c, merge, s, &shown, &audit, ru)
-            });
-            let parts = std::mem::take(&mut *parts.borrow_mut());
-            if let (Ok(_), Some(last)) = (&r, parts.last()) {
-                if parts.len() > 1 {
-                    let (rows, n) = (last.rows.to_string(), parts.len().to_string());
-                    let msg = crate::tr("ai.apply.parts", &[("rows", &rows), ("parts", &n)]);
-                    ed.say(crate::status::Severity::Info, msg);
-                }
+            super::apply_verify::check(m, &shown, since)
+        });
+        let c = &p.compiled;
+        match super::apply_verify::begin(ed, c, merge, Some(src), &base, verify, &audit, ru) {
+            Ok((pending, w)) => {
+                job.begun = Ok(Begun { pending, audit, ru });
+                job.write = Some(w);
             }
-            self.events.extend(parts.into_iter().map(UiEvent::Applying));
-            r
+            Err(e) => job.begun = Err(e),
+        }
+        Ok(job)
+    }
+
+    /// The second half of [`Self::apply`] once the write ran (`done`, with the `parts` it reported).
+    pub fn apply_end(
+        &mut self,
+        ed: &mut Editor,
+        job: ApplyJob,
+        done: Option<super::apply_verify::Written>,
+        parts: Vec<super::exec::Part>,
+    ) -> Result<i64, AiError> {
+        let _s = ddc_model::perf::span("apply.total");
+        let ApplyJob { p, by, top, stamp, begun, write } = job;
+        let res = match (begun, write, done) {
+            (Err(e), _, _) => Err(e),
+            (Ok(b), Some(w), Some(done)) => {
+                let r = super::apply_verify::finish(ed, b.pending, &w, done, &p.compiled, &b.audit, b.ru);
+                if let (Ok(_), Some(last)) = (&r, parts.last()) {
+                    if parts.len() > 1 {
+                        let (rows, n) = (last.rows.to_string(), parts.len().to_string());
+                        let msg = crate::tr("ai.apply.parts", &[("rows", &rows), ("parts", &n)]);
+                        ed.say(crate::status::Severity::Info, msg);
+                    }
+                }
+                self.events.extend(parts.into_iter().map(UiEvent::Applying));
+                r
+            }
+            _ => Err(AiError::Internal("the Apply lost its write".to_string())),
         };
         match res {
             Ok(None) => {}
@@ -3579,6 +3629,49 @@ fn audit_counts(issues: &[PlanIssue]) -> (u32, u32) {
 }
 
 /// Caps and confirms follow the session's own target: only a draft skips the main model's caps.
+/// The person's Apply between its halves: the session's half, and the write that runs on the
+/// editor's model or on a worker that holds it (`apply_job`).
+pub struct ApplyJob {
+    p: Arc<PlanView>,
+    by: Vec<String>,
+    top: i64,
+    stamp: Option<(super::exec::CellValues, ddc_model::ValueSrc)>,
+    /// Refused before the write (stale, no base copy), or begun.
+    begun: Result<Begun, AiError>,
+    write: Option<super::apply_verify::Write<'static>>,
+}
+
+struct Begun {
+    pending: super::exec::Pending,
+    audit: AuditEntry,
+    ru: bool,
+}
+
+impl ApplyJob {
+    /// The write to run elsewhere; [`Self::put_write`] brings it back for [`UiSession::apply_end`].
+    pub fn take_write(&mut self) -> Option<super::apply_verify::Write<'static>> {
+        self.write.take()
+    }
+
+    pub fn put_write(&mut self, w: super::apply_verify::Write<'static>) {
+        self.write = Some(w);
+    }
+}
+
+/// Runs `w` on the editor's model, hearing its parts.
+pub fn run_here(
+    ed: &mut Editor,
+    w: &super::apply_verify::Write<'_>,
+) -> (super::apply_verify::Written, Vec<super::exec::Part>) {
+    let parts = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    let heard = parts.clone();
+    let done = super::exec::with_progress(Box::new(move |x| heard.borrow_mut().push(x)), || {
+        w.run(&mut ed.model)
+    });
+    let parts = std::mem::take(&mut *parts.borrow_mut());
+    (done, parts)
+}
+
 fn gate_issues(
     caps: &validate::PlanCaps,
     target: catalog::Target,
