@@ -1118,6 +1118,18 @@ fn load_family() -> Schema {
         ("title", title()),
         ("why", why()),
         ("def", desc("Family definition text", str_())),
+        (
+            "place",
+            opt(desc(
+                "Also place one instance, shown as a draft in the model: Apply places it, Edit in place opens the family to change first",
+                obj(vec![
+                    ("at", desc("Insertion point [x, y] or [x, y, z] in metres", arr_max(num(), 3))),
+                    ("level", opt(desc("Level id or full level name; default the current level", one_of(vec![int(), str_()])))),
+                    ("rotation", opt(desc("Rotation about z, degrees", num()))),
+                    ("type", opt(desc("Type name of the family; default its first type", str_max(MAX_FAMILY_NAME)))),
+                ]),
+            )),
+        ),
     ])
 }
 
@@ -1944,6 +1956,8 @@ fn family_draft() -> Schema {
     ])
 }
 
+const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. To make a family from a phrase or a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.";
+
 // A slice, not a fixed-size array: the count can never drift from the entries.
 static CATALOG: &[ToolSpec] = &[
     read("get_context", "Current view, level, units, selection, model totals and the generated projects with their specs.", no_args),
@@ -1994,7 +2008,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item(),
     propose("add_param", "Plan: add a parameter.", add_param).plan_item(),
-    propose("load_family", "Plan: load a family definition.", load_family).plan_item(),
+    propose("load_family", LOAD_FAMILY_HELP, load_family).plan_item().at_version(2),
     propose("define_family", DEFINE_FAMILY_HELP, define_family).plan_item(),
     propose("create_geometry", CREATE_GEOMETRY_HELP, create_geometry).plan_item(),
     propose("run_script", RUN_SCRIPT_HELP, run_script).at_version(2),

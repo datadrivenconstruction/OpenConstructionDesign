@@ -24,6 +24,32 @@ pub fn project_def(m: &Model, name: &str) -> Option<String> {
     m.family_def(id).ok()
 }
 
+/// Visible bodies that would draw without a look, with the material they name. The rule is the
+/// model's own (`Model::material_look`); every type and level of detail is built.
+pub fn grey_parts(m: &Model, def: &str) -> Result<Vec<(String, String)>, String> {
+    use ddc_geom::component::{Family, Lod};
+    let f = Family::parse(def).map_err(|e| e.to_string())?;
+    let mut sets: Vec<_> = f.types.iter().map(|t| t.values.clone()).collect();
+    if sets.is_empty() {
+        sets.push(vec![]);
+    }
+    let mut out: Vec<(String, String)> = vec![];
+    for values in &sets {
+        let r = f.resolve(values, &[]).map_err(|e| e.to_string())?;
+        for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
+            let b = f.build(&r, lod).map_err(|e| e.to_string())?;
+            for p in b.parts.iter().filter(|p| p.visible && !p.void) {
+                let part = (p.name.clone(), p.material.clone());
+                let looked = m.material_look(&p.material).map_err(|e| e.to_string())?.is_some();
+                if !looked && !out.contains(&part) {
+                    out.push(part);
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 fn family_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let name = a["name"].as_str().ok_or("name must be text")?;
     let text = project_def(&c.ed.model, name)
@@ -96,3 +122,7 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert!(ok.is_ok());
     }
 }
+
+#[cfg(test)]
+#[path = "fam_place_tests.rs"]
+mod place_tests;

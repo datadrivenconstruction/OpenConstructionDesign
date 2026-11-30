@@ -937,8 +937,72 @@ fn add_param(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 
 fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let def = a["def"].as_str().ok_or("def must be text")?.to_string();
+    if !a["place"].is_null() {
+        return place_family(c, a, &def, cx);
+    }
     let added = c.add_item(title_of(a), why_of(a), PlanOp::LoadFamily { def }, cx.actor)?;
     Ok(reply(c, &added_of(added, vec![])))
+}
+
+/// `load_family` with `place`: the text is checked as a family draft is (bounded repair rounds),
+/// every visible body must show a material look, and one instance is planned where asked.
+fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done, String> {
+    let p = &a["place"];
+    let args = json!({ "text": def });
+    let taken = ddc_ai::family_draft::draft(&args, &|n| super::fam_tools::project_def(&c.ed.model, n));
+    // the draft tool's hint names base_family, which this tool has not: say what works here
+    if let Err(ddc_ai::family_draft::Refusal::NameTaken(n)) = taken {
+        return Err(CmdError::wire(
+            ErrorCode::Conflict,
+            format!(
+                "family {} is already in the project or in this plan: give the family line of def another \
+                 name, or place the one in the project with create_elements cat comp and one of its types",
+                fmt::text(&n)
+            ),
+        ));
+    }
+    let mut book = std::mem::take(&mut c.fam_repair);
+    let d = book
+        .state(cx.actor, web_time::Instant::now())
+        .draft(&args, &|n| super::fam_tools::project_def(&c.ed.model, n));
+    c.fam_repair = book;
+    let d = d?;
+    let grey = super::fam_tools::grey_parts(&c.ed.model, &d.text)?;
+    if !grey.is_empty() {
+        let named: Vec<String> = grey
+            .iter()
+            .map(|(part, mat)| match mat.trim() {
+                "" => format!("{} (no material)", fmt::text(part)),
+                m => format!("{} (material {} has no look)", fmt::text(part), fmt::text(m)),
+            })
+            .collect();
+        return Err(CmdError::wire(
+            ErrorCode::InvalidArgs,
+            format!(
+                "bodies without a material look: {}; give each mat(...) a material with a look, \
+                 such as oak, steel, glass or concrete (list_materials shows them)",
+                named.join(", ")
+            ),
+        ));
+    }
+    // every argument is read before the slot is reserved: a refusal leaves no slot behind
+    let level = level_of(c, p, "level", c.view.level)?;
+    let at = p3(&p["at"], "place.at")?;
+    let rotation = f(p, "rotation", 0.0)?.to_radians();
+    let item = c.next_item_id();
+    let slot = c.plan.reserve_slots(1, item);
+    let place = plan::FamilyPlace {
+        def: d.text.clone(),
+        name: d.name.clone(),
+        ty: p["type"].as_str().map(str::to_string),
+        level,
+        at,
+        rotation,
+        slot,
+    };
+    let op = PlanOp::PlaceFamily(Box::new(place));
+    let added = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
+    Ok(reply(c, &added_of(added, vec![format!("comp:n{slot}")])))
 }
 
 /// A family from structured JSON. It lands as a draft: the person promotes it.

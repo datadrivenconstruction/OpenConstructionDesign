@@ -608,6 +608,12 @@ fn item_row(
         }
     }
     super::value_row::values(ui, st, cx, plan, it, acts);
+    if matches!(it.op, crate::ai::plan::PlanOp::PlaceFamily(_)) {
+        let b = Button::quiet(&cat.t("ai.items.edit_family")).small().show(ui, th);
+        if b.on_hover_text(cat.t("ai.items.edit_family.tip")).clicked() {
+            acts.push(Action::EditFamily(it.id));
+        }
+    }
     if let Some(c) = &it.conflict {
         let lang = ddc_ai::refusal::lang(ddc_ui::i18n::current().code());
         let c = logic::conflict_text(c, lang);

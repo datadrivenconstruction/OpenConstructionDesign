@@ -417,6 +417,23 @@ pub struct NewType {
     pub values: Vec<(String, ParamValue)>,
 }
 
+/// A family text loaded and one instance of it placed (`load_family` with `place`): the
+/// instance is previewed as a draft in the model; Apply loads and places in one undo step.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FamilyPlace {
+    /// The checked text, nested project families embedded.
+    pub def: String,
+    /// The family name the text declares.
+    pub name: String,
+    /// The type of the family to place; `None` takes its first type.
+    pub ty: Option<String>,
+    pub level: i64,
+    pub at: (f64, f64, f64),
+    pub rotation: f64,
+    /// Slot of the placed instance, so later items can name it.
+    pub slot: u32,
+}
+
 /// A finding kept by reference: the fix is taken again from a re-run of its rule on replay.
 #[derive(Clone, Debug)]
 pub struct FindingRef {
@@ -450,6 +467,7 @@ pub enum PlanOp {
     LoadFamily {
         def: String,
     },
+    PlaceFamily(Box<FamilyPlace>),
     /// A family from structured JSON (`define_family`); it lands as a draft.
     DefineFamily {
         def: J,
@@ -523,6 +541,7 @@ impl PlanOp {
             PlanOp::NewType(_)
             | PlanOp::NewParam(_)
             | PlanOp::LoadFamily { .. }
+            | PlanOp::PlaceFamily(_)
             | PlanOp::DefineFamily { .. }
             | PlanOp::Geometry { .. }
             | PlanOp::Script { .. }
@@ -869,6 +888,7 @@ pub fn named_keys(op: &PlanOp, sets: &Sets) -> Vec<ElKey> {
             PlanOp::NewType(_)
             | PlanOp::NewParam(_)
             | PlanOp::LoadFamily { .. }
+            | PlanOp::PlaceFamily(_)
             | PlanOp::DefineFamily { .. }
             | PlanOp::Geometry { .. }
             | PlanOp::Script { .. }
@@ -1007,6 +1027,7 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
         PlanOp::DefineFamily { def } => {
             push(cx, &mut out, ModelStep::DefineFamily { json: def.to_string() })?;
         }
+        PlanOp::PlaceFamily(p) => compile_place_family(cx, p, &mut out)?,
         PlanOp::Geometry { slot0, ops } => super::geo_tools::compile(cx, *slot0, ops, &mut out)?,
         PlanOp::Script { slot0, item } => {
             super::script_tools::compile(cx, *slot0, item, &mut out)?
@@ -1075,6 +1096,42 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
         return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, "nothing to change")));
     }
     Ok(out)
+}
+
+/// Loads the family on the scratch copy, then places one instance of the asked type there.
+fn compile_place_family(
+    cx: &mut CompileCx<'_>,
+    p: &FamilyPlace,
+    out: &mut Vec<ModelStep>,
+) -> Result<(), PlanError> {
+    // loading a taken name would replace that family: an earlier item or the model may hold it
+    if cx.ed.model.family_id(&p.name)?.is_some() {
+        let why = format!("family {} is already loaded: use another family name", super::fmt::text(&p.name));
+        return Err(PlanError(CmdError::wire(ErrorCode::Conflict, why)));
+    }
+    push(cx, out, ModelStep::Family { def: p.def.clone(), overwrite: false })?;
+    let m = &cx.ed.model;
+    let fam = m
+        .family_id(&p.name)?
+        .ok_or_else(|| PlanError(format!("family {} did not load", super::fmt::text(&p.name))))?;
+    let types = m.comp_types(fam)?;
+    let ctype = match &p.ty {
+        None => types.first(),
+        Some(t) => types.iter().find(|x| x.1.eq_ignore_ascii_case(t.trim())),
+    }
+    .map(|t| t.0)
+    .ok_or_else(|| {
+        let have: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
+        PlanError(format!("family {} has no type {:?}; it has {have:?}", p.name, p.ty))
+    })?;
+    let mut spec = CompSpec::at(p.level, ctype, p.at.0, p.at.1);
+    spec.at = p.at;
+    spec.rotation = p.rotation;
+    let ids = push(cx, out, ModelStep::Comps { specs: vec![spec], expect: vec![] })?;
+    let id = *ids.first().ok_or_else(|| PlanError("the instance was not placed".into()))?;
+    cx.slots.insert(p.slot, id);
+    cx.declared.insert(("comp".to_string(), id));
+    Ok(())
 }
 
 /// Keys of a target on the current scratch state; a named element that is gone is a conflict.

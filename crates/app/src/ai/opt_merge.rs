@@ -372,6 +372,7 @@ fn renumber(op: &mut PlanOp, by: u32) {
         PlanOp::Project(p) => p.slot0 += by,
         PlanOp::Plant(p) => p.slot0 += by,
         PlanOp::NewType(t) => t.slot += by,
+        PlanOp::PlaceFamily(p) => p.slot += by,
         PlanOp::NewParam(_)
         | PlanOp::LoadFamily { .. }
         | PlanOp::DefineFamily { .. }

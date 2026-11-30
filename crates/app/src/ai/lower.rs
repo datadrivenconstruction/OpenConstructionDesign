@@ -68,6 +68,7 @@ pub fn op_kind(op: &PlanOp) -> &'static str {
         PlanOp::NewType(_) => "new_type",
         PlanOp::NewParam(_) => "new_param",
         PlanOp::LoadFamily { .. } => "load_family",
+        PlanOp::PlaceFamily(_) => "place_family",
         PlanOp::DefineFamily { .. } => "define_family",
         PlanOp::Geometry { .. } => "geometry",
         PlanOp::Script { .. } => "script",
@@ -223,7 +224,7 @@ pub fn lower_op_in(
         }],
         PlanOp::NewType(t) => vec![lower_type(t)?],
         PlanOp::NewParam(p) => vec![lower_param(p)?],
-        PlanOp::LoadFamily { .. } => {
+        PlanOp::LoadFamily { .. } | PlanOp::PlaceFamily(_) => {
             return Err("family text has no v1 form: family.define takes structured \
                         parameters, planes and forms"
                 .into())
