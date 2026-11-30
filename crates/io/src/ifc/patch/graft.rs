@@ -1441,6 +1441,9 @@ fn add_storeys(
     ctl: Option<&Arc<Progress>>,
 ) -> Result<(), PatchError> {
     let ix = tx.ix;
+    if let Some(g) = &ix.dup_storey {
+        return Err(doubt(DOUBT_STRUCTURE, format!("storeys share the GlobalId {g}")));
+    }
     let mut buildings: Vec<u32> = ix
         .rooted
         .values()
