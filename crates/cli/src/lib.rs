@@ -79,6 +79,8 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       jobs.json: {\"jobs\": [{\"id\": \"a\", \"file\": \"in.ifc\", \"info\": true,
                   \"export\": [{\"format\": \"xlsx\", \"out\": \"out.xlsx\"}]}]}
       (a bare array of jobs works too)
+      Relative \"file\" and \"out\" paths are taken from the folder of jobs.json, not from the
+      current folder, so a jobs file works the same from anywhere. UTF-8 BOM and UTF-16 are read.
   ddc new <out.ddc|.ifc> [--levels N] [--force]
       Write an empty project: N levels (default 1) 3 m apart and the standard wall types.
       An existing file is kept unless --force. Exit 0 written, 2 nothing written.
