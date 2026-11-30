@@ -22,6 +22,7 @@ use crate::units::Units;
 use ddc_ai::catalog::{self, Access};
 use ddc_ai::mcp::{McpCall, McpPolicy};
 use ddc_ai::registry::{CmdError, ErrorCode};
+use ddc_ai::teardown::{Detach, ThreadOwned};
 use ddc_ai::{
     CallCx, CancelToken, Conversation, ConvoEvent, ImageData, Limits, Mode, Profile, Provider,
     ToolHost, ToolOutcome, TurnEnd, UsageTotals,
@@ -61,7 +62,7 @@ pub use partial::{set_gap_ms as set_partial_gap_ms, PartialMsg};
 pub use lifecycle::{sweep_on_start, sweep_stale_snapshots, SNAP_STALE_AGE};
 
 thread_local! {
-    static SESSION: RefCell<Option<UiSession>> = const { RefCell::new(None) };
+    static SESSION: ThreadOwned<Option<UiSession>> = const { ThreadOwned::new(None) };
     static VIEW_RECT: Cell<Option<egui::Rect>> = const { Cell::new(None) };
     static SHOTS: RefCell<Vec<PendingShot>> = const { RefCell::new(Vec::new()) };
 }
@@ -3347,6 +3348,19 @@ impl UiSession {
             }
             thread::sleep(Duration::from_millis(2));
         }
+    }
+}
+
+impl Detach for UiSession {
+    fn detach(&mut self) {
+        self.end();
+        self.tx = mpsc::channel().0;
+        if let Some(mut s) = self.stepped.take() {
+            s.core.discard_pending();
+        }
+        // with no signal and no handle left, the drop that follows has nothing to wait for
+        self.done = None;
+        self.join = None;
     }
 }
 

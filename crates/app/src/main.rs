@@ -675,6 +675,7 @@ impl Window {
         let end = ddc_app::gfx_guard::handle_loss(&ctx, reason, lang, log.as_deref(), &mut acts);
         // process::exit skips Drop: a copied key must not outlive the app here either
         ddc_app::ai::ui::keys::clip_exit();
+        ddc_app::ai::shutdown();
         std::process::exit(match end {
             ddc_app::gfx_guard::LossEnd::Relaunched(_) => 0,
             ddc_app::gfx_guard::LossEnd::Stopped | ddc_app::gfx_guard::LossEnd::Unsaved => 1,
@@ -691,6 +692,8 @@ impl Drop for Window {
         if self.2 != u64::MAX && !std::thread::panicking() {
             self.0.end_autosave_session();
         }
+        // last: it waits for threads, and everything above must be on disk by then
+        ddc_app::ai::shutdown();
     }
 }
 

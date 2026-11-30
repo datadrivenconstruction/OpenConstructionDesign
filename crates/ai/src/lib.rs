@@ -26,6 +26,7 @@ pub mod schema;
 pub mod secret;
 pub mod skills;
 mod sse;
+pub mod teardown;
 pub mod toolset;
 
 pub use convo::{

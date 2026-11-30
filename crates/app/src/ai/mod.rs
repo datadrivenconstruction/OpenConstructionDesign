@@ -138,6 +138,13 @@ impl std::fmt::Display for AiError {
     }
 }
 
+/// The end of the app, on every exit route: the server and the session are stopped and their
+/// threads joined (the session's with its bounded wait) while the UI thread still runs.
+pub fn shutdown() {
+    mcp_bridge::shutdown();
+    drop(with_session(|s| s.take()));
+}
+
 impl From<ddc_model::Error> for AiError {
     fn from(e: ddc_model::Error) -> Self {
         AiError::Model(e.to_string())

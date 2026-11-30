@@ -12,6 +12,7 @@ use super::session::{
 use crate::editor::Editor;
 use crate::shell::EditorApp;
 use ddc_ai::mcp::{self, ClientSeen, McpCall, McpConfig, McpHandle, McpLimits, McpPolicy};
+use ddc_ai::teardown::{Detach, ThreadOwned};
 use ddc_ai::{
     ChatRequest, Flow, Limits, Provider, ProviderError, Secret, SecretStore, StreamEvent,
 };
@@ -38,7 +39,7 @@ const INDICATOR_FRAME: Duration = Duration::from_secs(1);
 thread_local! {
     // per thread: the worker replaces the model of its scratch copy, and that is no project change
     static MODEL_EPOCH: Cell<u64> = const { Cell::new(0) };
-    static UI: RefCell<BridgeUi> = RefCell::new(BridgeUi::default());
+    static UI: ThreadOwned<BridgeUi> = ThreadOwned::new(BridgeUi::default());
     // the model epoch in which the person said yes to applying without asking; memory only, so an
     // open never writes the file (read-only files included) and no stored value outlives a session
     static AUTO_ARMED: Cell<Option<u64>> = const { Cell::new(None) };
@@ -620,6 +621,19 @@ fn session_label() -> String {
         s.as_ref()
             .map_or_else(|| NO_SESSION.to_string(), |u| u.session_id().to_string())
     })
+}
+
+impl Detach for BridgeUi {
+    fn detach(&mut self) {
+        if let Some(b) = &mut self.bridge {
+            b.handle.detach();
+        }
+    }
+}
+
+/// The end of the app: the server is stopped and its thread joined while the UI thread still runs.
+pub fn shutdown() {
+    UI.with(|u| u.borrow_mut().stop());
 }
 
 #[derive(Default)]

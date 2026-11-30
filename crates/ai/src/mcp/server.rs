@@ -314,10 +314,23 @@ impl McpHandle {
     }
 }
 
-impl Drop for McpHandle {
-    fn drop(&mut self) {
+impl McpHandle {
+    fn signal_stop(&self) {
         self.shared.stop.store(true, Ordering::SeqCst);
         self.shared.revoked_flag().store(true, Ordering::SeqCst);
+    }
+}
+
+impl crate::teardown::Detach for McpHandle {
+    fn detach(&mut self) {
+        self.signal_stop();
+        self.acceptor = None;
+    }
+}
+
+impl Drop for McpHandle {
+    fn drop(&mut self) {
+        self.signal_stop();
         if let Some(t) = self.acceptor.take() {
             let _ = t.join();
         }
