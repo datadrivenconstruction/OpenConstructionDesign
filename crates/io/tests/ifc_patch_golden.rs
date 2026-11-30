@@ -510,6 +510,53 @@ fn a_new_wall_is_appended_above_the_highest_id_and_nothing_is_lost() {
     }
 }
 
+/// The material and quantities of a new wall reach every schema; IFC2X3 takes them in its own
+/// shorter attribute lists.
+#[test]
+fn a_new_wall_keeps_its_material_and_quantities() {
+    for s in SCHEMAS {
+        let mut f = setup("add-links", s);
+        let level: i64 = f.m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+        let t = f
+            .m
+            .add_wall_type("new", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }])
+            .unwrap();
+        f.m.add_wall(&WallSpec {
+            a: (10.0, 0.0),
+            b: (14.0, 0.0),
+            level,
+            base_offset: 0.0,
+            height: 2.5,
+            wall_type: t,
+            offset0: None,
+        })
+        .unwrap();
+        let p = f.done();
+        assert!(p.will_not.is_empty(), "{s}: {:?}", p.will_not);
+        let out = f.output();
+        assert!(out.contains("IFCRELASSOCIATESMATERIAL("), "{s}");
+        assert!(out.contains("IFCQUANTITYLENGTH("), "{s}");
+        assert_refs_valid(&out);
+        let fresh = statements(&out).into_iter().filter(|x| id_of(x).is_some_and(|i| i > 901));
+        for st in fresh {
+            let ty = st.split('=').nth(1).and_then(|r| r.split('(').next()).unwrap_or_default().to_string();
+            let attrs = st.split_once('(').map_or(0, |(_, r)| r.trim_end_matches(';').trim_end_matches(')').split(',').count());
+            let want = match ty.as_str() {
+                "IFCMATERIAL" => 1,
+                "IFCMATERIALLAYER" => 3,
+                "IFCMATERIALLAYERSETUSAGE" => 4,
+                "IFCQUANTITYLENGTH" | "IFCQUANTITYAREA" | "IFCQUANTITYVOLUME" => 4,
+                _ => continue,
+            };
+            if s == "IFC2X3" {
+                assert_eq!(attrs, want, "{s}: {st}");
+            } else {
+                assert!(attrs > want, "{s}: {st}");
+            }
+        }
+    }
+}
+
 #[test]
 fn levels_types_and_materials_changed_since_the_import_refuse_the_patch() {
     let edits = [

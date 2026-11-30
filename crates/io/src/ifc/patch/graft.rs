@@ -48,7 +48,8 @@ const NO_ADD: [&str; 2] = ["grid", "curtain_wall"];
 const STOREY: &str = "IFCBUILDINGSTOREY";
 
 /// Geometry and data entities valid in IFC2X3 with the exporter's attribute layout.
-const X3_ENTITIES: [&str; 29] = [
+const X3_ENTITIES: [&str; 27] = [
+    "IFCSIUNIT",
     "IFCCARTESIANPOINT",
     "IFCDIRECTION",
     "IFCAXIS1PLACEMENT",
@@ -75,10 +76,25 @@ const X3_ENTITIES: [&str; 29] = [
     "IFCPROPERTYSET",
     "IFCPROPERTYSINGLEVALUE",
     "IFCELEMENTQUANTITY",
-    "IFCQUANTITYLENGTH",
-    "IFCQUANTITYAREA",
-    "IFCQUANTITYVOLUME",
 ];
+
+/// Data entities whose IFC2X3 form is the exporter's with the later attributes cut off: the
+/// attribute count there.
+const X3_CUT: [(&str, usize); 9] = [
+    ("IFCMATERIAL", 1),
+    ("IFCMATERIALLAYER", 3),
+    ("IFCMATERIALLAYERSET", 2),
+    ("IFCMATERIALLAYERSETUSAGE", 4),
+    ("IFCQUANTITYLENGTH", 4),
+    ("IFCQUANTITYAREA", 4),
+    ("IFCQUANTITYVOLUME", 4),
+    ("IFCQUANTITYWEIGHT", 4),
+    ("IFCQUANTITYCOUNT", 4),
+];
+
+fn x3_cut(ty: &str) -> Option<usize> {
+    X3_CUT.iter().find(|c| c.0 == ty).map(|c| c.1)
+}
 
 /// Products valid in IFC2X3, with their attribute count there.
 const X3_PRODUCTS: [(&str, usize); 11] = [
@@ -470,6 +486,7 @@ impl<'a> Tx<'a> {
         if self.schema == IfcSchema::Ifc2x3
             && !X3_ENTITIES.contains(&ty.as_str())
             && x3_arity(&ty).is_none()
+            && x3_cut(&ty).is_none()
         {
             return Err(ty);
         }
@@ -542,7 +559,12 @@ impl<'a> Tx<'a> {
         }
         let n = o.alloc();
         self.map.insert(id, n);
-        let args = self.render(&ty, e.args, o)?;
+        let mut args = self.render(&ty, e.args, o)?;
+        if let Some(k) = x3_cut(&ty).filter(|_| self.schema == IfcSchema::Ifc2x3) {
+            let mut a = owned(&split_top(&args));
+            a.truncate(k);
+            args = join_args(&a);
+        }
         o.put(n, &ty, &args);
         Ok(n)
     }
