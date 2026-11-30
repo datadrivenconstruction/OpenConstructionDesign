@@ -2162,6 +2162,8 @@ pub struct UiSession {
     proposals: Vec<ProposalCard>,
     /// A card handed to Apply whose envelope has not come back yet.
     proposal_out: Option<u32>,
+    /// The card in `proposal_out` was rejected before the worker handed it back: it is not run.
+    proposal_dropped: bool,
     /// An Apply was written but the view reload failed: retried each pump, Apply waits for it.
     resync_due: bool,
     /// The card as of the person's last look; Apply waits until a revision is acknowledged.
@@ -2315,6 +2317,7 @@ impl UiSession {
             merge_of: None,
             proposals: Vec::new(),
             proposal_out: None,
+            proposal_dropped: false,
             resync_due: false,
             redraft: Default::default(),
             track: Default::default(),
@@ -2600,13 +2603,23 @@ impl UiSession {
             return Err(AiError::EmptyPlan);
         }
         self.proposal_out = Some(id);
+        self.proposal_dropped = false;
         self.send(ToWorker::TakeProposal(id));
         Ok(())
     }
 
-    pub fn reject_proposal(&mut self, id: u32) {
+    /// The person's Reject. An Apply asked before it has not run yet (the run and this are on
+    /// one thread), so it is called off. False: the run is over and its result decides.
+    pub fn reject_proposal(&mut self, id: u32) -> bool {
+        let out = self.proposal_out == Some(id);
+        let waiting = |c: &ProposalCard| c.id == id && c.state == ProposalState::Waiting;
+        if !out && !self.proposals.iter().any(waiting) {
+            return false;
+        }
+        self.proposal_dropped |= out;
         self.proposals.retain(|c| c.id != id);
         self.send(ToWorker::RejectProposal(id));
+        true
     }
 
     /// The last gate of a card's Apply, on the UI thread with the live model. `Err`: nothing
@@ -2671,6 +2684,11 @@ impl UiSession {
     ) {
         if self.proposal_out == Some(id) {
             self.proposal_out = None;
+            if std::mem::take(&mut self.proposal_dropped) {
+                // the worker heard the reject before this: the card it settles is closed
+                self.send(ToWorker::SettleProposal { id, to: ProposalState::Waiting, rebase: None });
+                return;
+            }
         }
         // the person applies; the proposing agent is kept beside it
         let by = match &env.actor {

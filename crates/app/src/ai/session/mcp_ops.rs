@@ -116,6 +116,8 @@ pub struct Proposal {
     pub state: ProposalState,
     /// Change head of the live model that the dry run's base copy was taken at.
     pub base_head: u64,
+    /// The person rejected the card while its Apply ran: a run that fails closes it.
+    dropped: bool,
 }
 
 /// What the UI shows of a card; the envelope itself stays in the worker until Apply.
@@ -148,6 +150,7 @@ impl Proposals {
             dry,
             state: ProposalState::Waiting,
             base_head,
+            dropped: false,
         });
         while self.items.len() > KEPT_PROPOSALS {
             // a waiting card is never dropped silently: the oldest decided one goes first
@@ -225,7 +228,10 @@ impl Proposals {
             .find(|p| p.id == id && p.state == ProposalState::Applying)
         {
             Some(p) => {
-                p.state = to;
+                p.state = match to {
+                    ProposalState::Waiting | ProposalState::Stale if p.dropped => ProposalState::Rejected,
+                    _ => to,
+                };
                 true
             }
             None => false,
@@ -239,7 +245,12 @@ impl Proposals {
         }
     }
 
+    /// A card being applied is decided by its run: the reject is kept until that settles.
     pub fn reject(&mut self, id: u32) -> bool {
+        if let Some(p) = self.items.iter_mut().find(|p| p.id == id && p.state == ProposalState::Applying) {
+            p.dropped = true;
+            return false;
+        }
         match self
             .items
             .iter_mut()
@@ -542,7 +553,9 @@ impl Core {
 
     pub(super) fn settle_proposal(&mut self, id: u32, to: ProposalState, rebase: Option<u64>) {
         if self.proposals.settle(id, to) {
-            if let Some(head) = rebase {
+            if self.proposals.get(id).is_some_and(|p| p.state == ProposalState::Rejected) {
+                self.audit("proposal", Some(format!("proposal={id}")), None, "rejected");
+            } else if let Some(head) = rebase {
                 self.proposals.rebase(id, head);
             }
         }
@@ -726,6 +739,44 @@ mod tests {
         assert!(cards.approve(id, &live).is_ok());
         assert!(cards.settle(id, ProposalState::Approved));
         assert_eq!(cards.status_json()[0]["state"], "applied");
+    }
+
+    #[test]
+    fn a_card_rejected_while_its_apply_ran_does_not_come_back_after_a_failure() {
+        let f = fixture("dropped");
+        let r = writer();
+        let live = Model::open(":memory:").unwrap();
+        for to in [ProposalState::Waiting, ProposalState::Stale] {
+            let mut cards = Proposals::default();
+            let at = (f.live.as_path(), live.change_head());
+            let v = body(&propose_reply(&mut cards, &r, at, &f.dir, &good(), "a"));
+            let id = v["proposal"].as_u64().unwrap() as u32;
+            assert!(cards.approve(id, &live).is_ok());
+            assert!(!cards.reject(id), "the run decides");
+            assert!(cards.settle(id, to));
+            assert_eq!(cards.get(id).unwrap().state, ProposalState::Rejected);
+            assert_eq!(cards.waiting().count(), 0);
+            assert_eq!(cards.approve(id, &live).unwrap_err().code, "not_waiting");
+        }
+    }
+
+    /// The run has written the entry: the card tells what is in the journal and undo takes it
+    /// back; a card that said rejected would hide a change of the model.
+    #[test]
+    fn a_card_rejected_while_its_apply_succeeded_is_applied_once() {
+        let f = fixture("dropped_ok");
+        let r = writer();
+        let mut cards = Proposals::default();
+        let live = Model::open(":memory:").unwrap();
+        let at = (f.live.as_path(), live.change_head());
+        let v = body(&propose_reply(&mut cards, &r, at, &f.dir, &good(), "a"));
+        let id = v["proposal"].as_u64().unwrap() as u32;
+        assert!(cards.approve(id, &live).is_ok());
+        assert!(!cards.reject(id), "the run decides");
+        assert!(cards.settle(id, ProposalState::Approved));
+        assert_eq!(cards.get(id).unwrap().state, ProposalState::Approved);
+        assert_eq!(cards.approve(id, &live).unwrap_err().code, "not_waiting");
+        assert!(!cards.reject(id));
     }
 
     mod exec_apply {
