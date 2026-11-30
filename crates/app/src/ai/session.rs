@@ -57,10 +57,15 @@ mod mcp_ops;
 pub mod pure_exec;
 mod merge_card;
 mod partial;
-#[cfg(test)]
-mod partial_tests;
 pub use partial::{set_gap_ms as set_partial_gap_ms, PartialMsg};
 pub use lifecycle::{sweep_on_start, sweep_stale_snapshots, SNAP_STALE_AGE};
+
+thread_local! {
+    static SESSION: RefCell<Option<UiSession>> = const { RefCell::new(None) };
+    static VIEW_RECT: Cell<Option<egui::Rect>> = const { Cell::new(None) };
+    static SHOTS: RefCell<Vec<PendingShot>> = const { RefCell::new(Vec::new()) };
+}
+
 /// `Display` of a provider failure, with the wait the server asked for when it named one.
 pub fn provider_text(e: &ddc_ai::ProviderError) -> String {
     match e {
@@ -3359,12 +3364,6 @@ struct PendingShot {
     reply: mpsc::Sender<Result<ImageData, String>>,
 }
 
-thread_local! {
-    static SESSION: RefCell<Option<UiSession>> = const { RefCell::new(None) };
-    static VIEW_RECT: Cell<Option<egui::Rect>> = const { Cell::new(None) };
-    static SHOTS: RefCell<Vec<PendingShot>> = const { RefCell::new(Vec::new()) };
-}
-
 /// The session of this UI thread; the panel starts it, reads it and ends it through here.
 pub fn with_session<R>(f: impl FnOnce(&mut Option<UiSession>) -> R) -> R {
     SESSION.with(|s| f(&mut s.borrow_mut()))
@@ -3598,6 +3597,9 @@ fn applied_seq(
         }
     }
 }
+
+#[cfg(test)]
+mod partial_tests;
 
 #[cfg(test)]
 mod tool_error_tests {
