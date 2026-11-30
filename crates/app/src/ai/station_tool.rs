@@ -86,11 +86,11 @@ fn type_of(c: &mut Core, cx: &CallCx<'_>, why: &str, cat: &str, table: &str, nam
 fn family(c: &mut Core, cx: &CallCx<'_>, why: &str, name: &str) -> Result<Option<ddc_model::Family>, String> {
     let fam = ddc_model::library().map_err(|e| e.to_string())?.into_iter().find(|f| f.name == name);
     let Some(fam) = fam else { return Ok(None) };
-    let head = format!("family {name}");
+    let same = |def: &str| ddc_model::Family::parse(def).is_ok_and(|f| f.name == name);
     let has = c.ed.model.families().map_err(|e| e.to_string())?.iter().any(|f| f.1 == name)
-        || c.plan.items.iter().any(|i| matches!(&i.op, PlanOp::LoadFamily { def } if def.lines().next() == Some(head.as_str())));
+        || c.plan.items.iter().any(|i| matches!(&i.op, PlanOp::LoadFamily { def } if same(def)));
     if !has {
-        let def = ddc_model::library_sources().into_iter().find(|s| s.lines().next() == Some(head.as_str()));
+        let def = ddc_model::library_source(name);
         let def = def.ok_or_else(|| format!("library family {name} has no source"))?.to_string();
         c.add_item(format!("Family {name}"), why.to_string(), PlanOp::LoadFamily { def }, cx.actor)?;
     }

@@ -355,7 +355,7 @@ pub use comp_export::{
     resolved_params, unit_of, value_text, CompParam, CompRecord, CLASSIFICATION_PREFIX,
 };
 pub use components::{
-    family_into, library, library_sources, plant_level, type_into, Crowd, CompHost, CompInstance, CompQty, CompScene,
+    family_into, library, library_source, library_sources, plant_level, type_into, Crowd, CompHost, CompInstance, CompQty, CompScene,
     CompSpec, Placement, ScheduleRow, LIBRARY,
 };
 pub use constraints::dist::{

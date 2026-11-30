@@ -439,10 +439,7 @@ fn library_family(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, name: &str) 
     if let Some(id) = cx.ed.model.family_id(name)? {
         return Ok(id);
     }
-    let head = format!("family {name}");
-    let def = ddc_model::library_sources()
-        .into_iter()
-        .find(|s| s.lines().any(|x| x.trim() == head))
+    let def = ddc_model::library_source(name)
         .ok_or_else(|| PlanError(format!("no library family {name}")))?;
     push(cx, out, ModelStep::Family { def: def.to_string(), overwrite: false })?;
     cx.ed.model.family_id(name)?.ok_or_else(|| PlanError(format!("family {name} was not loaded")))
