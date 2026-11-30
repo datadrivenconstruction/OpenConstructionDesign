@@ -3,7 +3,7 @@
 //! Footings (schema 26): pad footings under columns (rectangular/round, stepped),
 //! strip footings under walls (along the wall axis, arcs; L/T/X joints as for walls via
 //! `walls::join_tolerant` within groups of equal bottom height and depth that are connected by
-//! bounding boxes; strip overlaps are subtracted and raise a warning), and foundation slabs with
+//! bounding boxes; strip overlaps are subtracted; strips lying along each other raise a warning), and foundation slabs with
 //! a thickened edge. Quantities live in `struct_qty`.
 
 use std::collections::{BTreeMap, HashMap};
@@ -762,10 +762,56 @@ fn components(boxes: &[[f64; 4]], pad: f64) -> Vec<Vec<usize>> {
     out
 }
 
+/// Axis as a polyline.
+fn axis_points(a: V2, b: V2, bulge: f64) -> Vec<V2> {
+    match ArcAxis::new(a, b, bulge, Tol::default()) {
+        Ok(ax) => {
+            let n = ((ax.sweep.abs() / 0.1).ceil() as usize).clamp(1, 64);
+            let at = |k: usize| ax.point_at(ax.length() * k as f64 / n as f64);
+            (0..=n).map(at).collect()
+        }
+        Err(_) => vec![a, b],
+    }
+}
+
+/// Overlapping strips lie along each other: their axes run nearly parallel (within 10 degrees)
+/// over a stretch longer than the wider strip, or over most of the shorter one. Strips meeting or
+/// crossing at an angle (L, T and X nodes) do not.
+fn lie_along(p: &[V2], wp: f64, q: &[V2], wq: f64) -> bool {
+    let sin_tol = 10f64.to_radians().sin();
+    let length = |v: &[V2]| v.windows(2).map(|s| (s[1] - s[0]).len()).sum::<f64>();
+    let mut shared = 0.0;
+    for s in p.windows(2) {
+        let l = (s[1] - s[0]).len();
+        if l < 1e-9 {
+            continue;
+        }
+        let u = (s[1] - s[0]) * (1.0 / l);
+        for t in q.windows(2) {
+            let d = t[1] - t[0];
+            if d.len() < 1e-9 || u.cross(d).abs() > sin_tol * d.len() {
+                continue;
+            }
+            let (x0, x1) = (u.dot(t[0] - s[0]), u.dot(t[1] - s[0]));
+            let (lo, hi) = (x0.min(x1).max(0.0), x0.max(x1).min(l));
+            if hi <= lo {
+                continue;
+            }
+            // distance between the axes in the middle of the common stretch
+            let k = ((lo + hi) / 2.0 - x0) / (x1 - x0);
+            if u.cross(t[0] + d * k - s[0]).abs() < (wp + wq) / 2.0 {
+                shared += hi - lo;
+            }
+        }
+    }
+    shared > wp.max(wq) || shared > 0.5 * length(p).min(length(q))
+}
+
 /// Strips of a level are joined in plan like walls (a single layer of strip width), within groups
 /// of equal bottom height and depth (otherwise a miter at different elevations), connected by
 /// bounding boxes (joining cost scales with group size). Overlap of strips (no joint, different
-/// groups) is subtracted from the later one by id and raises a warning.
+/// groups) is subtracted from the later one by id; it raises a warning unless the strips only meet
+/// at a node (L, T or X).
 fn strips(db: &Connection, lv: &HashMap<i64, f64>) -> Result<Vec<Part>, Error> {
     let mut st = db.prepare(&format!("{STRIP_SEL} ORDER BY id"))?;
     let rows: Vec<(i64, StripFootingSpec)> =
@@ -905,7 +951,11 @@ fn strips(db: &Connection, lv: &HashMap<i64, f64>) -> Result<Vec<Part>, Error> {
                 cut[late].0 += ov;
                 cut[late].1 += ov * dz;
                 let other = rows[early].0;
-                warns[late].push(format!("strip footing overlaps strip footing {other}"));
+                let axis = |i: usize| axis_points(mids[i].0, mids[i].1, bulges[i]);
+                let (wi, wj) = (rows[i].1.width, rows[j].1.width);
+                if lie_along(&axis(i), wi, &axis(j), wj) {
+                    warns[late].push(format!("strip footing overlaps strip footing {other}"));
+                }
             }
         }
     }
@@ -1340,7 +1390,71 @@ mod tests {
         let issues = m.check_integrity().unwrap();
         assert!(issues
             .iter()
-            .any(|i| i.id == ids[1] && i.problem.contains("overlaps strip footing")));
+            .all(|i| !i.problem.contains("overlaps strip footing")));
+    }
+
+    /// Overlap warnings of strips on one level, as the pairs (a, b, width, depth) given.
+    fn overlaps(list: &[((f64, f64), (f64, f64), f64, f64)]) -> usize {
+        let (mut m, l0, _) = setup();
+        let specs: Vec<_> = list
+            .iter()
+            .map(|&(a, b, width, depth)| StripFootingSpec {
+                level: l0,
+                wall: None,
+                a,
+                b,
+                bulge: 0.0,
+                width,
+                depth,
+                ecc: 0.0,
+                top_offset: 0.0,
+                material: CONCRETE.into(),
+            })
+            .collect();
+        m.add_strip_footings(&specs).unwrap();
+        let issues = m.check_integrity().unwrap();
+        issues
+            .iter()
+            .filter(|i| i.problem.contains("overlaps strip footing"))
+            .count()
+    }
+
+    /// The second depth 0.4 joins the strips in plan, 0.8 leaves them overlapping.
+    #[test]
+    fn strips_meeting_at_a_node_do_not_warn() {
+        let base = ((0.0, 0.0), (6.0, 0.0), 0.6, 0.4);
+        for d in [0.4, 0.8] {
+            for (name, a, b) in [
+                ("L", (6.0, 0.0), (6.0, 4.0)),
+                ("L at 45 degrees", (6.0, 0.0), (9.0, 3.0)),
+                ("T", (3.0, 0.0), (3.0, 4.0)),
+                ("T stopping short of the axis", (3.0, 0.2), (3.0, 4.0)),
+                ("X", (3.0, -2.0), (3.0, 2.0)),
+                ("X at 30 degrees", (0.0, -1.732), (6.0, 1.732)),
+                ("continued", (6.0, 0.0), (10.0, 0.0)),
+            ] {
+                assert_eq!(overlaps(&[base, (a, b, 0.6, d)]), 0, "{name}, depth {d}");
+            }
+        }
+    }
+
+    #[test]
+    fn strips_lying_along_each_other_warn() {
+        let base = ((0.0, 0.0), (6.0, 0.0), 0.6, 0.4);
+        for (name, a, b) in [
+            ("duplicate", (0.0, 0.0), (6.0, 0.0)),
+            ("reversed duplicate", (6.0, 0.0), (0.0, 0.0)),
+            ("collinear", (4.0, 0.0), (10.0, 0.0)),
+            ("shifted aside", (-4.674, -0.251), (1.326, -0.251)),
+            ("nearly parallel", (1.0, -0.1), (5.0, 0.1)),
+        ] {
+            assert_eq!(overlaps(&[base, (a, b, 0.6, 0.8)]), 1, "{name}");
+        }
+        // equal depth: the shifted copy overlaps though both strips belong to one plan network
+        let aside = ((-4.674, -0.251), (1.326, -0.251), 0.6, 0.4);
+        assert_eq!(overlaps(&[base, aside]), 1);
+        assert_eq!(overlaps(&[base, base]), 1);
+        assert_eq!(overlaps(&[base, ((4.0, 0.0), (10.0, 0.0), 0.6, 0.4)]), 1);
     }
 
     #[test]
