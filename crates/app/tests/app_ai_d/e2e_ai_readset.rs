@@ -118,7 +118,38 @@ fn live_edits_mark_only_the_items_they_touch() {
     let c = p.items[0].conflict.clone().unwrap_or_default();
     assert!(c.contains("plan_conflict") && c.contains(&format!("opening:{}", doors[0])), "{c}");
     assert!(p.items[1].conflict.is_none(), "{:?}", p.items[1]);
-    assert!(p.blocked(), "a ticked item in conflict blocks Apply");
+    assert!(!p.items[0].checked && p.items[1].checked, "the held item is unticked: {:?}", p.items);
+    assert!(!p.blocked(), "the independent item stays applicable");
+    let widths = |ed: &ddc_app::editor::Editor| -> Vec<f64> {
+        let mut st = ed.model.sql().prepare("SELECT width FROM opening ORDER BY id").unwrap();
+        let v = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        v
+    };
+    let height = |ed: &ddc_app::editor::Editor| -> f64 {
+        ed.model.sql().query_row("SELECT height FROM wall WHERE id=?1", [w1], |r| r.get(0)).unwrap()
+    };
+    let before = widths(&ed);
+    assert!(before.len() == 1 && (before[0] - 1.0).abs() > 1e-6, "{before:?}");
+    s.apply(&mut ed).unwrap();
+    assert_eq!(widths(&ed), before, "the held item is not applied");
+    assert!((height(&ed) - 3.5).abs() < 1e-9, "the ticked item is applied");
+}
+
+/// With no independent item left the conflict blocks Apply: the person decides.
+#[test]
+fn a_live_edit_that_holds_every_item_blocks_apply() {
+    let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
+    let l2 = add_level(&mut ed, "L2", 3.0);
+    let w2 = add_wall(&mut ed, l2, (0.0, 0.0), (10.0, 0.0));
+    let door = add_door(&mut ed, w2, 2.0);
+    add_door(&mut ed, w2, 6.0);
+    let (mut s, _) = run(&mut ed, vec![doors_wider()]);
+    ed.model.delete_opening(door).unwrap();
+    ed.reload().unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    let p = plan_of(&s);
+    assert!(p.items[0].checked && p.items[0].conflict.is_some(), "{:?}", p.items);
+    assert!(p.blocked() && !s.can_apply());
 }
 
 fn doors_wider() -> ddc_ai::fake::Script {
