@@ -121,12 +121,11 @@ fn orbit_eye() -> vec3<f32> {
     return u.eye.xyz + f * u.style.w;
 }
 
-// face coverage: category transparency and x-ray; 1 - opaque (edges ignore
+// face coverage: category transparency (x-ray faces are blended, not dropped); 1 - opaque (edges ignore
 // category transparency)
 fn coverage(tag: u32, e: u32) -> f32 {
     var c = anim_alpha(e);
     if ((tag & 0x80000000u) == 0u) { c = c * cat_cov(tag); }
-    if (u.style.x > 3.5) { c = min(c, u.style.y); }
     return c;
 }
 

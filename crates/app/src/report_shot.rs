@@ -196,6 +196,8 @@ pub struct Look {
     pub turntable: Option<u32>,
     /// `--supersample N`: painted N times larger each way and averaged down (1 is off).
     pub supersample: u32,
+    /// `--sun LAT,DAY,HOUR`: the sun of that place and moment instead of the studio light.
+    pub sun: Option<ddc_render::sun::SunAt>,
 }
 
 fn xyz(t: &str) -> Option<[f64; 3]> {
@@ -241,7 +243,13 @@ impl Look {
                 .filter(|n| (1..=4).contains(n))
                 .ok_or_else(|| format!("--supersample {n}: expected 1 to 4"))?,
         };
-        Ok(Look { style, bg, camera, turntable, supersample })
+        let sun = match get("--sun")? {
+            None => None,
+            Some(t) => Some(ddc_render::sun::SunAt::parse(&t).ok_or_else(|| {
+                format!("--sun {t}: expected LAT,DAY,HOUR (latitude -90 to 90, day of the year 1 to 366, solar hour 0 to 24)")
+            })?),
+        };
+        Ok(Look { style, bg, camera, turntable, supersample, sun })
     }
 
     /// The flags that only the 3D view takes must not be dropped quietly by another `--view`.
@@ -254,6 +262,7 @@ impl Look {
             (self.bg.is_some(), "--bg"),
             (self.camera.is_some(), "--camera"),
             (self.turntable.is_some(), "--turntable"),
+            (self.sun.is_some(), "--sun"),
         ] {
             if set {
                 return Err(format!("{flag} applies to the 3D view; --view {view} does not show it"));
@@ -573,6 +582,7 @@ fn paint_one(
                 crate::gfx_ui::pin_style(app, st);
             }
             let look = &fa.look;
+            app.view.sun = look.sun;
             let elevation = app.ed.elevation;
             let mut go = |paper: Color32| {
                 PAPER.with(|p| p.set(Some(paper)));
@@ -754,7 +764,8 @@ mod tests {
         assert_eq!((l.turntable, l.supersample, l.bg), (Some(36), 2, Some(Bg::Rgb([255, 255, 255]))));
         assert_eq!(l.style, Some(VisualStyle::XRay));
         assert_eq!(args(&[]).unwrap(), Look { supersample: 1, ..Look::default() });
-        for bad in [("--camera", "1,2"), ("--turntable", "1"), ("--supersample", "9"), ("--bg", "red"), ("--style", "nope")] {
+        assert_eq!(args(&[("--sun", "48,172,15")]).unwrap().sun, ddc_render::sun::SunAt::parse("48,172,15"));
+        for bad in [("--camera", "1,2"), ("--turntable", "1"), ("--supersample", "9"), ("--bg", "red"), ("--style", "nope"), ("--sun", "48,400,15")] {
             assert!(args(&[bad]).unwrap_err().contains(bad.0), "{bad:?}");
         }
         assert_eq!(Bg::parse("Transparent"), Ok(Bg::Transparent));

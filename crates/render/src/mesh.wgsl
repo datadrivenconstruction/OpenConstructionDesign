@@ -244,6 +244,8 @@ fn shadow_texel_m() -> f32 {
 }
 
 fn sun_light(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    // the sun is below the horizon (`with_sun`): sky light only
+    if (u.tone.y > 0.5) { return 0.0; }
     if (u.params.w < 0.5) { return 1.0; }
     // bias in texels of the fitted map: a normal offset and a depth bias that grows with the slope
     let tm = shadow_texel_m();
@@ -393,6 +395,37 @@ fn mark(c0: vec3<f32>, n: vec3<f32>, to_eye: vec3<f32>, selected: bool, hovered:
 
 @fragment
 fn fs(i: VOut) -> @location(0) vec4<f32> {
+    return shade(i);
+}
+
+// X-ray: every face at the style's coverage, blended (no depth write), so the frame stays even.
+@fragment
+fn fs_xray(i: VOut) -> @location(0) vec4<f32> {
+    let c = shade(i);
+    return vec4<f32>(c.rgb, c.a * u.style.y);
+}
+
+// Where the view ray through pixel `px` meets the horizontal plane at height `z`.
+fn ray_on_plane(px: vec2<f32>, z: f32) -> vec3<f32> {
+    let a = world_at(px, 1.0);
+    let d = world_at(px, 0.5) - a;
+    if (abs(d.z) < 1e-9) { return a + d * 1e9; }
+    let t = (z - a.z) / d.z;
+    if (t < 0.0) { return a + d * 1e9; }
+    return a + d * t;
+}
+
+// Metres of a horizontal plane at height `z` that one pixel at `px` covers (the larger of its
+// two sides): grows with distance and towards grazing views, in perspective and in ortho alike.
+fn ground_px_m(px: vec2<f32>, z: f32) -> f32 {
+    let p = ray_on_plane(px, z);
+    let dx = distance(ray_on_plane(px + vec2<f32>(1.0, 0.0), z), p);
+    let dy = distance(ray_on_plane(px + vec2<f32>(0.0, 1.0), z), p);
+    return max(dx, dy);
+}
+
+// Faces, edges and grid of the main pass.
+fn shade(i: VOut) -> vec4<f32> {
     let gx = dpdx(i.uv);
     let gy = dpdy(i.uv);
     let selected = is_selected(i.elem);
@@ -415,8 +448,12 @@ fn fs(i: VOut) -> @location(0) vec4<f32> {
             return vec4<f32>(c, mix(0.55, 0.7, dark) * mix(1.0, 0.45, smoothstep(0.03, 0.25, px_m)));
         }
         // ground grid: thin, fades with distance from the look-at point (relative to camera distance)
+        // and where its lines come closer than a few pixels apart, which would beat into moire
         let d = distance(i.world.xy, orbit_eye().xy);
-        let fade = 1.0 - smoothstep(u.eye.w * 0.35, u.eye.w * 1.35, d);
+        let m = ground_px_m(i.clip.xy, i.world.z);
+        var fade = 1.0 - smoothstep(u.eye.w * 0.35, u.eye.w * 1.35, d);
+        if (i.tag == 0x80000001u) { fade = fade * (1.0 - smoothstep(0.12, 0.25, m)); }
+        if (i.tag == 0x80000002u) { fade = fade * (1.0 - smoothstep(0.6, 1.25, m)); }
         switch (i.tag) {
             case 0x80000001u: {
                 let c = mix(vec3<f32>(0.42, 0.45, 0.50), vec3<f32>(0.55, 0.60, 0.68), dark);

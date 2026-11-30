@@ -18,6 +18,8 @@ pub struct Viewport {
     pub click_ray: Option<([f32; 3], [f32; 3])>,
     /// Highlighted elements [start, end); the editor sets them from the shared selection every frame.
     pub highlight: Option<(u32, u32)>,
+    /// Sun of a place and a moment; `None` keeps the studio light.
+    pub sun: Option<ddc_render::sun::SunAt>,
     /// The whole selection as merged ranges (`sel3d`); `highlight` is its first item.
     pub sel_set: std::sync::Arc<[(u32, u32)]>,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
@@ -99,6 +101,7 @@ impl Viewport {
             selected: None,
             click_ray: None,
             highlight: None,
+            sun: None,
             sel_set: std::sync::Arc::from(Vec::new()),
             reveal: None,
             follow: None,
@@ -332,6 +335,10 @@ impl Viewport {
             .with_style(self.nav.style)
             .with_categories(&cov)
             .with_caps_hidden(self.nav.deco.caps_stale);
+        let u = match self.sun {
+            Some(at) => u.with_sun(at),
+            None => u,
+        };
         // one-off camera jump (saved view): without a follow-up frame the motion budgets would linger
         let jumped = self.nav.perf.camera_jumped(u.view_proj);
         if jumped && ddc_render::perf::published().big {

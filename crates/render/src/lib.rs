@@ -54,5 +54,6 @@ pub use wgpu;
 pub mod caps;
 pub mod nav;
 pub mod style;
+pub mod sun;
 pub use nav::{Move, Pose, Transition};
 pub use style::VisualStyle;

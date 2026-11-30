@@ -52,6 +52,8 @@ ddc-app --file <path> [options]     run on a real file without a window
                         model from the south-west)
   --turntable <n>       n frames of one turn around the model, <out>_000.png ... (3D)
   --supersample <1-4>   paint that many times larger each way and average down
+  --sun LAT,DAY,HOUR    3D sun of that latitude, day of the year and solar hour (12 is
+                        noon) instead of the studio light; below the horizon only sky light
   --level <n|name>      plan level: storey from the ground floor (0, 1, -1…) or a name
   --press <command-id>  (windowed --screenshot, not with --file) run a command, e.g.
                         file.import, before the capture; unknown id exits 1. Native file
@@ -135,7 +137,7 @@ pub struct FileArgs {
     pub screenshot: Option<PathBuf>,
     pub view: String,
     pub size: (u32, u32),
-    /// `--style`, `--bg`, `--camera`, `--turntable`, `--supersample` of the 3D still.
+    /// `--style`, `--bg`, `--camera`, `--turntable`, `--supersample`, `--sun` of the 3D still.
     pub look: crate::report_shot::Look,
     /// `--level`: the plan level of the screenshot (`report_shot::plan_level`).
     pub level: Option<String>,
