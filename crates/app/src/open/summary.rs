@@ -659,6 +659,18 @@ fn panel(ctx: &egui::Context, s: &ImportSummary, ru: bool) -> Option<Act> {
                         }
                     }
                     ui.add_space(space::SM);
+                    if !s.approximated.is_empty() {
+                        let n: usize = s.approximated.iter().map(|r| r.1).sum();
+                        shell_kit::section_title(
+                            ui,
+                            &th,
+                            &tr("open_summary.sec.approx", &[("n", grp(n, ru).as_str())]),
+                        );
+                        for (k, n) in &s.approximated {
+                            row(ui, &th, k, *n, ru, false);
+                        }
+                        ui.add_space(space::SM);
+                    }
                     shell_kit::section_title(
                         ui,
                         &th,

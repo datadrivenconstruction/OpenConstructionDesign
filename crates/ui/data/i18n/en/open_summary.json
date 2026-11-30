@@ -9,6 +9,7 @@
  "open_summary.no_report": "This project has no import report",
  "open_summary.sec.native": "Editable elements: {n}",
  "open_summary.sec.mesh": "As mesh: {n}",
+ "open_summary.sec.approx": "Approximated: {n}",
  "open_summary.sec.skipped": "Skipped: {n}",
  "open_summary.sec.notes": "Notes: {n}",
  "open_summary.mesh_hint": "A mesh can be moved and deleted, but its size cannot be edited by values.",

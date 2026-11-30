@@ -9,6 +9,7 @@
  "open_summary.no_report": "У этого проекта нет отчёта об импорте",
  "open_summary.sec.native": "Редактируемые элементы: {n}",
  "open_summary.sec.mesh": "Сетками: {n}",
+ "open_summary.sec.approx": "Приближённо: {n}",
  "open_summary.sec.skipped": "Пропущено: {n}",
  "open_summary.sec.notes": "Замечания: {n}",
  "open_summary.mesh_hint": "Сетку можно двигать и удалять, но менять её размеры по значениям нельзя.",

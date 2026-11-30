@@ -18,6 +18,8 @@ pub struct ImportSummary {
     pub mesh: Rows,
     /// Skipped source kinds, with the reason or class as the reader named it.
     pub skipped: Rows,
+    /// Kept, but not as the class's own element: "CLASS: how" with the count, most first.
+    pub approximated: Rows,
     /// First notes (warnings), at most [`MAX_NOTES`].
     pub notes: Vec<String>,
     /// All notes, also those not kept in `notes`.
@@ -134,6 +136,12 @@ impl ImportSummary {
             ..Self::default()
         };
         s.set_skipped(r.skipped.iter().map(|(k, n)| (k.clone(), *n)));
+        s.set_approximated(
+            r.as_mesh
+                .iter()
+                .chain(&r.approximated)
+                .map(|(k, n)| (k.clone(), *n)),
+        );
         s.set_notes(&r.warnings, r.warnings.len());
         s
     }
@@ -142,6 +150,12 @@ impl ImportSummary {
         let mut v: Rows = nonzero(it);
         v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         self.skipped = v;
+    }
+
+    pub fn set_approximated(&mut self, it: impl IntoIterator<Item = (String, usize)>) {
+        let mut v: Rows = nonzero(it);
+        v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        self.approximated = v;
     }
 
     /// `total` may exceed `list.len()` when the reader kept only the first notes.
@@ -158,6 +172,7 @@ impl ImportSummary {
             "native": rows(&self.native),
             "mesh": rows(&self.mesh),
             "skipped": rows(&self.skipped),
+            "approx": rows(&self.approximated),
             "notes": self.notes,
             "notes_total": self.notes_total,
         })
@@ -187,6 +202,7 @@ impl ImportSummary {
             native: rows("native")?,
             mesh: rows("mesh")?,
             skipped: rows("skipped")?,
+            approximated: rows("approx").unwrap_or_default(),
             notes: v
                 .get("notes")?
                 .as_array()?
@@ -252,6 +268,24 @@ mod tests {
         let s = sample();
         assert_eq!(s.skipped[0].0, "IfcSpace");
         assert_eq!(s.skipped.len(), 2);
+    }
+
+    #[test]
+    fn ifc_summary_lists_each_approximated_class() {
+        let mut r = crate::ifc::ImportReport::default();
+        r.as_mesh.insert("IFCPILE: no native category".into(), 2);
+        r.as_mesh.insert("IFCCHIMNEY: no native category".into(), 1);
+        r.approximated.insert("IFCCOLUMN: lying column read as beam".into(), 4);
+        let s = ImportSummary::from_ifc("a.ifc", &r);
+        assert_eq!(
+            s.approximated,
+            vec![
+                ("IFCCOLUMN: lying column read as beam".to_string(), 4),
+                ("IFCPILE: no native category".to_string(), 2),
+                ("IFCCHIMNEY: no native category".to_string(), 1),
+            ]
+        );
+        assert_eq!(ImportSummary::from_json(&s.to_json()), Some(s));
     }
 
     #[test]
