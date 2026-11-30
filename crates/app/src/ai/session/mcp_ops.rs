@@ -552,19 +552,30 @@ impl Core {
     }
 
     pub(super) fn settle_proposal(&mut self, id: u32, to: ProposalState, rebase: Option<u64>) {
-        if self.proposals.settle(id, to) {
-            if self.proposals.get(id).is_some_and(|p| p.state == ProposalState::Rejected) {
+        let settled = self.proposals.settle(id, to);
+        let end = self.proposals.get(id).filter(|_| settled).map(|p| (p.state, p.dropped));
+        if let Some((state, dropped)) = end {
+            if state == ProposalState::Rejected {
                 self.audit("proposal", Some(format!("proposal={id}")), None, "rejected");
             } else if let Some(head) = rebase {
                 self.proposals.rebase(id, head);
+            }
+            if dropped {
+                self.send(FromWorker::ProposalEnded { id, state });
             }
         }
         self.send_cards();
     }
 
+    /// A card being applied answers when its run settles.
     pub(super) fn reject_proposal(&mut self, id: u32) {
         if self.proposals.reject(id) {
             self.audit("proposal", Some(format!("proposal={id}")), None, "rejected");
+        }
+        if let Some(state) = self.proposals.get(id).map(|p| p.state) {
+            if state != ProposalState::Applying {
+                self.send(FromWorker::ProposalEnded { id, state });
+            }
         }
         self.send_cards();
     }

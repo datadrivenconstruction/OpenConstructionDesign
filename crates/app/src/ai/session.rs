@@ -318,6 +318,11 @@ pub enum FromWorker {
         id: u32,
         code: String,
     },
+    /// The answer to a Reject: where the card ended.
+    ProposalEnded {
+        id: u32,
+        state: ProposalState,
+    },
     /// The item could not take the corrected value; the draft kept the old one.
     ValueRefused {
         item: u32,
@@ -414,6 +419,12 @@ pub enum UiEvent {
         id: u32,
         result: Result<i64, AiError>,
         reload_error: Option<String>,
+    },
+    /// The worker's answer to the person's Reject: where the card ended. `Approved` when its
+    /// Apply had already run.
+    ProposalEnded {
+        id: u32,
+        state: ProposalState,
     },
     View(super::view_tools::ViewCmd),
     Found(super::view_tools::Found),
@@ -2609,17 +2620,11 @@ impl UiSession {
     }
 
     /// The person's Reject. An Apply asked before it has not run yet (the run and this are on
-    /// one thread), so it is called off. False: the run is over and its result decides.
-    pub fn reject_proposal(&mut self, id: u32) -> bool {
-        let out = self.proposal_out == Some(id);
-        let waiting = |c: &ProposalCard| c.id == id && c.state == ProposalState::Waiting;
-        if !out && !self.proposals.iter().any(waiting) {
-            return false;
-        }
-        self.proposal_dropped |= out;
-        self.proposals.retain(|c| c.id != id);
+    /// one thread), so it is called off here. The card and the note wait for the worker's answer
+    /// (`UiEvent::ProposalEnded`): the list here may lag behind what the worker knows.
+    pub fn reject_proposal(&mut self, id: u32) {
+        self.proposal_dropped |= self.proposal_out == Some(id);
         self.send(ToWorker::RejectProposal(id));
-        true
     }
 
     /// The last gate of a card's Apply, on the UI thread with the live model. `Err`: nothing
@@ -3303,6 +3308,7 @@ impl UiSession {
             FromWorker::ProposalRefused { id, code } => {
                 if self.proposal_out == Some(id) {
                     self.proposal_out = None;
+                    self.proposal_dropped = false;
                 }
                 let result = Err(AiError::Model(code));
                 self.events.push_back(UiEvent::ProposalApplied {
@@ -3310,6 +3316,9 @@ impl UiSession {
                     result,
                     reload_error: None,
                 });
+            }
+            FromWorker::ProposalEnded { id, state } => {
+                self.events.push_back(UiEvent::ProposalEnded { id, state })
             }
             FromWorker::ValueRefused { item, why } => {
                 self.events.push_back(UiEvent::ValueRefused { item, why })

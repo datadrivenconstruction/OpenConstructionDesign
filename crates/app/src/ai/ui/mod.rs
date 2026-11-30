@@ -849,6 +849,16 @@ impl PanelUi {
                         Err(_) => {}
                     }
                 }
+                UiEvent::ProposalEnded { state, .. } => {
+                    self.chat_dirty = true;
+                    let note = match state {
+                        crate::ai::session::ProposalState::Rejected => Some("ai.proposal.rejected"),
+                        crate::ai::session::ProposalState::Approved => Some("ai.proposal.applied"),
+                        crate::ai::session::ProposalState::Stale => Some("ai.proposal.stale"),
+                        _ => None,
+                    };
+                    self.log.extend(note.map(Entry::Note));
+                }
                 UiEvent::ExportOffer {
                     cat,
                     filter,
@@ -1682,10 +1692,12 @@ impl PanelUi {
                 }
             }
             Action::RejectProposal(id) => {
-                // the note only when it is so: a run that is over tells its own result
-                if with_session(|s| s.as_mut().is_some_and(|u| u.reject_proposal(id))) {
-                    self.log.push(Entry::Note("ai.proposal.rejected"));
-                }
+                // the note comes with the worker's answer
+                with_session(|s| {
+                    if let Some(u) = s.as_mut() {
+                        u.reject_proposal(id);
+                    }
+                });
                 self.chat_dirty = true;
             }
             Action::ShowDraft(keys) => {
