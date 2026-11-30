@@ -52,13 +52,11 @@ fn repeat_note(tool: &str, n: u32) -> String {
 /// A typed refusal keeps its JSON shape (the note goes in a `note` field, so the reply still
 /// reads as a refusal); any other text gets the note after it.
 fn with_note(text: String, note: &str, cap: usize) -> String {
-    if let Ok(mut v) = serde_json::from_str::<J>(&text) {
-        if v.get("refused").is_some() {
-            if let Some(o) = v.as_object_mut() {
-                o.insert("note".into(), J::String(note.to_string()));
-                return cap_chars(v.to_string(), cap);
-            }
-        }
+    let refused = serde_json::from_str::<J>(&text).is_ok_and(|v| v.get("refused").is_some());
+    // written behind the last field: a reply rebuilt from the parsed value sorts its fields, and
+    // the untrusted-data mark would no longer open it
+    if let Some(body) = text.trim_end().strip_suffix('}').filter(|_| refused) {
+        return cap_chars(format!("{body},\"note\":{}}}", J::String(note.to_string())), cap);
     }
     let mut content = cap_chars(text, cap);
     content.push_str("\n\n");
@@ -2049,6 +2047,16 @@ mod tests {
         };
         assert!(!has_note(0) && !has_note(1) && has_note(2));
         assert_every_call_answered(c.messages());
+    }
+
+    #[test]
+    fn a_note_on_a_refusal_keeps_the_untrusted_mark_first() {
+        let text = format!("{},\"error\":\"e\",\"code\":\"no_effect\",\"refused\":{{\"code\":\"no_effect\"}}}}", crate::mcp::tools::FENCE);
+        let r = with_note(text, "[note: \"again\"]", 10_000);
+        assert!(r.starts_with(crate::mcp::tools::FENCE), "{r}");
+        let v: J = serde_json::from_str(&r).unwrap();
+        assert_eq!(v["note"], "[note: \"again\"]");
+        assert_eq!(v["refused"]["code"], "no_effect");
     }
 
     /// Refuses every call the same way, as generate_project did 27 times in a row (seen live).
