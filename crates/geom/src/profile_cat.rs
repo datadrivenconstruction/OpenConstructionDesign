@@ -378,7 +378,7 @@ fn build_rings(name: &str, outer: &PointList, holes: &[PointList]) -> Result<Sec
             | ProfileError::ZeroArea { ring }
             | ProfileError::SelfIntersection { ring, .. } => ring_field(*ring),
         };
-        return err(&field, format!("invalid outline ({e:?})"));
+        return err(&field, format!("invalid outline: {e}"));
     }
     Ok(Section { outer: o, holes: hs })
 }

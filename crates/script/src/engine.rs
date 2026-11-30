@@ -255,12 +255,12 @@ fn limit_error(kind: LimitKind, line: u32, opts: &RunOpts) -> ScriptError {
         LimitKind::Elements => format!("more than {} elements", max_elements(opts)),
     };
     ScriptError {
-        log: vec![],
         kind: ErrorKind::Limit(kind),
         line: line.max(1),
         col: 1,
         message,
         hint: hint::limit(kind),
+        log: vec![],
     }
 }
 
@@ -276,16 +276,15 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
     // a BOM that survived a paste or a string conversion is not part of the script
     let src = src.strip_prefix('\u{feff}').unwrap_or(src);
     let internal = |e: mlua::Error| ScriptError {
-        log: vec![],
         kind: ErrorKind::Runtime,
         line: 1,
         col: 1,
         message: format!("internal: {e}"),
         hint: String::new(),
+        log: vec![],
     };
     if src.len() > MAX_SCRIPT {
         return Err(ScriptError {
-            log: vec![],
             kind: ErrorKind::Syntax,
             line: 1,
             col: 1,
@@ -295,6 +294,7 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
                 MAX_SCRIPT >> 10
             ),
             hint: "use loops, pattern() and components instead of listing every part".into(),
+            log: vec![],
         });
     }
     let params = match &opts.params {
@@ -302,12 +302,12 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
         serde_json::Value::Null => Default::default(),
         _ => {
             return Err(ScriptError {
-                log: vec![],
                 kind: ErrorKind::Param,
                 line: 1,
                 col: 1,
                 message: "params must be an object {name: value}".into(),
                 hint: hint::PARAMS.into(),
+                log: vec![],
             })
         }
     };
@@ -323,8 +323,10 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
         ..Builder::default()
     });
     sandbox(&lua).map_err(internal)?;
+    let known = hint::global_names(&lua);
     stdlib::install(&lua).map_err(internal)?;
     crate::model_api::install(&lua, opts.world.clone()).map_err(internal)?;
+    hint::name_functions(&lua, &known).map_err(internal)?;
     lua.set_memory_limit(opts.limits.memory).map_err(internal)?;
 
     let guard = Rc::new(RefCell::new(Guard::default()));
@@ -375,39 +377,40 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
     let b = lua
         .remove_app_data::<Builder>()
         .ok_or_else(|| internal(mlua::Error::RuntimeError("builder lost".into())))?;
-    let with_log = |mut e: ScriptError| {
+    // what the script printed stays with every error it ends in
+    let printed = |mut e: ScriptError| {
         e.log = b.log.clone();
         e
     };
     if let Some(k) = g.limit.or(b.limit) {
-        return Err(with_log(limit_error(k, g.line, opts)));
+        return Err(printed(limit_error(k, g.line, opts)));
     }
     if let Err(e) = res {
         if matches!(e, mlua::Error::MemoryError(_)) {
-            return Err(with_log(limit_error(LimitKind::Memory, g.line, opts)));
+            return Err(printed(limit_error(LimitKind::Memory, g.line, opts)));
         }
-        return Err(with_log(hint::map_error(&e, src, g.line)));
+        return Err(printed(hint::map_error(&e, src, g.line)));
     }
     let declared: Vec<&str> = b.params.iter().map(|p| p.name.as_str()).collect();
     if let Some(k) = b.params_in.keys().find(|k| !declared.contains(&k.as_str())) {
-        return Err(ScriptError {
-            log: vec![],
+        return Err(printed(ScriptError {
             kind: ErrorKind::Param,
             line: 1,
             col: 1,
             message: format!("`{k}` is not a parameter of this script"),
             hint: format!("declared params: {}", declared.join(", ")),
-        });
+            log: vec![],
+        }));
     }
     if b.ops.is_empty() {
-        return Err(ScriptError {
-            log: vec![],
+        return Err(printed(ScriptError {
             kind: ErrorKind::Runtime,
             line: g.line.max(1),
             col: 1,
             message: "the script created nothing".into(),
             hint: "call part(name, form) for every element to build".into(),
-        });
+            log: vec![],
+        }));
     }
     let parts = b.keys();
     let env = b.envelope(opts.actor.clone(), &opts.title);
@@ -419,6 +422,7 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
         measures: b.measures,
         constraints: b.constraints,
         log: b.log,
+        op_lines: b.op_lines,
         hash,
         stats: Stats {
             ops: g.ops,

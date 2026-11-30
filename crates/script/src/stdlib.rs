@@ -24,9 +24,27 @@ use crate::Measure;
 const TOL: f64 = 0.001;
 const ANG_TOL: f64 = 1e-4;
 
+/// Line of the script statement that runs now: the nearest script frame on the stack. The line
+/// hook alone is stale inside a call that is nested in a longer statement.
+fn script_line(lua: &Lua) -> Option<u32> {
+    (0..8).find_map(|lvl| {
+        lua.inspect_stack(lvl, |d| {
+            let in_script = d.source().short_src.as_deref() == Some("script");
+            d.current_line().filter(|_| in_script).map(|l| l as u32)
+        })
+        .flatten()
+    })
+}
+
 pub(crate) fn builder(lua: &Lua) -> LResult<AppDataRefMut<'_, Builder>> {
-    lua.app_data_mut::<Builder>()
-        .ok_or_else(|| mlua::Error::RuntimeError("internal: no builder".into()))
+    let line = script_line(lua);
+    let mut b = lua
+        .app_data_mut::<Builder>()
+        .ok_or_else(|| mlua::Error::RuntimeError("internal: no builder".into()))?;
+    if let Some(l) = line {
+        b.line = l;
+    }
+    Ok(b)
 }
 
 fn ok<T>(r: Result<T, String>) -> LResult<T> {

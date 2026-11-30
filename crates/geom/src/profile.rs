@@ -5,6 +5,29 @@
 use crate::math::{v2, Tol, V2};
 use crate::predicates::{coord_in_range, point_in_ring, segments_meet, shared_end_overlap};
 
+impl std::fmt::Display for ProfileError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let ring = |r: &usize| if *r == 0 { "the outline".to_string() } else { format!("hole {r}") };
+        match self {
+            ProfileError::BadCoordinate { ring: r, vertex } => {
+                write!(f, "{}: point {} is not a finite number in range", ring(r), vertex + 1)
+            }
+            ProfileError::TooFewPoints { ring: r } => write!(f, "{} needs at least 3 points", ring(r)),
+            ProfileError::ZeroLengthEdge { ring: r, edge } => {
+                write!(f, "{}: edge {} has no length (two equal points in a row)", ring(r), edge + 1)
+            }
+            ProfileError::ZeroArea { ring: r } => {
+                write!(f, "{} has no area (all points on one line)", ring(r))
+            }
+            ProfileError::SelfIntersection { ring: r, a, b } => {
+                write!(f, "{}: edges {} and {} cross or touch", ring(r), a + 1, b + 1)
+            }
+            ProfileError::HoleOutside { hole } => write!(f, "hole {} is not inside the outline", hole + 1),
+            ProfileError::HolesOverlap { a, b } => write!(f, "holes {} and {} cross or touch", a + 1, b + 1),
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub enum ProfileError {
     /// A vertex coordinate is non-finite or outside the exact-predicate range.
@@ -409,5 +432,18 @@ mod tests {
         );
         assert!(Profile::rectangle(1e-200, 1.0).is_err());
         assert!((Profile::rectangle(2.0, 3.0).unwrap().area() - 6.0).abs() < 1e-12);
+    }
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+
+    #[test]
+    fn errors_read_as_words_not_as_debug() {
+        let e = Profile::new(vec![v2(0.0, 0.0), v2(1.0, 0.0), v2(2.0, 0.0)], vec![], Tol::default())
+            .unwrap_err();
+        let s = e.to_string();
+        assert!(s.contains("no area") && !s.contains("ZeroArea") && !s.contains('{'), "{s}");
     }
 }

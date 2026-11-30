@@ -44,6 +44,8 @@ pub(crate) struct Builder {
     pub limit: Option<LimitKind>,
     /// Line of the latest executed script line (from the hook), for errors without one.
     pub line: u32,
+    /// Script line that made each op, in op order: where an apply error points back to.
+    pub op_lines: Vec<u32>,
     /// Bounds and axis of each part, in part order, for `audit`.
     pub geo: Vec<crate::audit::Geo>,
     /// CPU time spent in structural checks; the script's CPU limit does not count it.
@@ -122,6 +124,11 @@ impl Builder {
         self.count()
     }
 
+    pub(crate) fn push_op(&mut self, op: Op) {
+        self.op_lines.push(self.line);
+        self.ops.push(op);
+    }
+
     fn count(&mut self) -> Result<(), String> {
         self.elements += 1;
         if self.elements > self.max_elements {
@@ -161,7 +168,7 @@ impl Builder {
         }
         self.count()?;
         let slot = self.ops.len() as u32;
-        self.ops.push(Op::Geometry(GeoOp::Solid {
+        self.push_op(Op::Geometry(GeoOp::Solid {
             slot,
             level: level.or_else(|| self.level.clone()),
             form: wire_form(f),
@@ -191,7 +198,7 @@ impl Builder {
         check_name(name)?;
         self.count()?;
         let slot = self.ops.len() as u32;
-        self.ops.push(Op::Geometry(make(slot, self.level.clone())));
+        self.push_op(Op::Geometry(make(slot, self.level.clone())));
         self.geo.push(crate::audit::geo_of_points(pts, r));
         self.parts.push(PartRec {
             name: name.to_string(),
@@ -218,7 +225,7 @@ impl Builder {
         }
         self.count()?;
         let slot = self.ops.len() as u32;
-        self.ops.push(Op::Geometry(GeoOp::Member {
+        self.push_op(Op::Geometry(GeoOp::Member {
             slot,
             level: self.level.clone(),
             start: p3(a),
@@ -241,7 +248,7 @@ impl Builder {
         check_name(name)?;
         self.count()?;
         let [roughness, metallic, opacity, ior] = s;
-        self.ops.push(Op::Material(MaterialOp::SetSurface {
+        self.push_op(Op::Material(MaterialOp::SetSurface {
             name: name.to_string(),
             roughness,
             metallic,
@@ -286,9 +293,9 @@ impl Builder {
             self.ops[slot as usize] = op;
         }
         if let Some(material) = material {
-            self.ops.push(Op::Geometry(GeoOp::Paint { target: Ref::slot(slot), material }));
+            self.push_op(Op::Geometry(GeoOp::Paint { target: Ref::slot(slot), material }));
         }
-        self.ops.push(Op::Geometry(GeoOp::Boolean {
+        self.push_op(Op::Geometry(GeoOp::Boolean {
             kind,
             a: Ref::slot(slot),
             b: Tool::Form {

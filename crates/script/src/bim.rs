@@ -30,7 +30,7 @@ impl Builder {
     pub(crate) fn element(&mut self, el: NewEl) -> Result<u32, String> {
         self.count_element()?;
         let slot = self.ops.len() as u32;
-        self.ops.push(Op::Create { slot, el });
+        self.push_op(Op::Create { slot, el });
         Ok(slot)
     }
 }
