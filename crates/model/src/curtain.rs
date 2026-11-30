@@ -26,6 +26,13 @@ impl GridLines {
             GridLines::At(v) => curtain::explicit_lines(len, v),
         }
     }
+    /// Cells along `len`, counted before any node exists; infinite or not a number when `len` is.
+    pub fn cells(&self, len: f64) -> f64 {
+        match self {
+            GridLines::Spacing(s) => curtain::spacing_cells(len, *s),
+            GridLines::At(v) => (curtain::explicit_lines(len, v).len() - 1) as f64,
+        }
+    }
     /// Column text: `s 1.5` or `x 1.5 3` (empty: no lines).
     pub fn text(&self) -> String {
         match self {
@@ -320,7 +327,10 @@ pub(crate) fn axis(s: &CurtainSpec) -> Result<Axis, Error> {
     Axis::new(v2(s.a.0, s.a.1), v2(s.b.0, s.b.1), s.bulge).map_err(Error::Geom)
 }
 
-/// Spec validation (level, geometry, at most 100 000 cells); the same as for edits.
+/// Most cells one curtain wall may have.
+pub const MAX_CELLS: usize = 100_000;
+
+/// Spec validation (level, geometry, at most `MAX_CELLS` cells); the same as for edits.
 pub fn check_curtain(db: &Connection, s: &CurtainSpec) -> Result<(), Error> {
     let lv: i64 = db.query_row("SELECT count(*) FROM level WHERE id=?1", [s.level], |r| {
         r.get(0)
@@ -351,11 +361,17 @@ pub fn check_curtain(db: &Connection, s: &CurtainSpec) -> Result<(), Error> {
     if !top_ok {
         return Err(Error::Invalid("curtain wall: bad top profile".into()));
     }
-    let cols = s.u.nodes(ax.length()).len() - 1;
-    let rows = s.v.nodes(s.height).len() - 1;
-    if cols * rows > 100_000 {
-        return Err(Error::Invalid(format!("curtain wall: {cols}×{rows} cells")));
+    // counted before the nodes are made: a long wall over a fine pitch must not allocate its grid
+    let (cols_f, rows_f) = (s.u.cells(ax.length()), s.v.cells(s.height));
+    if !(cols_f * rows_f <= MAX_CELLS as f64) {
+        return Err(Error::Invalid(format!(
+            "curtain wall: {cols_f:.3e}×{rows_f:.3e} cells, at most {MAX_CELLS} (wall {:.3e} m by {:.3e} m: widen the spacing)",
+            ax.length(),
+            s.height
+        )));
     }
+    let cols = cols_f as usize;
+    let rows = rows_f as usize;
     // override indices: lines 0..=n, segments 0..n (rows for u lines, columns for v lines)
     for (name, over, n_line, n_seg) in
         [("u", &s.lines.u, cols, rows), ("v", &s.lines.v, rows, cols)]
