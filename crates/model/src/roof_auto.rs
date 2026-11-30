@@ -201,34 +201,56 @@ fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
     let n = ((len / 0.1).ceil() as usize).clamp(2, 600);
     let (u0, u1) = sh.surf.domain_u();
     let (v0, v1) = sh.surf.domain_v();
-    let mut runs: Vec<Vec<(f64, f64)>> = vec![];
-    let mut run: Vec<(f64, f64)> = vec![];
-    let mut prev = None;
-    for i in 0..=n {
-        let f = i as f64 / n as f64;
+    let probe = |f: f64, prev: Option<[f64; 2]>| -> Option<([f64; 2], f64)> {
         let p = a + (b - a) * f;
         let inside = p.x >= sh.bb[0] - 1e-6 && p.x <= sh.bb[2] + 1e-6 && p.y >= sh.bb[1] - 1e-6 && p.y <= sh.bb[3] + 1e-6;
-        let hit = if inside { locate(&sh.surf, p.x, p.y, prev) } else { None };
-        let z = hit.and_then(|uv| {
-            let q = [(uv[0] - u0) / (u1 - u0), (uv[1] - v0) / (v1 - v0)];
-            if !sh.trim.keeps(q) {
-                return None;
+        let uv = if inside { locate(&sh.surf, p.x, p.y, prev) } else { None }?;
+        let q = [(uv[0] - u0) / (u1 - u0), (uv[1] - v0) / (v1 - v0)];
+        if !sh.trim.keeps(q) {
+            return None;
+        }
+        let nrm = sh.surf.normal(uv[0], uv[1])?;
+        if nrm.z.abs() < 0.2 {
+            return None;
+        }
+        // stack underside vertically above the point: the offset along the normal divided by its vertical component
+        let dz = if nrm.z > 0.0 { sh.lo_n.min(0.0) / nrm.z } else { sh.hi_n.max(0.0) / nrm.z };
+        Some((uv, sh.z0 + sh.surf.point(uv[0], uv[1]).z + dz))
+    };
+    // the end of a stretch between a sample on the surface and its neighbour off it, so that the
+    // patches of one roof leave no slot between their last samples
+    let edge = |mut on: f64, mut off: f64, uv: [f64; 2]| -> Option<(f64, f64)> {
+        let mut last = None;
+        let mut near = uv;
+        for _ in 0..40 {
+            let m = (on + off) / 2.0;
+            match probe(m, Some(near)) {
+                Some((q, z)) => {
+                    (on, near) = (m, q);
+                    last = Some((m * len, z));
+                }
+                None => off = m,
             }
-            let nrm = sh.surf.normal(uv[0], uv[1])?;
-            if nrm.z.abs() < 0.2 {
-                return None;
-            }
-            // stack underside vertically above the point: the offset along the normal divided by its vertical component
-            let dz = if nrm.z > 0.0 { sh.lo_n.min(0.0) / nrm.z } else { sh.hi_n.max(0.0) / nrm.z };
-            Some(sh.z0 + sh.surf.point(uv[0], uv[1]).z + dz)
-        });
-        match (hit, z) {
-            (Some(uv), Some(z)) => {
+        }
+        last
+    };
+    let at = |i: usize| i as f64 / n as f64;
+    let mut runs: Vec<Vec<(f64, f64)>> = vec![];
+    let mut run: Vec<(f64, f64)> = vec![];
+    let mut prev: Option<[f64; 2]> = None;
+    for i in 0..=n {
+        match probe(at(i), prev) {
+            Some((uv, z)) => {
+                if prev.is_none() && i > 0 {
+                    run.extend(edge(at(i), at(i - 1), uv));
+                }
                 prev = Some(uv);
-                run.push((f * len, z));
+                run.push((at(i) * len, z));
             }
-            _ => {
-                prev = None;
+            None => {
+                if let Some(uv) = prev.take() {
+                    run.extend(edge(at(i - 1), at(i), uv));
+                }
                 if run.len() > 1 {
                     runs.push(std::mem::take(&mut run));
                 } else {
@@ -250,12 +272,54 @@ fn bases(db: &Connection) -> Result<Vec<(i64, f64)>, Error> {
     let mut v: Vec<(i64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
     let mut sh = db.prepare("SELECT id FROM shell_elem WHERE kind='roof' ORDER BY id")?;
     let ids: Vec<i64> = sh.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-    for id in ids {
-        if let Ok(Some(c)) = shell_context(db, id) {
-            v.push((-id, c.base_z));
+    let shells: Vec<Ctx> = ids.into_iter().filter_map(|id| shell_context(db, id).ok().flatten()).collect();
+    v.extend(shells.iter().zip(joined_bases(&shells)).map(|(c, z)| (c.id, z)));
+    Ok(v)
+}
+
+/// Distance at which the corners of two shells are one point, m.
+const SEAM: f64 = 1e-3;
+
+/// Plane heights of shells: the patches of one roof meet edge to edge (two corners in common)
+/// and share the height of the lowest, so a wall under a raised patch is reached like the rest.
+fn joined_bases(shells: &[Ctx]) -> Vec<f64> {
+    let corners: Vec<Vec<ddc_geom::V3>> = shells.iter().map(|c| c.shell.as_ref().map_or(vec![], corners)).collect();
+    let mut base: Vec<f64> = shells.iter().map(|c| c.base_z).collect();
+    let mut seen = vec![false; shells.len()];
+    for first in 0..shells.len() {
+        if std::mem::replace(&mut seen[first], true) {
+            continue;
+        }
+        let mut group = vec![first];
+        let mut at = 0;
+        while at < group.len() {
+            let a = &corners[group[at]];
+            for j in 0..shells.len() {
+                let meet = !seen[j] && a.iter().filter(|p| corners[j].iter().any(|q| (**p - *q).len() <= SEAM)).count() >= 2;
+                if meet {
+                    seen[j] = true;
+                    group.push(j);
+                }
+            }
+            at += 1;
+        }
+        let low = group.iter().map(|&i| base[i]).fold(f64::MAX, f64::min);
+        group.iter().for_each(|&i| base[i] = low);
+    }
+    base
+}
+
+/// The distinct corners of a shell's surface.
+fn corners(s: &Shell) -> Vec<ddc_geom::V3> {
+    let (u, v) = (s.surf.domain_u(), s.surf.domain_v());
+    let mut out: Vec<ddc_geom::V3> = vec![];
+    for (a, b) in [(u.0, v.0), (u.1, v.0), (u.0, v.1), (u.1, v.1)] {
+        let p = s.surf.point(a, b) + ddc_geom::v3(0.0, 0.0, s.z0);
+        if out.iter().all(|q| (*q - p).len() > SEAM) {
+            out.push(p);
         }
     }
-    Ok(v)
+    out
 }
 
 /// The wall row snapshot for undo is recorded first: the journal is replayed forward, so the
