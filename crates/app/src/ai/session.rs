@@ -514,6 +514,8 @@ pub struct Core {
     tx: mpsc::Sender<FromWorker>,
     pub gens: Vec<&'static dyn Generator>,
     pub rules: Vec<&'static dyn CheckRule>,
+    /// Rows per page of a plan diff read in pages (`DIFF_LIMIT`).
+    pub(crate) diff_page: usize,
     pub max_chars: usize,
     pub allow_snapshots: Arc<AtomicBool>,
     images: bool,
@@ -898,7 +900,7 @@ impl Core {
         let read = self
             .ed
             .model
-            .diff_pages(self.copies.base(), &touched, DIFF_LIMIT, &mut |page| tally.add(&page));
+            .diff_pages(self.copies.base(), &touched, self.diff_page, &mut |page| tally.add(&page));
         match read {
             Ok(_) => {}
             Err(e) => {
@@ -1041,25 +1043,25 @@ impl Core {
         self.view = view;
     }
 
-    /// Validation and rule findings on what the plan changed: the card's issues and the critic's tasks.
-    fn plan_checks(&self, b: &Baseline, diff: &[plan::ElemDiff]) -> Vec<PlanIssue> {
+    /// Validation of a page of what the plan changed: the checks of the whole model run with the
+    /// first page, the later pages add the checks of their own rows. The rule findings of all
+    /// pages go to `rules`, capped for the whole plan: the card's issues and the critic's tasks.
+    fn plan_checks(
+        &self,
+        b: &Baseline,
+        diff: &[plan::ElemDiff],
+        first: bool,
+        rules: &mut validate::RuleFindings,
+    ) -> Vec<PlanIssue> {
         let span = ddc_model::perf::span("draft.view.validate");
-        let mut issues = validate::validate(&self.ed, b, diff);
+        let issues = if first {
+            validate::validate(&self.ed, b, diff)
+        } else {
+            validate::validate_page(&self.ed, b, diff)
+        };
         drop(span);
         let _s = ddc_model::perf::span("draft.view.rules");
-        issues.extend(validate::rule_issues(
-            &self.ed.model,
-            &plan::all_rules(&self.rules),
-            diff,
-        ));
-        issues
-    }
-
-    /// [`Self::plan_checks`] of a page after the first: the checks of the whole model ran on
-    /// the first page already.
-    fn page_checks(&self, b: &Baseline, diff: &[plan::ElemDiff]) -> Vec<PlanIssue> {
-        let mut issues = validate::validate_page(&self.ed, b, diff);
-        issues.extend(validate::rule_issues(&self.ed.model, &plan::all_rules(&self.rules), diff));
+        rules.add(&self.ed.model, &plan::all_rules(&self.rules), diff);
         issues
     }
 
@@ -1071,19 +1073,16 @@ impl Core {
         let touched = self.ed.model.changes_since(self.copy_head);
         let reused = plan::reused_ids(&self.plan);
         let mut issues = vec![];
+        let mut rules = validate::RuleFindings::default();
         let mut first = true;
-        let read = self.ed.model.diff_pages(self.copies.base(), &touched, DIFF_LIMIT, &mut |raw| {
+        let read = self.ed.model.diff_pages(self.copies.base(), &touched, self.diff_page, &mut |raw| {
             let page = plan::split_reused(plan::group_diff(&raw), &reused);
-            let found = if std::mem::take(&mut first) {
-                self.plan_checks(b, &page)
-            } else {
-                self.page_checks(b, &page)
-            };
-            issues.extend(found)
+            issues.extend(self.plan_checks(b, &page, std::mem::take(&mut first), &mut rules))
         });
         if read.is_err() {
             return vec![];
         }
+        issues.extend(rules.finish());
         issues
     }
 
@@ -1114,13 +1113,18 @@ impl Core {
         let mut first: Option<(Vec<plan::ElemDiff>, bool, usize)> = None;
         let mut tally = validate::Tally::default();
         let mut later: Vec<PlanIssue> = vec![];
-        let scan = self.ed.model.diff_pages(self.copies.base(), &touched, DIFF_LIMIT, &mut |raw| {
+        let mut rules = validate::RuleFindings::default();
+        let scan = self.ed.model.diff_pages(self.copies.base(), &touched, self.diff_page, &mut |raw| {
             let page = plan::split_reused(plan::group_diff(&raw), &reused);
             tally.add(&page);
             if first.is_none() {
+                // the card's own page is validated below, once its rows know their items
+                if self.baseline.is_some() {
+                    rules.add(&self.ed.model, &plan::all_rules(&self.rules), &page);
+                }
                 first = Some((page, raw.truncated, raw.rows.len()));
             } else if let Some(b) = &self.baseline {
-                later.extend(self.page_checks(b, &page));
+                later.extend(self.plan_checks(b, &page, false, &mut rules));
             }
         })?;
         let (mut diff, truncated, shown_rows) = first.unwrap_or_default();
@@ -1131,8 +1135,12 @@ impl Core {
         let mut issues: Vec<PlanIssue> = vec![];
         let mut qty = vec![];
         if let Some(b) = &self.baseline {
-            issues = self.plan_checks(b, &diff);
+            issues = {
+                let _s = ddc_model::perf::span("draft.view.validate");
+                validate::validate(&self.ed, b, &diff)
+            };
             issues.extend(later);
+            issues.extend(rules.finish());
             issues.extend(materials::issues(&self.plan.items, &b.material_names));
             let _q = ddc_model::perf::span("draft.view.qty");
             qty = validate::qty_deltas(&self.ed.model, b)?;
@@ -1983,6 +1991,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         tx,
         gens,
         rules: cfg.extra_rules,
+        diff_page: DIFF_LIMIT,
         max_chars: cfg.limits.max_result_chars,
         allow_snapshots: cfg.allow_snapshots,
         images: cfg.profile.images,
