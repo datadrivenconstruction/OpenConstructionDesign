@@ -1007,6 +1007,29 @@ fn a_failing_proposal_apply_is_not_approved_and_changes_nothing() {
     assert_eq!(proposal_state(&mut s, &mut ed, id), json!("applied"));
 }
 
+#[test]
+fn a_reject_after_apply_was_pressed_calls_the_apply_off() {
+    let (mut ed, _) = one_wall();
+    let mut s = start(&mut ed, cfg(ScriptedProvider::new(vec![])));
+    let id = propose_wall(&mut s, &mut ed);
+    let (before, ops) = (live_hash(&ed.model), count(&ed.model, "op"));
+    s.apply_proposal(id).expect("the card is waiting");
+    assert!(s.reject_proposal(id), "the run has not started");
+    assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(live_hash(&ed.model), before, "a rejected card writes nothing");
+    assert_eq!(count(&ed.model, "op"), ops);
+    assert!(!ed.can_undo());
+    assert_eq!(proposal_state(&mut s, &mut ed, id), json!("rejected"));
+    assert!(s.proposals().is_empty(), "the card does not come back");
+    assert!(s.apply_proposal(id).is_err());
+    assert!(!s.reject_proposal(id), "a closed card is not rejected again");
+
+    // the next card is not touched by the earlier reject
+    let next = propose_wall(&mut s, &mut ed);
+    assert!(proposal_result(&mut s, &mut ed, next).is_ok());
+    assert_eq!(count(&ed.model, "wall"), 2);
+}
+
 /// Writes the envelope for real, then breaks what the view reload reads.
 struct WriteThenBreakReload;
 

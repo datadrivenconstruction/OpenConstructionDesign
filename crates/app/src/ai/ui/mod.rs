@@ -1682,12 +1682,10 @@ impl PanelUi {
                 }
             }
             Action::RejectProposal(id) => {
-                with_session(|s| {
-                    if let Some(u) = s.as_mut() {
-                        u.reject_proposal(id);
-                    }
-                });
-                self.log.push(Entry::Note("ai.proposal.rejected"));
+                // the note only when it is so: a run that is over tells its own result
+                if with_session(|s| s.as_mut().is_some_and(|u| u.reject_proposal(id))) {
+                    self.log.push(Entry::Note("ai.proposal.rejected"));
+                }
                 self.chat_dirty = true;
             }
             Action::ShowDraft(keys) => {
