@@ -236,6 +236,10 @@ impl Model {
         self.connect_members_of(&ours)
     }
 
+    fn level_named(&self, name: &str) -> Result<bool, Error> {
+        Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM level WHERE name=?1)", [name], |r| r.get(0))?)
+    }
+
     /// Decks as a level and a slab each, flights as U stairs from the frame's level.
     fn add_frame_floors(&mut self, level: i64, f: &Frame, out: &mut SteelFrameIds) -> Result<(), Error> {
         if f.decks.is_empty() && f.flights.is_empty() && f.lifts.is_empty() && f.insulators.is_empty() {
@@ -263,7 +267,9 @@ impl Model {
                 let lv = match found {
                     Some(id) => id,
                     None => {
-                        let id = self.add_level(&format!("Platform {}", i + 1), z)?;
+                        let base = format!("Platform {}", i + 1);
+                        let name = crate::free_name(&base, |k| format!("{base} ({k})"), |c| self.level_named(c))?;
+                        let id = self.add_level(&name, z)?;
                         out.levels.push(id);
                         id
                     }
@@ -378,6 +384,19 @@ mod tests {
             let on: i64 = m.sql().query_row("SELECT level FROM slab WHERE id=?1", [s], |r| r.get(0)).unwrap();
             assert!(on == lv || ids.levels.contains(&on), "slab {s} on foreign level {on}");
         }
+    }
+
+    #[test]
+    fn a_second_tower_gets_platform_levels_of_its_own_names() {
+        let f = tower::lattice_tower_300(&tower::TowerParams::default()).unwrap();
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let up = m.add_level("L1", 7.3).unwrap();
+        let a = m.add_steel_frame(lv, &f).unwrap();
+        let b = m.add_steel_frame(up, &f).unwrap();
+        assert!(!a.levels.is_empty() && a.levels.len() == b.levels.len());
+        let names: i64 = m.sql().query_row("SELECT count(DISTINCT name) FROM level", [], |r| r.get(0)).unwrap();
+        assert_eq!(names as usize, 2 + a.levels.len() + b.levels.len());
     }
 
     #[test]
