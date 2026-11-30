@@ -1228,7 +1228,7 @@ fn update_news(lang: Lang) {
         crate::update::news_layout_frame(&mut app, ctx)
     });
     let tag = format!("update news {lang:?}");
-    assert_contract(&tag, &p, false);
+    assert_contract(&tag, &p, true);
     assert_language(&tag, &p, lang);
 }
 
