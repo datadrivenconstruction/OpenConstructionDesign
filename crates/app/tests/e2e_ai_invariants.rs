@@ -258,6 +258,13 @@ fn a_plan_without_items_adds_no_undo_step() {
     assert!(!ed.can_undo());
 }
 
+/// The item read `table` by filter and the table changed meanwhile: unticked, with the reason.
+fn assert_left_out(item: &ddc_app::ai::plan::PlanItem, table: &str) {
+    let why = item.conflict.clone().unwrap_or_default();
+    assert!(!item.checked && why.contains("plan_conflict"), "{item:?}");
+    assert!(why.contains(&format!("table {table}")), "{why}");
+}
+
 fn edit_live(ed: &mut Editor, y: f64) {
     let spec = WallSpec {
         a: (0.0, y),
@@ -274,7 +281,8 @@ fn edit_live(ed: &mut Editor, y: f64) {
     .unwrap();
 }
 
-/// The filter is recalculated on the new copy, so the wall added meanwhile joins the plan.
+/// An item that read the walls by filter never silently takes in a wall the card did not show:
+/// it is left out with the reason, the independent item applies.
 #[test]
 fn a_live_edit_makes_the_plan_stale_and_it_is_replanned_in_the_background() {
     let (mut ed, _) = one_wall();
@@ -291,7 +299,7 @@ fn a_live_edit_makes_the_plan_stale_and_it_is_replanned_in_the_background() {
             ),
         ],
     );
-    let was = plan_of(&s).diff.len();
+    assert!(plan_of(&s).items.iter().all(|i| i.checked && i.conflict.is_none()));
 
     edit_live(&mut ed, 5.0);
     let after_edit = live_hash(&ed.model);
@@ -308,14 +316,12 @@ fn a_live_edit_makes_the_plan_stale_and_it_is_replanned_in_the_background() {
         .iter()
         .any(|e| matches!(e, UiEvent::Replanned)));
     let plan = plan_of(&s);
-    assert!(
-        plan.diff.len() > was,
-        "the new wall must join: {} then {}",
-        was,
-        plan.diff.len()
-    );
+    assert!(plan.items[0].checked && plan.items[0].conflict.is_none());
+    assert_left_out(&plan.items[1], "wall");
     apply_and_check(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "wall"), 2);
+    assert!(ed.model.params().unwrap().iter().any(|d| d.spec.name == "Rating"));
+    assert_eq!(count(&ed.model, "pparam_val"), 0, "no wall got a value the card left out");
 }
 
 #[test]
