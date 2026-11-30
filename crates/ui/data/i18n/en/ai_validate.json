@@ -11,5 +11,6 @@
  "ai.issue.too_large": "{0} elements would change, above the limit of {1}. Permission is needed",
  "ai.issue.replan_failed": "The plan could not be recalculated. A new copy of the model is being taken",
  "ai.issue.card_partial": "The card lists the first {0} of {1} changed rows. Every change is checked and compared again on Apply",
+ "ai.issue.rule_more": "{1} more rule findings past the first {0} are not listed. Run the checks on the model to see all of them",
  "ai.apply.parts": "Applied {rows} rows in {parts} parts, one undo step"
 }

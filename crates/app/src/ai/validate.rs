@@ -458,38 +458,75 @@ pub fn rule_issues(
     rules: &[&'static dyn CheckRule],
     diff: &[ElemDiff],
 ) -> Vec<PlanIssue> {
-    let els: Vec<ElKey> = diff
-        .iter()
-        .filter(|e| e.kind != RowKind::Deleted)
-        .map(|e| e.key.clone())
-        .collect();
-    if els.is_empty() {
-        return vec![];
-    }
-    let scope = CheckScope::Elements(els);
-    let mut found: Vec<Finding> = vec![];
-    for r in rules.iter().filter(|r| !r.heavy()) {
-        if r.run(m, &scope, &mut found).is_err() {
-            continue;
+    let mut f = RuleFindings::default();
+    f.add(m, rules, diff);
+    f.finish()
+}
+
+/// [`rule_issues`] of a plan read in pages: the cap holds for the whole plan, the most severe
+/// findings are kept, and the ones past the cap are counted in one more warning.
+#[derive(Default)]
+pub struct RuleFindings {
+    /// An element whose part rows run onto a later page is checked once.
+    scoped: HashSet<ElKey>,
+    kept: Vec<Finding>,
+    more: usize,
+}
+
+impl RuleFindings {
+    pub fn add(&mut self, m: &Model, rules: &[&'static dyn CheckRule], diff: &[ElemDiff]) {
+        let els: Vec<ElKey> = diff
+            .iter()
+            .filter(|e| e.kind != RowKind::Deleted)
+            .filter(|e| self.scoped.insert(e.key.clone()))
+            .map(|e| e.key.clone())
+            .collect();
+        if els.is_empty() {
+            return;
+        }
+        let scope = CheckScope::Elements(els);
+        let mut found: Vec<Finding> = vec![];
+        for r in rules.iter().filter(|r| !r.heavy()) {
+            if r.run(m, &scope, &mut found).is_err() {
+                continue;
+            }
+        }
+        // reference-only findings say nothing about the plan
+        found.retain(|f| f.severity != ddc_model::checks::Severity::Info);
+        self.kept.extend(found);
+        self.kept.sort_by_key(|f| f.severity);
+        if self.kept.len() > MAX_RULE_FINDINGS {
+            self.more += self.kept.len() - MAX_RULE_FINDINGS;
+            self.kept.truncate(MAX_RULE_FINDINGS);
         }
     }
-    // reference-only findings say nothing about the plan
-    found.retain(|f| f.severity != ddc_model::checks::Severity::Info);
-    found.sort_by_key(|f| f.severity);
-    found.truncate(MAX_RULE_FINDINGS);
-    found
-        .into_iter()
-        .map(|f| {
-            let args = f.args.iter().map(|a| super::fmt::text(&a.1)).collect();
-            issue(
+
+    pub fn finish(self) -> Vec<PlanIssue> {
+        let mut out: Vec<PlanIssue> = self
+            .kept
+            .into_iter()
+            .map(|f| {
+                let args = f.args.iter().map(|a| super::fmt::text(&a.1)).collect();
+                issue(
+                    IssueLevel::Warn,
+                    None,
+                    f.elements.first().cloned(),
+                    f.msg_key,
+                    args,
+                )
+            })
+            .collect();
+        if self.more > 0 {
+            out.push(issue(
                 IssueLevel::Warn,
                 None,
-                f.elements.first().cloned(),
-                f.msg_key,
-                args,
-            )
-        })
-        .collect()
+                None,
+                "ai.issue.rule_more",
+                vec![MAX_RULE_FINDINGS.to_string(), self.more.to_string()],
+            ));
+        }
+        out
+    }
 }
 
 /// Conflicts and the size limit: facts about the plan itself, not the model.
