@@ -399,7 +399,14 @@ impl CardTrack {
 
     pub fn on_plan(&mut self, items: &[PlanItem]) {
         if let Some(old) = self.before_sync.take() {
-            let d = plan_delta(&old, items);
+            let mut d = plan_delta(&old, items);
+            // a row the live edit holds back shows no elements, only its conflict tells it changed
+            for n in items {
+                let held = old.iter().any(|o| o.id == n.id && o.conflict != n.conflict);
+                if held && !d.marks(n.id) {
+                    d.changed.push((n.id, n.title.clone()));
+                }
+            }
             if !d.is_empty() {
                 self.rebased = d;
             }
@@ -536,6 +543,21 @@ mod tests {
             }
         );
         assert!(d.marks(4) && d.marks(3) && !d.marks(1) && !d.marks(2));
+    }
+
+    #[test]
+    fn a_row_a_resync_holds_back_is_marked() {
+        let mut held = draft1();
+        held[2].conflict = Some("plan_conflict".to_string());
+        let mut t = CardTrack::default();
+        t.on_synced(draft1());
+        t.on_plan(&held);
+        let d = t.rebased().expect("the held row is told");
+        assert!(d.marks(3) && !d.marks(1) && !d.marks(2), "{d:?}");
+        let mut t = CardTrack::default();
+        t.on_synced(held.clone());
+        t.on_plan(&held);
+        assert!(t.rebased().is_none(), "held before and after: nothing new");
     }
 
     #[test]
