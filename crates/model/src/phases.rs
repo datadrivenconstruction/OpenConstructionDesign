@@ -573,6 +573,7 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
         return Ok(inv);
     }
     let mut cur_first: Option<(Option<i64>, Option<i64>)> = None;
+    let mut born_rows: Vec<(&'static str, i64)> = vec![];
     let mut keys: Vec<&(String, i64)> = fates.keys().collect();
     keys.sort();
     for key in keys {
@@ -656,17 +657,20 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
                 )?
                 .execute(params![tk, id, c])?;
             if n > 0 {
-                inv = Inv::default()
-                    .sql(
-                        "DELETE FROM elem_phase WHERE kind=?1 AND ref=?2",
-                        vec![Value::Text(tk.into()), Value::Integer(id)],
-                    )
-                    .then(inv);
+                born_rows.push((tk, id));
             }
         }
     }
     begin(db)?;
-    Ok(inv)
+    // each new phase row is undone before the rest, the last first; prepending them one by one
+    // would move the whole inverse per element
+    let first = born_rows.iter().rev().fold(Inv::default(), |i, (tk, id)| {
+        i.sql(
+            "DELETE FROM elem_phase WHERE kind=?1 AND ref=?2",
+            vec![Value::Text((*tk).into()), Value::Integer(*id)],
+        )
+    });
+    Ok(first.then(inv))
 }
 
 pub(crate) fn issues(db: &Connection) -> Result<Vec<Issue>, Error> {
@@ -1388,6 +1392,41 @@ mod tests {
             .unwrap();
         assert_eq!(n, 0);
         m.assert_integrity();
+    }
+
+    /// Every new element of one operation takes its phase row: four times the elements cost
+    /// about four times the time, and one undo takes all the rows back.
+    #[test]
+    fn phase_rows_of_a_large_operation_settle_in_linear_time() {
+        let mut ms = vec![];
+        for n in [5_000usize, 20_000] {
+            let (mut m, lv, _) = model();
+            let shape = crate::MemberShape::Rect { b: 0.2, h: 0.2 };
+            let mt = m.add_member_type("c", &shape, "Concrete").unwrap();
+            let specs: Vec<crate::ColumnSpec> = (0..n)
+                .map(|k| crate::ColumnSpec {
+                    level: lv,
+                    top_level: None,
+                    member_type: mt,
+                    structural: false,
+                    at: ((k % 100) as f64, (k / 100) as f64),
+                    base_offset: 0.0,
+                    top_offset: 3.0,
+                    rotation: 0.0,
+                    top_at: None,
+                })
+                .collect();
+            let t = std::time::Instant::now();
+            m.add_columns(&specs).unwrap();
+            ms.push(t.elapsed().as_secs_f64());
+            let rows = |m: &Model| -> i64 {
+                m.sql().query_row("SELECT count(*) FROM elem_phase WHERE kind='col'", [], |r| r.get(0)).unwrap()
+            };
+            assert_eq!(rows(&m), n as i64);
+            m.undo().unwrap();
+            assert_eq!(rows(&m), 0, "one undo step");
+        }
+        assert!(ms[1] <= 7.0 * ms[0], "4x columns took {:.2} s vs {:.2} s", ms[1], ms[0]);
     }
 
     #[test]
