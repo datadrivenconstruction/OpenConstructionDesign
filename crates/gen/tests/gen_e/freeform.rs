@@ -65,7 +65,8 @@ fn a_bar_with_a_shell_gets_double_curved_patches_panels_and_ribs() {
 
 #[test]
 fn the_brief_asks_for_a_shell_and_is_told_how() {
-    let asked = json!({"typology": "office", "floors": 2, "features": ["freeform"]});
+    // the word alone turns the shell on; switched off, the check asks for it
+    let asked = json!({"typology": "office", "floors": 2, "features": ["freeform"], "design": {"shell": false}});
     let s = parse_spec(&asked).unwrap();
     let p = build_project(&s).unwrap();
     let repair = brief::check(&s, &p).repair.expect("a repair");
@@ -75,7 +76,7 @@ fn the_brief_asks_for_a_shell_and_is_told_how() {
     let s = parse_spec(&with).unwrap();
     let p = build_project(&s).unwrap();
     let c = brief::check(&s, &p);
-    assert!(c.report["met"].to_string().contains("freeform"), "{}", c.report);
+    assert!(c.report["features"]["met"].to_string().contains("freeform"), "{}", c.report);
 }
 
 #[test]
@@ -126,7 +127,7 @@ fn free_form_words_ask_for_the_shell() {
     }
     let s = parse_spec(&json!({"typology": "office", "floors": 2, "features": ["curved"], "design": {"shell": true}})).unwrap();
     let p = build_project(&s).unwrap();
-    assert!(brief::check(&s, &p).report["met"].to_string().contains("curved"));
+    assert!(brief::check(&s, &p).report["features"]["met"].to_string().contains("curved"));
 }
 
 /// The roof of the shell never dips below the tops of the walls it covers: walls stay under it,
