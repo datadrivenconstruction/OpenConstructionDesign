@@ -31,6 +31,29 @@ pub const EXIT_FAILED: i32 = 2;
 
 pub const LOG_SCHEMA: &str = "ddc-cli-log/1";
 
+/// Text of a JSON input file. Editors and shells on Windows write a UTF-8 BOM or UTF-16
+/// (PowerShell 5 redirection); both are decoded here so every JSON input accepts them.
+pub fn read_json_text(path: &std::path::Path) -> std::io::Result<String> {
+    decode_json_text(&std::fs::read(path)?)
+}
+
+pub fn decode_json_text(b: &[u8]) -> std::io::Result<String> {
+    let bad = |m: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, m.to_string());
+    if let Some(rest) = b.strip_prefix(&[0xFF, 0xFE]).map(|r| (r, true)).or_else(|| b.strip_prefix(&[0xFE, 0xFF]).map(|r| (r, false))) {
+        let (rest, le) = rest;
+        if rest.len() % 2 != 0 {
+            return Err(bad("UTF-16 text with an odd number of bytes"));
+        }
+        let u: Vec<u16> = rest
+            .chunks_exact(2)
+            .map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) })
+            .collect();
+        return String::from_utf16(&u).map_err(|_| bad("invalid UTF-16 text"));
+    }
+    let b = b.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(b);
+    String::from_utf8(b.to_vec()).map_err(|_| bad("stream did not contain valid UTF-8"))
+}
+
 const HELP_HEAD: &str = "\
 ddc <command> [options]     batch work on model files, no window, no GPU
 
