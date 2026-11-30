@@ -65,8 +65,8 @@ impl VisualStyle {
     pub fn parse(s: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|v| v.key() == s)
     }
-    /// Shadows and ambient occlusion make sense (otherwise the frame has no effects). In x-ray
-    /// the depth is screen-door (Bayer) — occlusion computed from it is noisy, so effects are off.
+    /// Shadows and ambient occlusion make sense (otherwise the frame has no effects). X-ray faces
+    /// are translucent: occlusion of the nearest layer would darken what is seen through it.
     pub fn effects(self) -> bool {
         matches!(
             self,

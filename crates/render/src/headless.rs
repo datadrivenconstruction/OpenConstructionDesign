@@ -258,6 +258,9 @@ pub struct Look<'a> {
     pub quality: Quality,
     /// Lit with the realistic pipeline (flat colours, no image textures).
     pub realistic: bool,
+    pub style: crate::style::VisualStyle,
+    /// Sun of a place and a moment; `None` keeps the fixed studio light.
+    pub sun: Option<crate::sun::SunAt>,
 }
 
 impl Default for Look<'_> {
@@ -268,6 +271,8 @@ impl Default for Look<'_> {
             clip: None,
             quality: Quality::High,
             realistic: false,
+            style: crate::style::VisualStyle::default(),
+            sun: None,
         }
     }
 }
@@ -364,7 +369,10 @@ pub fn render_rgba_on(
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    let mut u = FrameUniforms::new(cam, w as f32 / h as f32, None).with_quality(look.quality);
+    let mut u = FrameUniforms::new(cam, w as f32 / h as f32, None).with_quality(look.quality).with_style(look.style);
+    if let Some(at) = look.sun {
+        u = u.with_sun(at);
+    }
     match look.highlight {
         [] => {}
         [r] => u.sel = [r.0, r.1, NO_SELECTION, NO_SELECTION],
@@ -1090,5 +1098,81 @@ mod tests {
                 "realistic {b:?} matches shaded {a:?}"
             );
         }
+    }
+
+    fn px(i: &Image, x: usize, y: usize) -> [u8; 3] {
+        let k = (y * i.w as usize + x) * 4;
+        [i.rgba[k], i.rgba[k + 1], i.rgba[k + 2]]
+    }
+
+    #[test]
+    fn xray_face_is_even_not_dithered() {
+        let (s, cam) = facing_quad();
+        let look = Look { style: crate::style::VisualStyle::XRay, quality: Quality::Off, ..Look::default() };
+        let img = match render_rgba(&s, &cam, (96, 64), &look) {
+            Ok(i) => i,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        // a 4x4 block between grid lines: a screen door would show face and background in turns
+        let c = cam.view_proj(96.0 / 64.0) * Vec3::new(0.5, 0.5, 0.0).extend(1.0);
+        let (x0, y0) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize - 2, ((0.5 - c.y / c.w * 0.5) * 64.0) as usize - 2);
+        let first = px(&img, x0, y0);
+        assert_ne!(first, px(&img, 1, 1), "the face tints what is behind it");
+        for y in y0..y0 + 4 {
+            for x in x0..x0 + 4 {
+                let p = px(&img, x, y);
+                let d = p.iter().zip(first).map(|(a, b)| a.abs_diff(b)).max().unwrap_or(0);
+                assert!(d <= 2, "x-ray face is even: {p:?} at ({x},{y}) vs {first:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn sun_of_a_place_and_time_lights_the_frame() {
+        let (s, cam) = facing_quad();
+        let at = |hour| {
+            let sun = crate::sun::SunAt { latitude: 0.0, day: 81, hour };
+            render_rgba(&s, &cam, (96, 64), &Look { quality: Quality::Off, sun: Some(sun), ..Look::default() })
+        };
+        let (Ok(noon), Ok(low), Ok(night)) = (at(12.0), at(6.6), at(0.0)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        // between grid lines: the frame centre is where the axes cross
+        let c = cam.view_proj(96.0 / 64.0) * Vec3::new(0.5, 0.5, 0.0).extend(1.0);
+        let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 64.0) as usize);
+        let lum = |i: &Image| px(i, x, y).iter().map(|&v| u32::from(v)).sum::<u32>();
+        assert!(lum(&noon) > lum(&low) + 15, "overhead sun lights a roof more: {} vs {}", lum(&noon), lum(&low));
+        assert!(lum(&low) > lum(&night), "below the horizon only the sky lights it: {} vs {}", lum(&low), lum(&night));
+    }
+
+    #[test]
+    fn ground_grid_far_away_does_not_beat_into_moire() {
+        // two specks far apart: the grid spans the whole plot, the view skims over it
+        let speck = |element, x: f32| SceneMesh {
+            element,
+            tag: 0,
+            positions: vec![[x, x, 0.], [x + 0.1, x, 0.], [x, x + 0.1, 0.]],
+            triangles: vec![[0, 1, 2]],
+        };
+        let s = Scene::new(vec![speck(1, -150.0), speck(2, 150.0)]);
+        let cam = OrbitCamera { target: Vec3::ZERO, yaw: 0.3, pitch: 0.12, distance: 12.0, scene_radius: 220.0, ..Default::default() };
+        let (w, h) = (320u32, 200u32);
+        let img = match render_rgba(&s, &cam, (w, h), &Look { quality: Quality::Off, ..Look::default() }) {
+            Ok(i) => i,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        // the band just under the horizon: neighbouring pixels must not flicker between line and gap
+        let horizon = ((1.0 - cam.pitch.tan() / (cam.fov_y * 0.5).tan()) * h as f32 * 0.5) as usize + 2;
+        let mut jump = 0u32;
+        let mut n = 0u32;
+        for y in horizon..(horizon + 25).min(h as usize - 1) {
+            for x in 0..w as usize - 1 {
+                let (a, b) = (px(&img, x, y), px(&img, x + 1, y));
+                jump += a.iter().zip(b).map(|(p, q)| u32::from(p.abs_diff(q))).sum::<u32>();
+                n += 1;
+            }
+        }
+        let mean = jump as f32 / n as f32;
+        assert!(mean < 1.5, "far grid is calm, mean step between neighbours {mean}");
     }
 }

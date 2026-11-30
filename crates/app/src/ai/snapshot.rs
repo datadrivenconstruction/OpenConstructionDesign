@@ -280,7 +280,7 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
         accent: Some(HIGHLIGHT_RGBA),
         clip: p.section_box.map(|b| b.map(|v| v as f32)),
         quality: Quality::High,
-        realistic: false,
+        ..Look::default()
     };
     let img = headless::render_rgba_on(&rs.device, &rs.queue, &rs.adapter.get_info(), &scene, &cam, p.size, &look)
         .map_err(|e| unavailable(&e))?;

@@ -76,7 +76,8 @@ pub struct FrameUniforms {
     /// x: edge width in pixels at the base scale, y: weight of normal edges, z: shadow penumbra,
     /// w: edge smoothing on. Set by `Renderer::prepare` from `FrameFx`.
     pub look: [f32; 4],
-    /// x: exposure before the tone curve of the realistic style; yzw: reserved.
+    /// x: exposure before the tone curve of the realistic style, y > 0.5: the sun is below the
+    /// horizon (`with_sun`); zw: reserved.
     pub tone: [f32; 4],
 }
 
@@ -255,6 +256,15 @@ impl FrameUniforms {
         self.style[2] = f32::from(u8::from(hidden));
         self
     }
+    /// Sun of a place and a moment instead of the fixed studio light; below the horizon the
+    /// frame is lit by the sky alone.
+    pub fn with_sun(mut self, at: crate::sun::SunAt) -> Self {
+        match at.to_sun() {
+            Some(v) => self.light_dir = [-v.x, -v.y, -v.z, self.light_dir[3]],
+            None => self.tone[1] = 1.0,
+        }
+        self
+    }
     /// Visual style of faces (shaded, colours, hidden lines, wireframe, x-ray).
     pub fn with_style(mut self, s: crate::style::VisualStyle) -> Self {
         self.style[0] = s.code();
@@ -427,6 +437,8 @@ struct MainSet {
     glass: wgpu::RenderPipeline,
     lines: wgpu::RenderPipeline,
     ground: wgpu::RenderPipeline,
+    /// x-ray faces: blended at the style's coverage, no depth write, so what is behind shows evenly
+    xray: wgpu::RenderPipeline,
     real: Option<wgpu::RenderPipeline>,
 }
 
@@ -569,24 +581,25 @@ impl MainSet {
         let ps = Self::descs(layout, module, samples);
         let built = build_parallel(device, &ps)
             .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
-        let [mesh, glass, lines, ground]: [wgpu::RenderPipeline; 4] =
-            built.try_into().unwrap_or_else(|_| unreachable!("four descriptors"));
+        let [mesh, glass, lines, ground, xray]: [wgpu::RenderPipeline; 5] =
+            built.try_into().unwrap_or_else(|_| unreachable!("five descriptors"));
         Self {
             samples,
             mesh,
             glass,
             lines,
             ground,
+            xray,
             real: None,
         }
     }
 
-    /// mesh, glass, lines, ground
+    /// mesh, glass, lines, ground, x-ray faces
     fn descs<'a>(
         layout: &'a wgpu::PipelineLayout,
         module: &'a wgpu::ShaderModule,
         samples: u32,
-    ) -> [P<'a>; 4] {
+    ) -> [P<'a>; 5] {
         let tri = wgpu::PrimitiveTopology::TriangleList;
         // reversed depth: nearer is greater
         let less = wgpu::CompareFunction::Greater;
@@ -630,6 +643,7 @@ impl MainSet {
                 (false, less_eq),
                 none,
             ),
+            mp(("vs", Some("fs_xray")), true, tri, blend, (false, less_eq), none),
         ]
     }
 }
@@ -956,6 +970,7 @@ impl Renderer {
                     glass: next(),
                     lines: next(),
                     ground: next(),
+                    xray: next(),
                     real: None,
                 });
             }
@@ -1781,7 +1796,8 @@ impl Renderer {
         });
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.set_bind_group(1, &f.main_bg, &[]);
-        let faces = pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh);
+        let xray = u.style[0] > 3.5;
+        let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
         pass.set_pipeline(faces);
         if real {
             pass.set_bind_group(2, &self.tex.bg, &[]);
