@@ -620,8 +620,26 @@ pub(crate) use cut::{prune_hosts, refresh, regenerate, Touched, Wrote};
 /// Cuts and projection lines of the solids of level `level` in plan at height `cut` above the level.
 pub(crate) fn plan_prims(db: &Connection, level: i64, cut: f64) -> Result<Vec<ViewPrim>, Error> {
     let mut out = vec![];
-    let z = elev(db, level)? + cut;
-    for id in ids(db, Some(level))? {
+    let base = elev(db, level)?;
+    let z = base + cut;
+    let top: f64 = db.query_row(
+        "SELECT COALESCE(MIN(elevation), 1e300) FROM level WHERE elevation > ?1 + 1e-9",
+        [base],
+        |r| r.get(0),
+    )?;
+    // the lowest level also takes what stands below it
+    let floor: f64 = db.query_row(
+        "SELECT CASE WHEN ?1 <= MIN(elevation) THEN -1e300 ELSE ?1 END FROM level",
+        [base],
+        |r| r.get(0),
+    )?;
+    // own solids, and any body whose extent reaches into this level's storey: a body placed by
+    // height belongs to the plan it stands in, whatever level it was made on
+    let mut st = db.prepare(
+        "SELECT s.id FROM solid s LEFT JOIN solid_qty q ON q.solid=s.id          WHERE s.level=?1 OR (q.error IS NULL AND q.z1 > ?2 AND q.z0 < ?3) ORDER BY s.id",
+    )?;
+    let ours: Vec<i64> = st.query_map(params![level, floor, top], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for id in ours {
         // a corrupt definition does not break the view: the error goes to solid_qty.error
         let Ok(s) = read(db, id) else { continue };
         if s.void {
@@ -648,6 +666,20 @@ pub(crate) fn plan_prims(db: &Connection, level: i64, cut: f64) -> Result<Vec<Vi
                 a: (a.x, a.y),
                 b: (b.x, b.y),
             });
+        }
+        // a body wholly above the cut and below the next level is overhead, as for a mesh:
+        // without it a level whose bodies all stand above the cut plane would draw nothing
+        let lo = m.positions.iter().map(|p| p.z).fold(f64::INFINITY, f64::min);
+        if lo >= z - 1e-9 && lo < top {
+            for (a, b) in gsolid::plan_lines_between(&m, z, top) {
+                out.push(ViewPrim::Edge {
+                    table: "solid",
+                    element: id,
+                    class: LineClass::Overhead,
+                    a: (a.x, a.y),
+                    b: (b.x, b.y),
+                });
+            }
         }
     }
     Ok(out)

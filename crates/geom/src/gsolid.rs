@@ -1470,6 +1470,30 @@ pub fn view_edges(m: &Mesh, d: V3) -> Vec<(V3, V3)> {
     out
 }
 
+/// Plan lines of the part of the body between `lo` and `hi` (an overhead view range): edges
+/// are clipped to the band, those wholly outside it are left out.
+pub fn plan_lines_between(m: &Mesh, lo: f64, hi: f64) -> Vec<(V2, V2)> {
+    let at = |p: V3, q: V3, z: f64| p + (q - p) * ((z - p.z) / (q.z - p.z));
+    let mut out = vec![];
+    for (a, b) in view_edges(m, v3(0.0, 0.0, -1.0)) {
+        let (mut p, mut q) = if a.z <= b.z { (a, b) } else { (b, a) };
+        if q.z < lo || p.z > hi {
+            continue;
+        }
+        if p.z < lo {
+            p = at(p, q, lo);
+        }
+        if q.z > hi {
+            q = at(p, q, hi);
+        }
+        let (p, q) = (v2(p.x, p.y), v2(q.x, q.y));
+        if (q - p).len() > 1e-9 {
+            out.push((p, q));
+        }
+    }
+    out
+}
+
 /// Projection lines in plan: characteristic edges below `z` (clipped at `z`).
 pub fn plan_lines(m: &Mesh, z: f64) -> Vec<(V2, V2)> {
     let mut out = vec![];
