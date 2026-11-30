@@ -1007,6 +1007,42 @@ fn a_failing_proposal_apply_is_not_approved_and_changes_nothing() {
     assert_eq!(proposal_state(&mut s, &mut ed, id), json!("applied"));
 }
 
+/// Where the worker says the card ended, one entry per answered Reject.
+fn reject_answers(s: &mut UiSession, id: u32) -> Vec<ProposalState> {
+    s.drain_events()
+        .into_iter()
+        .filter_map(|e| match e {
+            UiEvent::ProposalEnded { id: got, state } if got == id => Some(state),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The run is over and the panel's list may still say Waiting: the worker's answer says applied.
+#[test]
+fn a_reject_after_the_run_is_answered_applied_never_rejected() {
+    let (mut ed, _) = one_wall();
+    let mut s = start(&mut ed, cfg(ScriptedProvider::new(vec![])));
+    let id = propose_wall(&mut s, &mut ed);
+    s.apply_proposal(id).expect("the card is waiting");
+    let until = Instant::now() + WAIT;
+    while s.proposal_applying().is_some() {
+        s.pump_core(&mut ed);
+        assert!(Instant::now() < until, "the worker did not hand the card back");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    // no further pump: the settled card list has not been read
+    s.reject_proposal(id);
+    assert_eq!(count(&ed.model, "wall"), 2, "the run wrote before the Reject");
+    let after = live_hash(&ed.model);
+    assert_eq!(proposal_state(&mut s, &mut ed, id), json!("applied"));
+    assert_eq!(reject_answers(&mut s, id), [ProposalState::Approved]);
+    assert_eq!(live_hash(&ed.model), after);
+    assert!(s.proposals().is_empty());
+    ed.undo();
+    assert_eq!(count(&ed.model, "wall"), 1, "one undo takes it back");
+}
+
 #[test]
 fn a_reject_after_apply_was_pressed_calls_the_apply_off() {
     let (mut ed, _) = one_wall();
@@ -1014,7 +1050,8 @@ fn a_reject_after_apply_was_pressed_calls_the_apply_off() {
     let id = propose_wall(&mut s, &mut ed);
     let (before, ops) = (live_hash(&ed.model), count(&ed.model, "op"));
     s.apply_proposal(id).expect("the card is waiting");
-    assert!(s.reject_proposal(id), "the run has not started");
+    s.reject_proposal(id);
+    assert_eq!(s.proposals().len(), 1, "the card stays until the worker answers");
     assert!(s.wait_idle(&mut ed, WAIT));
     assert_eq!(live_hash(&ed.model), before, "a rejected card writes nothing");
     assert_eq!(count(&ed.model, "op"), ops);
@@ -1022,7 +1059,7 @@ fn a_reject_after_apply_was_pressed_calls_the_apply_off() {
     assert_eq!(proposal_state(&mut s, &mut ed, id), json!("rejected"));
     assert!(s.proposals().is_empty(), "the card does not come back");
     assert!(s.apply_proposal(id).is_err());
-    assert!(!s.reject_proposal(id), "a closed card is not rejected again");
+    assert_eq!(reject_answers(&mut s, id), [ProposalState::Rejected]);
 
     // the next card is not touched by the earlier reject
     let next = propose_wall(&mut s, &mut ed);
