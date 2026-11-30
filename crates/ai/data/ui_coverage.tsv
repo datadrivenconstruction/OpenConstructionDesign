@@ -409,6 +409,7 @@ view.elevation	gap	m.add_compass_elevations	create compass elevations
 view.filters	dialog	-	opens view filters window
 view.gfx_auto	view	-	graphics performance level
 view.gfx_balanced	view	-	graphics performance level
+view.gfx_lite	view	-	graphics performance level
 view.gfx_quality	view	-	graphics performance level
 view.gfx_speed	view	-	graphics performance level
 view.goto	nav	-	no handler found; go to view
