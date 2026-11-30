@@ -370,7 +370,7 @@ fn vessel(f: &mut F, e: &mut Equip, lines: &[Line]) {
     if matches!(e.kind, EqKind::Reactor | EqKind::Dosing) {
         let dr = DRIVE_R.0 + DRIVE_R.1 * d;
         let dh = DRIVE_H.0 + DRIVE_H.1 * d;
-        f.cyl("Drive", v3(0.0, 0.0, ztop - EMBED), v3(0.0, 0.0, ztop + dh), dr, "Motor", true);
+        f.cyl("Drive", v3(0.0, 0.0, ztop - EMBED), v3(0.0, 0.0, ztop + dh), dr, "Steel", true);
         keep = dr;
     }
     // top nozzles: a column toward the platform side (+x), a second one opposite if crowded
@@ -548,7 +548,7 @@ fn pump(f: &mut F, e: &mut Equip, lines: &[Line]) {
     let w = 2.0 * rc.max(dm / 2.0) + 2.0 * PUMP_CLEAR;
     f.block("Plinth", v3(-w / 2.0, y0, 0.0), v3(w / 2.0, -y0, PUMP_BASE), "Concrete", true);
     f.cyl("Casing", v3(0.0, yc - rc, zc), v3(0.0, yc + rc, zc), rc, "Cast iron", true);
-    f.cyl("Motor", v3(0.0, y0, zc), v3(0.0, y0 + lm, zc), dm / 2.0, "Motor", true);
+    f.cyl("Motor", v3(0.0, y0, zc), v3(0.0, y0 + lm, zc), dm / 2.0, "Steel", true);
     let g = dm.min(2.0 * rc) / 2.0;
     f.block("Guard", v3(-g, y0 + lm, zc - g), v3(g, y0 + lm + COUPLING, zc + g), "Steel", true);
     let zs = nozzle_size(e, suc, lines);
