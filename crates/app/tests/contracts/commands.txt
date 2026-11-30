@@ -272,6 +272,9 @@ mod.group_place | P R C | - | 0 | once | run |
 mod.group_delete | P R C | - | 0 | once | run |
 mod.group_cancel | P R C | - | 0 | once | run |
 mod.family_make | P R C | * | ? | once | run |
+mod.family_edit | P R C | * | ? | once | run |
+mod.family_finish | P R C | - | 0 | once | run |
+mod.family_cancel | P R C | - | 0 | once | run |
 ann.spot_coord | P R | - | ? | ? | todo |
 ann.dim_chain | P R | - | ? | ? | todo |
 view.issue_revision | P R D | - | ? | ? | todo |

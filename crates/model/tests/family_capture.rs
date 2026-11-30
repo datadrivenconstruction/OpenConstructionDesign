@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Make family from the selection and explode.
+//! Make family from the selection, explode, and edit in place.
 
 use ddc_geom::component::{Category, Shape};
 use ddc_geom::mesh::Mesh;
@@ -315,4 +315,64 @@ fn explode_and_capture_again_keep_geometry_and_parameters() {
     same(inst(&m, inst2), before);
     assert_eq!(def_lines(&m, fam2, "nest "), lines, "the same nests, types and values");
     assert_eq!(body_materials(&m, fam2), mats, "the same bodies and materials");
+}
+
+#[test]
+fn edit_in_place_updates_all_instances_one_undo() {
+    let Fx { mut m, level, items, .. } = fx();
+    let (fam, a) = m.family_capture("Dining set", Category::Furniture, &items).unwrap();
+    let ct = m.component(a).unwrap().ctype;
+    let mut s = CompSpec::at(level, ct, 20.0, 5.0);
+    s.rotation = 0.5;
+    let b = m.add_component(&s).unwrap();
+    let def0 = def_lines(&m, fam, "nest ");
+    let (wb0, wa0) = (inst(&m, b), inst(&m, a));
+    let ses = m.family_edit_begin(a).unwrap();
+    assert_eq!(ses.members.len(), 8);
+    assert!(m.component(a).is_ok(), "the instance stays while editing");
+    let moved = ses.members.iter().find(|x| x.0 == "comp").unwrap().1;
+    let mut ms = m.component(moved).unwrap();
+    ms.at.0 += 1.5;
+    m.update_component(moved, &ms).unwrap();
+    // a part drawn while editing goes into the family without being selected
+    let added = add_tetra(&mut m, level, (8.0, 3.0, 3.0), "Steel");
+    let mut parts = ses.members.clone();
+    parts.push(("mesh", added));
+    let editing = union(&m, &parts);
+    let top = m.op_top().unwrap();
+    let a2 = m.family_edit_finish(&ses, &[]).unwrap();
+    assert_eq!(a2, a, "the instance keeps its id");
+    assert_eq!(m.op_top().unwrap(), top + 1, "finishing is one undo step");
+    let wb1 = inst(&m, b);
+    assert!((wb1.2 - wb0.2 - 1.0 / 6.0).abs() < 1e-9, "the added body is in every instance");
+    assert!(wb1.0 != wb0.0 || wb1.1 != wb0.1, "the other instance follows the edit");
+    assert_ne!(def_lines(&m, fam, "nest "), def0);
+    assert_eq!(m.components(None).unwrap(), vec![a, b], "the parts go back into the family");
+    assert_eq!(count(&m, "mesh"), 0);
+    same(inst(&m, a), editing);
+    m.undo().unwrap();
+    assert_eq!(m.op_top().unwrap(), top);
+    assert_eq!(def_lines(&m, fam, "nest "), def0, "the definition comes back");
+    same(inst(&m, b), wb0);
+    same(union(&m, &parts), editing);
+    m.family_edit_cancel(&ses).unwrap();
+    assert_eq!(m.components(None).unwrap(), vec![a, b]);
+    assert_eq!(count(&m, "mesh"), 0);
+    same(inst(&m, a), wa0);
+}
+
+#[test]
+fn edit_in_place_cancel_restores_the_model() {
+    let Fx { mut m, items, .. } = fx();
+    let (fam, a) = m.family_capture("Dining set", Category::Furniture, &items).unwrap();
+    let def0 = def_lines(&m, fam, "nest ");
+    let top = m.op_top().unwrap();
+    let ses = m.family_edit_begin(a).unwrap();
+    let c = ses.members.iter().find(|x| x.0 == "comp").unwrap().1;
+    m.delete_component(c).unwrap();
+    m.family_edit_cancel(&ses).unwrap();
+    assert_eq!(m.op_top().unwrap(), top);
+    assert_eq!(m.components(None).unwrap(), vec![a]);
+    assert_eq!(count(&m, "mesh"), 0);
+    assert_eq!(def_lines(&m, fam, "nest "), def0);
 }

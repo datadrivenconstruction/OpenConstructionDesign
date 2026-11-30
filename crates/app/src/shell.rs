@@ -107,6 +107,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     pane_focus::register,
     crate::clip_tools::register,
     crate::family_make::register,
+    crate::family_inplace::register,
     prop_rows::register,
     crate::value_src_ui::register,
     panels::browser::register,
@@ -1133,6 +1134,7 @@ impl EditorApp {
         self.shortcuts(ctx);
         self.clean_screen_esc(ctx);
         crate::clip_tools::frame(self, ctx);
+        crate::family_inplace::frame(self, ctx);
         crate::ai::pump(self, ctx);
         self.autosave_tick(ctx);
         let cat = self.selection_category();

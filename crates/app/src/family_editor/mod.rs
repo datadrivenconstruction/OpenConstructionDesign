@@ -757,6 +757,22 @@ fn open_editor(app: &mut EditorApp) {
     });
 }
 
+/// Opens the project family `id` in the family editor (its open tab if there is one).
+pub(crate) fn open_family(app: &mut EditorApp, id: i64) {
+    let Ok(def) = app.ed.model.family_def(id) else {
+        return;
+    };
+    with(|s| {
+        s.open = true;
+        if let Some(i) = s.docs.iter().position(|d| d.family == Some(id)) {
+            s.active = i;
+            return;
+        }
+        s.docs.push(Session::new(FamDoc::new(def), Some(id)));
+        s.active = s.docs.len() - 1;
+    });
+}
+
 fn blank(cat: &Catalog) -> FamDoc {
     let name = cat.t("fe.new_name").replace(char::is_whitespace, "_");
     FamDoc::blank(&name, Category::Generic, Hosting::None)

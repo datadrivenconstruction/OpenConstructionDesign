@@ -1364,6 +1364,11 @@ impl Editor {
         !self.undo.is_empty()
     }
 
+    /// Undo steps on the stack: a session (edit in place) goes back to a depth it noted.
+    pub fn undo_depth(&self) -> usize {
+        self.undo.len()
+    }
+
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }

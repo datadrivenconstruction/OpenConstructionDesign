@@ -1,0 +1,44 @@
+[
+ {
+  "id": "mod.family_edit",
+  "icon": "family-editor",
+  "mnemonic": "FE",
+  "shortcuts": [],
+  "tab": "modify",
+  "surfaces": [
+   "R",
+   "C"
+  ],
+  "stage": "M3",
+  "group": "modify",
+  "context": [
+   "*"
+  ]
+ },
+ {
+  "id": "mod.family_finish",
+  "icon": "group-finish",
+  "mnemonic": "FF",
+  "shortcuts": [],
+  "tab": "modify",
+  "surfaces": [
+   "R",
+   "C"
+  ],
+  "stage": "M3",
+  "group": "modify"
+ },
+ {
+  "id": "mod.family_cancel",
+  "icon": "group-cancel",
+  "mnemonic": "FQ",
+  "shortcuts": [],
+  "tab": "modify",
+  "surfaces": [
+   "R",
+   "C"
+  ],
+  "stage": "M3",
+  "group": "modify"
+ }
+]

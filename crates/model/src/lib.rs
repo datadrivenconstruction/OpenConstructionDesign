@@ -104,6 +104,7 @@ mod datum_xf;
 mod drawing;
 mod elements;
 mod family_capture;
+mod family_inplace;
 mod family_define;
 mod family_params;
 mod family_edit;
@@ -347,6 +348,7 @@ pub use compare::{
     compare_file, prepare_compare, DiffKind, ElementDiff, FieldChange, FieldGroup, Spot,
     VersionDiff,
 };
+pub use family_inplace::InPlace;
 pub use family_define::{family_def_from_json, Defined};
 pub use family_params::{parse_types_table, CompPlane, PlaneRule, TypeColumn, TypeRow, TypesTable};
 pub use comp_export::{

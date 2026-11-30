@@ -295,6 +295,9 @@ mod.distribute	gap	m.distribute/set_distribution	distribute openings along wall
 mod.divide	api	split_wall	divide wall into equal parts (parts)
 mod.explain	session	-	no handler; explain element
 mod.extend	gap	m.trim_to_at	extend wall to boundary
+mod.family_cancel	session	-	cancel family edit in place
+mod.family_edit	session	-	enter family edit in place; staged until finish
+mod.family_finish	api	load_family	family_read, then load_family with the changed text; every instance updates
 mod.family_make	api	make_family	selected instances and bodies become one family instance
 mod.group	gap	m.group_create	name dialog then creates group
 mod.group_add	session	-	stages member for group edit

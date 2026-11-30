@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Edit family in place",
+ "cmd.mod.family_finish": "Finish family edit",
+ "cmd.mod.family_cancel": "Cancel family edit",
+ "fam_inplace.already": "A family is already being edited: finish or cancel it first",
+ "fam_inplace.one_instance": "Select one family instance",
+ "fam_inplace.edit_hint": "Edit the parts with any tool, then finish: every instance updates",
+ "fam_inplace.not_editing": "No family is being edited",
+ "fam_inplace.updated": "Family updated in every instance",
+ "fam_inplace.cancelled": "Family edit cancelled",
+ "fam_inplace.bar_title": "Editing family in place",
+ "fam_inplace.advanced": "Advanced editor"
+}

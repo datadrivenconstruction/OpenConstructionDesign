@@ -46,6 +46,7 @@ pub mod safe_file;
 pub mod bigfile;
 pub mod boundary_link_ui;
 pub mod clip_tools;
+pub mod family_inplace;
 pub mod family_make;
 pub mod collab;
 pub mod constraints_ui;
