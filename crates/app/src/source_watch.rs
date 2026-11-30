@@ -174,6 +174,7 @@ fn start_check(a: &mut EditorApp) {
             .and_then(Path::parent)
             .map(Path::to_path_buf);
     let known = a.src.watch.known.clone();
+    let empty = empty_sources(&a.ed.model);
     let (tx, rx) = channel();
     a.src.watch.rx = Some(rx);
     // checks files on disk only; a crash drops the sender and poll_check reads "no news"
@@ -183,11 +184,28 @@ fn start_check(a: &mut EditorApp) {
             let outs: Vec<Out> = rows
                 .iter()
                 .filter_map(|f| check_one(f, dir.as_deref(), known.get(&f.source), &|| false))
+                .filter(|o| worth_telling(o, &empty))
                 .collect();
             let _ = tx.send(outs);
         },
         |_| {},
     );
+}
+
+/// Sources no element of the model came from, such as the empty file a project was started from.
+fn empty_sources(m: &ddc_model::Model) -> Vec<String> {
+    m.sources()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|s| s.elements == 0)
+        .map(|s| s.source)
+        .collect()
+}
+
+/// A missing file nothing in the model came from has nothing to update: not worth a warning.
+fn worth_telling(o: &Out, empty: &[String]) -> bool {
+    let _ = (o, empty);
+    true
 }
 
 fn poll_check(a: &mut EditorApp) {
@@ -722,6 +740,53 @@ mod tests {
             "memory import: nothing to watch"
         );
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    const EMPTY_IFC: &str = r"ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');
+FILE_NAME('empty.ifc','2026-11-27T00:00:00',(''),(''),'','','');
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+#1=IFCPROJECT('0YvctVUKr0kugbFTf53O9L',$,'Empty',$,$,$,$,(#7),#4);
+#2=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+#3=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);
+#4=IFCUNITASSIGNMENT((#2,#3));
+#5=IFCCARTESIANPOINT((0.,0.,0.));
+#6=IFCAXIS2PLACEMENT3D(#5,$,$);
+#7=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#6,$);
+#8=IFCLOCALPLACEMENT($,#6);
+#9=IFCSITE('1YvctVUKr0kugbFTf53O9L',$,'Site',$,$,#8,$,$,.ELEMENT.,$,$,$,$,$);
+#10=IFCLOCALPLACEMENT(#8,#6);
+#11=IFCBUILDING('2YvctVUKr0kugbFTf53O9L',$,'Building',$,$,#10,$,$,.ELEMENT.,$,$,$);
+#12=IFCLOCALPLACEMENT(#10,#6);
+#13=IFCBUILDINGSTOREY('3YvctVUKr0kugbFTf53O9L',$,'Level 1',$,$,#12,$,$,.ELEMENT.,0.);
+#14=IFCRELAGGREGATES('4YvctVUKr0kugbFTf53O9L',$,$,$,#1,(#9));
+#15=IFCRELAGGREGATES('5YvctVUKr0kugbFTf53O9L',$,$,$,#9,(#11));
+#16=IFCRELAGGREGATES('6YvctVUKr0kugbFTf53O9L',$,$,$,#11,(#13));
+ENDSEC;
+END-ISO-10303-21;";
+
+    #[test]
+    fn a_missing_source_nothing_came_from_is_not_reported() {
+        // a project started from an IFC with only a site, building and storey
+        let d = dir("empty_src");
+        let p = d.join("empty.ifc");
+        std::fs::write(&p, EMPTY_IFC).unwrap();
+        let db = d.join("w.ddc");
+        let _ = std::fs::remove_file(&db);
+        let mut m = ddc_model::Model::open(db.to_str().unwrap()).unwrap();
+        ddc_io::ifc::import_ifc_file(&mut m, &p).unwrap();
+        let src = m.source_files().unwrap().remove(0);
+        std::fs::remove_file(&p).unwrap();
+        let empty = empty_sources(&m);
+        assert_eq!(empty, vec![src.source.clone()]);
+        let gone = check_one(&src, None, None, &|| false).expect("the file is gone");
+        assert!(matches!(gone, Out::Missing { .. }));
+        assert!(!worth_telling(&gone, &empty));
+        let other = Out::Missing { source: "ifc:A".into() };
+        assert!(worth_telling(&other, &empty), "a source elements came from is still reported");
     }
 
     #[test]

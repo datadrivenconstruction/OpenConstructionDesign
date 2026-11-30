@@ -78,6 +78,12 @@ pub fn note_rects(plan: egui::Rect, d3: egui::Rect) {
     });
 }
 
+/// The plan and 3D areas noted this frame.
+#[cfg(test)]
+pub(crate) fn shown_rects() -> (Option<egui::Rect>, Option<egui::Rect>) {
+    with(|s| (s.plan, s.d3))
+}
+
 fn say(a: &mut EditorApp, key: &str) {
     a.ed.status = Some(crate::tr(key, &[]));
 }

@@ -2115,6 +2115,68 @@ mod tests {
         let _ = ctx.run(input, |c| a.ui(c, None));
     }
 
+    /// An untouched window asks for no frame stream: the processor rests while nothing happens.
+    #[test]
+    fn an_untouched_window_stops_asking_for_frames() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut waits = Vec::new();
+        for i in 0..40 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                time: Some(1.0 + f64::from(i) * 0.5),
+                ..Default::default()
+            };
+            let out = ctx.run(input, |c| a.ui(c, None));
+            waits.push(out.viewport_output[&egui::ViewportId::ROOT].repaint_delay);
+        }
+        let tail = &waits[30..];
+        assert!(
+            tail.iter().all(|d| *d >= std::time::Duration::from_secs(1)),
+            "idle frames keep asking for a repaint: {tail:?}"
+        );
+    }
+
+    /// Dragging anywhere over the strip of a single view tab, then closing the other tabs, leaves a
+    /// drawn view: no panic and never an empty view area.
+    #[test]
+    fn dragging_the_only_tab_and_closing_others_keep_a_view() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        assert!(a.run("view.tabs"));
+        let mut t = 1.0;
+        let mut step = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            t += 0.1;
+            frame(a, &ctx, t, ev);
+        };
+        step(&mut a, vec![]);
+        let at = |x: f32, y: f32| egui::pos2(x, y);
+        let press = |p, down| egui::Event::PointerButton {
+            pos: p,
+            button: egui::PointerButton::Primary,
+            pressed: down,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for y in (60..200).step_by(12) {
+            for x in (0..1366).step_by(80) {
+                let (from, to) = (at(x as f32, y as f32), at(x as f32 + 400.0, y as f32 + 300.0));
+                step(&mut a, vec![egui::Event::PointerMoved(from), press(from, true)]);
+                step(&mut a, vec![egui::Event::PointerMoved(to)]);
+                step(&mut a, vec![press(to, false)]);
+                let (plan, d3) = crate::view_cmds::shown_rects();
+                assert!(plan.is_some() || d3.is_some(), "no view drawn after a drag at {from:?}");
+            }
+        }
+        for cmd in ["view.close", "view.next", "view.close", "view.next"] {
+            let _ = a.run(cmd);
+            step(&mut a, vec![]);
+            let (plan, d3) = crate::view_cmds::shown_rects();
+            assert!(plan.is_some() || d3.is_some(), "no view drawn after {cmd}");
+        }
+    }
+
     #[test]
     fn toasts_are_not_kept_or_drawn_into_a_capture() {
         let mut a = app();

@@ -5,7 +5,7 @@ use crate::notify::{Level, Toasts};
 use crate::theme::{control, icon_size, layout, space, Role};
 use crate::{Catalog, Theme};
 use super::{Button, Variant};
-use egui::{Align2, Rect, RichText, Sense, Vec2};
+use egui::{Align2, Rect, Sense, Vec2};
 
 const CARD_W: f32 = layout::TOAST_W;
 const ICON_W: f32 = icon_size::SM;
@@ -82,6 +82,9 @@ fn clock_id() -> egui::Id {
 const EXPIRY_SLACK: f64 = 0.02;
 /// Longest step of an unplanned frame (one that came before the asked wait).
 const MAX_STEP: f64 = 0.25;
+/// Rows a toast's message and its details take at most.
+pub const TEXT_ROWS: usize = 4;
+pub const DETAIL_ROWS: usize = 3;
 
 /// Life to take off the toasts for `elapsed` seconds since the last frame, when that frame
 /// asked to be woken after `asked` seconds: a frame later than that (a stall) counts only
@@ -184,23 +187,10 @@ pub fn show(
                                 ui.vertical(|ui| {
                                     // a choice toast leads with a title, its line explains it
                                     let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(crate::rtl::display(&text).into_owned())
-                                                .font(th.font(role))
-                                                .color(th.c("text.primary")),
-                                        )
-                                        .wrap(),
-                                    );
+                                    // a long error is cut to a few rows; the full text is on hover and on Copy
+                                    super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), TEXT_ROWS);
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
-                                        ui.add(
-                                            egui::Label::new(
-                                                RichText::new(crate::rtl::display(&d).into_owned())
-                                                    .font(th.font(Role::Caption))
-                                                    .color(th.c("text.secondary")),
-                                            )
-                                            .wrap(),
-                                        );
+                                        super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), DETAIL_ROWS);
                                     }
                                 });
                             });
@@ -495,6 +485,28 @@ mod tests {
 
     fn rect_of(ctx: &egui::Context, i: usize, which: &str) -> Option<egui::Rect> {
         ctx.data(|d| d.get_temp::<egui::Rect>(button_rect_id(i, which)))
+    }
+
+    #[test]
+    fn a_huge_error_is_a_card_of_a_few_rows_and_copies_whole() {
+        let ctx = crate::theme::headless_ctx();
+        let mut q = Toasts::default();
+        let long = "Import failed: unexpected token in a very long line of the source file ".repeat(60);
+        let det = "row 3: bad unit
+".repeat(80);
+        q.push_details(Level::Error, long.clone(), det.clone());
+        frames(&ctx, &mut q);
+        let h = stack_height_in(&ctx, 1, false);
+        let mut q2 = Toasts::default();
+        q2.push_details(Level::Error, "Import failed", "row 3: bad unit");
+        let ctx2 = crate::theme::headless_ctx();
+        frames(&ctx2, &mut q2);
+        let short = stack_height_in(&ctx2, 1, false);
+        assert!(h < short + 160.0, "card of {h} px for a huge error, short one {short}");
+        let r = rect_of(&ctx, 0, "copy").expect("Copy");
+        let (_, copied) = click(&ctx, &mut q, r.center());
+        assert_eq!(copied.unwrap(), format!("{long}
+{det}"));
     }
 
     #[test]
