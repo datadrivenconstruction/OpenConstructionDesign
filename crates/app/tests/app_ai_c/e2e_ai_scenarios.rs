@@ -233,6 +233,7 @@ const BUDGETS: &[(&str, u64, f64)] = &[
     ("gazebos_4_one_by_one", 400_000, 0.40),
     ("rural_toilet", 60_000, 0.20),
     ("audit_custom_rules", 30_000, 0.10),
+    ("house_from_plan_image", 30_000, 0.10),
 ];
 
 impl Metrics {
