@@ -363,3 +363,37 @@ fn generated_recipes_go_through_the_freeze_gate_unchanged() {
         assert_eq!(crate::ai::option_freeze::check_frozen(&fx.main, o.id), Ok(()));
     }
 }
+
+/// Options are compared on their whole diff: read in pages of a few rows, every option keeps the
+/// counts and the hash it has on one page, and options that differ only past the first page
+/// stay apart.
+#[test]
+fn options_compare_the_whole_diff_not_its_first_page() {
+    let gen = |tag: &str, page: usize| {
+        let fx = fixture(tag);
+        let (req, _) = Request::parse(&lhs4(3), fx.level).unwrap();
+        let head = fx.main.ai_option_head().unwrap();
+        let r = generate_paged(
+            &fx.main,
+            head,
+            &fx.base,
+            &out_dir(&fx),
+            &req,
+            ddc_gen::registry(),
+            Units::Metric,
+            &Fake::roomy(),
+            page,
+        )
+        .unwrap();
+        r.options
+            .iter()
+            .map(|o| (o.index, o.created, o.changed, o.deleted, o.diff_hash))
+            .collect::<Vec<_>>()
+    };
+    let whole = gen("page-all", DIFF_LIMIT);
+    assert_eq!(whole.len(), 4, "{whole:?}");
+    assert!(whole.iter().all(|o| o.1 > 2), "more created than a page holds: {whole:?}");
+    for page in [1, 2] {
+        assert_eq!(gen(&format!("page-{page}"), page), whole, "pages of {page} rows");
+    }
+}
