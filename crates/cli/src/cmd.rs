@@ -232,7 +232,7 @@ fn duplicate_out(jobs: &[Job]) -> Option<String> {
 
 /// `batch`: every job runs; a failure is recorded and the next job starts.
 pub fn batch(jobs_file: &Path, force: bool, json_out: bool, quiet: bool) -> (String, i32) {
-    let parsed = std::fs::read_to_string(jobs_file)
+    let parsed = crate::read_json_text(jobs_file)
         .map_err(|e| format!("{}: {e}", jobs_file.display()))
         .and_then(|t| parse_jobs(&t, jobs_file.parent().unwrap_or(Path::new(""))));
     let jobs = match parsed {

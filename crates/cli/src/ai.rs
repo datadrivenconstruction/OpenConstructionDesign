@@ -113,7 +113,7 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
 pub fn load_profile(which: &str) -> Result<Profile, String> {
     let path = std::path::Path::new(which);
     if path.is_file() {
-        let t = std::fs::read_to_string(path).map_err(|e| format!("{which}: {e}"))?;
+        let t = crate::read_json_text(path).map_err(|e| format!("{which}: {e}"))?;
         return serde_json::from_str(&t).map_err(|e| format!("{which}: not a connection: {e}"));
     }
     let dir = crate::ai_profile::data_dir()?;
