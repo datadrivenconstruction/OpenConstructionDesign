@@ -618,13 +618,13 @@ fn slab_hosts(
         }
         match plane {
             None => {
-                // a shaft that touches the thickness is removed from the full thickness (see slabs::slab_rows)
+                // a shaft that cuts the slab is removed from the full thickness (see slabs::slab_rows)
                 for m in &mut minus {
                     if let Minus::Prism(r, s0, s1) = m {
                         let shaft = shafts
                             .iter()
                             .any(|s| s.0 == r[0] && s.1 == *s0 && s.2 == *s1);
-                        if shaft && *s1 > top - t + 1e-9 && *s0 < top - 1e-9 {
+                        if shaft && crate::shafts::cuts_height("slab", (*s0, *s1), (top - t, top)) {
                             *s0 = top - t - 1.0;
                             *s1 = top + 1.0;
                         }
