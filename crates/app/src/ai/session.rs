@@ -220,6 +220,8 @@ pub enum ToWorker {
     SettleProposal {
         id: u32,
         to: ProposalState,
+        /// The live head the card holds for from now on; `None` keeps its base.
+        rebase: Option<u64>,
     },
     RejectProposal(u32),
     End,
@@ -1839,7 +1841,7 @@ impl Core {
                 self.publish();
             }
             ToWorker::TakeProposal(id) => self.take_proposal(id),
-            ToWorker::SettleProposal { id, to } => self.settle_proposal(id, to),
+            ToWorker::SettleProposal { id, to, rebase } => self.settle_proposal(id, to, rebase),
             ToWorker::RejectProposal(id) => self.reject_proposal(id),
             ToWorker::End => return false,
         }
@@ -2675,7 +2677,19 @@ impl UiSession {
             ddc_ops::Actor::Agent { name } => Some(name.clone()),
             _ => None,
         };
+        let fresh = !ed.model.plan_stale(base_head);
+        let was = ed.model.edit_state(&[]).ok();
         let run = self.run_proposal(ed, env, base_head);
+        // a failed run that was taken back left the content the card was previewed on; only its
+        // own rows are in the change journal, so the card holds for the head after them
+        let head = ed.model.change_head();
+        let rebase = (fresh
+            && run.is_err()
+            && head != base_head
+            && was.is_some()
+            && ed.model.edit_state(&[]).ok() == was
+            && !ed.model.plan_changes(base_head).all)
+            .then_some(head);
         let reload_error = run.as_ref().ok().and_then(|(_, e)| e.clone());
         let result = run.map(|(seq, _)| seq);
         if let Some(e) = &reload_error {
@@ -2705,7 +2719,7 @@ impl UiSession {
             ..AuditEntry::default()
         };
         audit_write(&ed.model, &e);
-        self.send(ToWorker::SettleProposal { id, to });
+        self.send(ToWorker::SettleProposal { id, to, rebase });
         self.events.push_back(UiEvent::ProposalApplied {
             id,
             result,
