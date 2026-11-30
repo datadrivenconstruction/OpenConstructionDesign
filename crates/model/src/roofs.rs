@@ -695,6 +695,29 @@ mod tests {
         assert!(m.add_roof(&bad).is_err());
     }
 
+    /// The level and the offset are in the geometry once: its heights, the drawn body and the
+    /// wall trimmed under it are all absolute.
+    #[test]
+    fn a_roof_on_a_raised_level_has_absolute_heights() {
+        let (mut m, _, st) = setup();
+        let l = m.add_level("Up", 6.0).unwrap();
+        let spec = RoofSpec {
+            level: l,
+            slab_type: st,
+            offset: 0.5,
+            overhang: 0.0,
+            fascia: 0.0,
+            kind: RoofKind::Footprint { ring: rect(), slopes: vec![Some(30.0); 4], mansard: None },
+        };
+        let id = m.add_roof(&spec).unwrap();
+        let g = m.roof_geometry(id).unwrap();
+        near(g.top_at(v2(5.0, 1e-9)).unwrap(), 6.5, "eave");
+        let top = 6.5 + 3.0 * 30f64.to_radians().tan();
+        near(g.top_at(v2(5.0, 3.0)).unwrap(), top, "ridge");
+        let hi = m.roof_mesh(id).unwrap().positions.iter().map(|p| p.z).fold(f64::MIN, f64::max);
+        assert!((hi - top).abs() < 1e-5, "the drawn body reaches {hi}, the ridge is at {top}");
+    }
+
     #[test]
     fn gable_wall_attaches_to_roof_underside() {
         let (mut m, l, st) = setup();
