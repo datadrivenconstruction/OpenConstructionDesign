@@ -59,7 +59,17 @@ fn clean(m: &str) -> String {
             .trim(),
         _ => m.trim(),
     };
-    m.replace("Lua ", "").replace("runtime error: ", "")
+    let m = m.replace("Lua ", "").replace("runtime error: ", "");
+    // conversion messages carry the indentation of their source text
+    m.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Argument number and function of "bad argument #2 to 'extrude': ...".
+fn bad_arg(m: &str) -> Option<(usize, String)> {
+    let r = m.strip_prefix("bad argument #")?;
+    let n: usize = r[..r.find(' ')?].parse().ok()?;
+    let f = quoted(r)?;
+    (!f.is_empty()).then(|| (n, f.to_string()))
 }
 
 /// Name of the first native function in a traceback: `[C]: in function 'extrude'`.
@@ -88,6 +98,16 @@ fn column(src: &str, line: u32, msg: &str) -> u32 {
         text.find(needle)
             .map(|i| text[..i].chars().count() as u32 + 1)
     };
+    let op = |ops: &[&str]| ops.iter().filter_map(|o| at(o)).min();
+    let by_op = if msg.contains("concatenate") {
+        op(&[".."])
+    } else if msg.contains("arithmetic") {
+        op(&[" + ", " - ", " * ", " / ", " % ", " ^ "]).map(|c| c + 1)
+    } else if msg.contains("compare") {
+        op(&[" < ", " > ", " <= ", " >= "]).map(|c| c + 1)
+    } else {
+        None
+    };
     if msg.contains("near <eof>") || msg.contains("near '<eof>'") {
         return text.chars().count() as u32 + 1;
     }
@@ -108,6 +128,7 @@ fn column(src: &str, line: u32, msg: &str) -> u32 {
     cands
         .iter()
         .find_map(|c| at(c))
+        .or(by_op)
         .unwrap_or_else(|| text.chars().take_while(|c| c.is_whitespace()).count() as u32 + 1)
 }
 
@@ -214,6 +235,13 @@ fn hint_for(kind: ErrorKind, msg: &str) -> String {
     if msg.starts_with("constrain") {
         return "move the part ends onto the node, or fix the value of the constraint".into();
     }
+    if msg.contains("bad argument") && msg.contains("expected") {
+        // the message already lists the accepted forms: do not say it twice
+        return match bad_arg(msg) {
+            Some((n, f)) => format!("argument {n} of `{f}` has the wrong kind of value: use one of the forms listed"),
+            None => "an argument has the wrong kind of value: use one of the forms listed".into(),
+        };
+    }
     if msg.contains("bad argument") || msg.contains("error converting") {
         return "check the arguments: points are vec3(x, y, z), lengths numbers in metres, \
                 profiles from profile.*, forms from extrude/sweep/revolve/loft"
@@ -246,12 +274,12 @@ pub(crate) fn map_error(e: &mlua::Error, src: &str, last_line: u32) -> ScriptErr
     let col = column(src, line, &message);
     let hint = hint_for(kind, &message);
     ScriptError {
-        log: vec![],
         kind,
         line,
         col,
         message,
         hint,
+        log: vec![],
     }
 }
 
@@ -267,5 +295,59 @@ mod tests {
         assert_eq!(column(src, 2, "bad argument #1 to 'extrude': x"), 13);
         assert_eq!(line_in("script:12: oops"), Some(12));
         assert_eq!(clean("script:12: oops\nstack traceback:\n..."), "oops");
+    }
+}
+
+/// Globals present before the standard library is installed.
+pub(crate) fn global_names(lua: &mlua::Lua) -> std::collections::HashSet<String> {
+    lua.globals()
+        .pairs::<String, mlua::Value>()
+        .filter_map(|p| p.ok().map(|(k, _)| k))
+        .collect()
+}
+
+/// A callback that is called from Rust has no name for the interpreter, so a refused argument
+/// reads "bad argument #1 to ''". Wrap each function the library adds and put its name in.
+pub(crate) fn name_functions(lua: &mlua::Lua, known: &std::collections::HashSet<String>) -> mlua::Result<()> {
+    use mlua::Value;
+    let g = lua.globals();
+    let all: Vec<(String, Value)> = g.pairs::<String, Value>().filter_map(Result::ok).collect();
+    for (k, v) in all {
+        if known.contains(&k) {
+            continue;
+        }
+        match v {
+            Value::Function(f) => g.raw_set(k.as_str(), named_fn(lua, f, k.clone())?)?,
+            Value::Table(t) => {
+                let items: Vec<(String, Value)> = t.pairs::<String, Value>().filter_map(Result::ok).collect();
+                for (n, item) in items {
+                    if let Value::Function(f) = item {
+                        t.raw_set(n.as_str(), named_fn(lua, f, format!("{k}.{n}"))?)?;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn named_fn(lua: &mlua::Lua, f: mlua::Function, name: String) -> mlua::Result<mlua::Function> {
+    lua.create_function(move |_, args: mlua::MultiValue| {
+        f.call::<mlua::MultiValue>(args).map_err(|e| with_name(e, &name))
+    })
+}
+
+fn with_name(e: mlua::Error, name: &str) -> mlua::Error {
+    use mlua::Error as E;
+    match e {
+        E::CallbackError { traceback, cause } => E::CallbackError {
+            traceback,
+            cause: std::sync::Arc::new(with_name((*cause).clone(), name)),
+        },
+        E::BadArgument { to, pos, name: arg, cause } if to.as_deref().unwrap_or("").is_empty() => {
+            E::BadArgument { to: Some(name.to_string()), pos, name: arg, cause }
+        }
+        other => other,
     }
 }

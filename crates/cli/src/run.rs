@@ -39,10 +39,11 @@ fn kind_name(k: ErrorKind) -> &'static str {
     }
 }
 
-/// Limit errors have no source position and one CLI-worded hint; other errors keep file, line and column.
+/// Limit errors have no source position and one CLI-worded hint; other errors keep line and column.
 fn limit_text(mut e: ScriptError, file: &Path) -> (String, ScriptError) {
     if !matches!(e.kind, ErrorKind::Limit(_)) {
-        return (format!("script error at {}", e.in_file(&file.display().to_string())), e);
+        let text = format!("script error at {}", e.in_file(&file.display().to_string()));
+        return (text, e);
     }
     if e.hint.contains("allow many") {
         e.hint = "fewer parts (coarser division), or add --allow-many to raise the limit".into();
@@ -210,7 +211,13 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
             o.steps.push(Step::pass("apply", t, None, r.loss));
         }
         Ok(Err(e)) => {
-            o.steps.push(Step::fail("apply", t, format!("rejected: {e}")));
+            // the op index is the script's: say which line made it
+            let at = e
+                .op
+                .and_then(|i| run.line_of_op(i as usize))
+                .map(|l| format!(" (made by {}, line {l})", a.script.display()))
+                .unwrap_or_default();
+            o.steps.push(Step::fail("apply", t, format!("rejected: {e}{at}")));
             return o;
         }
         Err(e) => {

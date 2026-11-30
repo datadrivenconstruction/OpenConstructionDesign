@@ -1045,3 +1045,52 @@ fn step_is_at_most_five_times_the_ifc_of_a_model_of_repeated_members() {
     let got: f64 = doc.parts.iter().map(|p| ddc_io::exact::volume(&p.body).unwrap()).sum();
     assert!((got - vol).abs() <= 1e-6 * vol, "{got} vs {vol}");
 }
+
+#[test]
+fn run_error_keeps_prints_and_names_the_file() {
+    let d = tmp("run_err_log");
+    let (proj, _) = fixture(&d);
+    let sc = script(&d, "print('before')\nlocal f = extrude(1, 2, 3)\n");
+    let out = d.join("new.ddc");
+    let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--json"]);
+    assert_eq!(o.status.code(), Some(2));
+    let v = json(&o);
+    assert_eq!(v["log"][0], "before", "{v}");
+    assert!(v["script_error"]["file"].as_str().unwrap().ends_with("s.lua"), "{v}");
+    assert!(v["script_error"]["message"].as_str().unwrap().contains("to 'extrude'"), "{v}");
+    let steps = v["steps"].to_string();
+    assert!(steps.contains("s.lua, line 2"), "{steps}");
+}
+
+#[test]
+fn run_rejected_by_the_model_names_the_script_line_in_words() {
+    let d = tmp("run_reject");
+    let (proj, _) = fixture(&d);
+    let sc = script(
+        &d,
+        "local ok = profile.rect(0.2, 0.2)\npart('a', extrude(ok, vec3(0, 0, 0), vec3(2, 0, 0)))\n\
+         local flat = {{0, 0}, {1, 0}, {2, 0}}\npart('b', extrude(flat, vec3(0, 1, 0), vec3(2, 1, 0)))\n",
+    );
+    let out = d.join("new.ddc");
+    let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--json"]);
+    assert_eq!(o.status.code(), Some(2), "{}", String::from_utf8_lossy(&o.stdout));
+    let steps = json(&o)["steps"].to_string();
+    assert!(steps.contains("line 4"), "{steps}");
+    assert!(steps.contains("no area") && !steps.contains("ZeroArea"), "{steps}");
+}
+
+#[test]
+fn run_reads_a_script_saved_with_a_bom_or_as_utf16() {
+    let d = tmp("run_bom");
+    let (proj, _) = fixture(&d);
+    let utf8: Vec<u8> = [0xEF, 0xBB, 0xBF].into_iter().chain(GOOD.bytes()).collect();
+    let utf16: Vec<u8> = [0xFF, 0xFE].into_iter().chain(GOOD.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+    for (name, bytes) in [("bom.lua", utf8), ("u16.lua", utf16)] {
+        let sc = d.join(name);
+        std::fs::write(&sc, bytes).unwrap();
+        let out = d.join(format!("{name}.ddc"));
+        let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--json"]);
+        assert_eq!(o.status.code(), Some(0), "{name}: {}", String::from_utf8_lossy(&o.stdout));
+        assert_eq!(json(&o)["created"], 2);
+    }
+}

@@ -51,7 +51,9 @@ fn level_of(ed: &crate::editor::Editor) -> Result<Ref, String> {
 }
 
 fn script_err(e: ScriptError) -> String {
-    format!("script error at {e}")
+    let printed: String = e.log.iter().map(|l| format!("
+print: {l}")).collect();
+    format!("script error at {e}{printed}")
 }
 
 /// Runs `script` against the model of `ed` with `params`.

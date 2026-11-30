@@ -168,6 +168,8 @@ pub struct ScriptRun {
     /// Constraints the script declared; all held, or the run failed.
     pub constraints: usize,
     pub log: Vec<String>,
+    /// Script line that made each op, in op order.
+    pub op_lines: Vec<u32>,
     /// Hex SHA-256 of the ops and the part keys.
     pub hash: String,
     pub stats: Stats,
@@ -212,6 +214,13 @@ impl fmt::Display for ScriptError {
     }
 }
 
+impl ScriptRun {
+    /// The script line that made op `op` (index in the envelope's one group), for an apply error.
+    pub fn line_of_op(&self, op: usize) -> Option<u32> {
+        self.op_lines.get(op).copied().filter(|l| *l > 0)
+    }
+}
+
 impl ScriptError {
     /// The error as a line of a log: the file first, then where in it and what to change.
     pub fn in_file(&self, file: &str) -> String {
@@ -240,12 +249,12 @@ impl GeoScript for Sandbox {
     #[cfg(not(feature = "lua"))]
     fn run(&self, _script: &str, _opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
         Err(ScriptError {
-            log: vec![],
             kind: ErrorKind::Runtime,
             line: 0,
             col: 0,
             message: "scripts run in the desktop editor only".into(),
             hint: "open the project in the desktop editor".into(),
+            log: vec![],
         })
     }
 
