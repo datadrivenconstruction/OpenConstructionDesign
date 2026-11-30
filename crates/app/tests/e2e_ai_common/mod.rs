@@ -121,6 +121,29 @@ pub fn tool_results(p: &ScriptedProvider) -> Vec<(String, bool)> {
         .collect()
 }
 
+/// What keeps Apply off: the blocks first, what the plan deletes by table, the state of the wait.
+pub fn why_not(s: &UiSession, plan: &PlanView) -> String {
+    let blocks: Vec<_> = plan
+        .issues
+        .iter()
+        .chain(&plan.main_issues)
+        .filter(|i| i.level == ddc_app::ai::validate::IssueLevel::Block)
+        .map(|i| (i.text_key, i.args.clone()))
+        .collect();
+    let mut gone = std::collections::BTreeMap::<&str, usize>::new();
+    for d in plan.diff.iter().filter(|d| d.kind == ddc_model::RowKind::Deleted) {
+        *gone.entry(d.key.0.as_str()).or_default() += 1;
+    }
+    let items: Vec<_> = plan.items.iter().map(|i| (i.id, i.checked, i.conflict.clone())).collect();
+    format!(
+        "{blocks:?}, deletes {gone:?}, items {items:?}, {} steps, unreviewed {:?}, redraft {}, {}",
+        plan.compiled.steps.len(),
+        plan.unreviewed,
+        s.redraft().is_some(),
+        s.idle_report()
+    )
+}
+
 /// The core of every scenario: the preview is what Apply did, in one undo step, undone exactly.
 pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     // the person looks at an agent's items, and at a revised draft ("Got it"), before Apply
@@ -144,7 +167,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
         assert!(s.wait_idle(ed, WAIT));
     }
     let plan = plan_of(s);
-    assert!(s.can_apply(), "cannot apply: {:?}", plan.issues);
+    assert!(s.can_apply(), "cannot apply: {}", why_not(s, &plan));
     let before = live_hash(&ed.model);
     let before_rows = dump_except(&ed.model, NOT_MODEL);
     let head = ed.model.change_head();
