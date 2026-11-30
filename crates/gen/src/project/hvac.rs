@@ -2567,6 +2567,8 @@ fn design(
         }
     }
     for s in [1, 0] {
+        // reads the air and width of every want of the system: kept until a branch takes another in
+        let mut end_kept: Option<f64> = None;
         for k in 0..cx.floors.len() {
             let mut order: Vec<usize> = (0..wants.len())
                 .filter(|&i| wants[i].floor == k && wants[i].sys == s && !gone[i])
@@ -2622,11 +2624,13 @@ fn design(
             // a main end is an elbow and reducer into the last drop: that may take more; the
             // main has stepped down to that branch's own air by then
             let main = main_widest(&dn, lq, h_max);
-            let end = wants
-                .iter()
-                .filter(|w| w.sys == s)
-                .map(|w| dn.drop_bend * w.d + mep::transition_length(&svc::duct_section(main_size(&dn, w.q, h_max)), &svc::duct_section((w.d, 0.0))))
-                .fold(0.0, f64::max);
+            let end = *end_kept.get_or_insert_with(|| {
+                wants
+                    .iter()
+                    .filter(|w| w.sys == s)
+                    .map(|w| dn.drop_bend * w.d + mep::transition_length(&svc::duct_section(main_size(&dn, w.q, h_max)), &svc::duct_section((w.d, 0.0))))
+                    .fold(0.0, f64::max)
+            });
             let floor = tee_leg(main) + tee_leg(main).max(end) + dn.margin;
             let lost = place(&wants, &order, &mut taps, sp, floor, &blocked);
             // a room behind another in the same window with no tap of its own: the near
@@ -2659,6 +2663,7 @@ fn design(
                 h.q = q;
                 h.y = drops[0].y;
                 h.drops = drops;
+                end_kept = None;
                 taps[ti].q = q;
                 gone[i] = true;
             }
@@ -2719,7 +2724,18 @@ fn design(
                 && w.drops.iter().zip(&qs).all(|(d, &q)| round(&dn, q, dn.v_branch).max(term_for(small, q).neck_d) <= d.d + 1e-9)
         };
         // each branch's largest factor that keeps its sizes
-        let top: Vec<f64> = live.iter().map(|&i| (0..=100).rev().map(|k| 1.0 + f64::from(k) / 100.0).find(|&f| fits(&wants[i], f)).unwrap_or(1.0)).collect();
+        // (the same terminal stands on many storeys: kept by all that `fits` reads of a want,
+        // the system, the rules and `dn` being those of this design)
+        let mut kept: std::collections::HashMap<Vec<u64>, f64> = Default::default();
+        let top: Vec<f64> = live
+            .iter()
+            .map(|&i| {
+                let w = &wants[i];
+                let key = std::iter::once(w.d).chain(w.drops.iter().flat_map(|d| [d.q, d.d])).map(f64::to_bits).collect();
+                let largest = || (0..=100).rev().map(|k| 1.0 + f64::from(k) / 100.0).find(|&f| fits(w, f)).unwrap_or(1.0);
+                *kept.entry(key).or_insert_with(largest)
+            })
+            .collect();
         let gain = |f: f64| live.iter().zip(&top).map(|(&i, &t)| scaled(&wants[i], f.min(t)).iter().sum::<f64>()).sum::<f64>();
         let fixed: f64 = tot[small] - live.iter().map(|&i| air(&wants[i])).sum::<f64>();
         let want = tot[1 - small] - fixed;
