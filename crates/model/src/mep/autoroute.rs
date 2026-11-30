@@ -1345,6 +1345,7 @@ impl MepBuild {
         };
         self.systems.extend(o.systems);
         self.runs.extend(o.runs.into_iter().map(|(r, s)| (map(r), s)));
+        self.moved.extend(o.moved.into_iter().map(|(i, r, s)| (i, map(r), s)));
         self.links
             .extend(o.links.into_iter().map(|(c, k, r)| (c, k, map(r))));
         self.sleeves.extend(o.sleeves);

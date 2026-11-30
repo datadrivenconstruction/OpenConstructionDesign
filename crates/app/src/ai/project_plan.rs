@@ -26,6 +26,7 @@ use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod dc_plan;
+mod run_match;
 mod timber_plan;
 
 /// `prop.kind` of the stored projects.
@@ -586,6 +587,8 @@ struct Sync {
     recs: BTreeMap<u32, Rec>,
     /// Slots created or changed now: their rows are hashed at the end.
     fresh: BTreeSet<u32>,
+    /// The networks as the revision found them.
+    before: run_match::Before,
     roles: BTreeMap<u32, WallRole>,
     /// Type, mark, swing and ratings of every opening slot the builder asks for.
     opens: BTreeMap<u32, ddc_gen::GOpeningType>,
@@ -1644,8 +1647,8 @@ fn mech_wants(
 
 /// The air ducts as one network build after every terminal and unit exists: systems by
 /// name, runs and connector links. With the mechanical design the runs take its sizes and are
-/// cut at the VAV boxes, whose ports join them. Kept as they are while nothing they depend on
-/// changed; otherwise the stored runs are replaced, except runs changed by hand since.
+/// cut at the VAV boxes, whose ports join them. A run stays while its plan does, moves in place
+/// when only its course changed, and is replaced otherwise, except runs changed by hand since.
 fn sync_ducts(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -1730,9 +1733,23 @@ fn sync_ducts(
         spec.bend = *bend;
         runs.push((SysRef::New(*sys), spec));
     }
-    // a run is kept, with its id, when the planned run is the stored one (level, system, section,
-    // points); only runs that changed are deleted, and only new ones are built
-    let keys: Vec<u64> = runs.iter().map(|r| fnv(&format!("{r:?}"))).collect();
+    let mut build = MepBuild {
+        systems: std::iter::once(&h.names)
+            .chain(&h.nets)
+            .enumerate()
+            // with a dedicated unit the general extract is the return air, the dedicated one is exhausted
+            .flat_map(|(i, n)| {
+                let out = if i == 0 && !h.nets.is_empty() { SystemKind::ReturnAir } else { SystemKind::ExhaustAir };
+                [(n.0.clone(), SystemKind::SupplyAir), (n.1.clone(), out)]
+            })
+            .collect(),
+        runs,
+        links,
+        ..MepBuild::default()
+    };
+    // a run keeps its id when the planned run is the stored one, the same or moved; only runs
+    // that went are deleted, and only new ones are built
+    let keys: Vec<u64> = build.runs.iter().map(|r| fnv(&format!("{r:?}"))).collect();
     let range = slots::DUCTS..slots::DUCTS + slots::DUCTS_MAX;
     let prev: Vec<(u32, Rec)> = sy
         .prev
@@ -1740,18 +1757,11 @@ fn sync_ducts(
         .range(range.clone())
         .map(|(r, x)| (*r, x.clone()))
         .collect();
-    let mut open = vec![true; keys.len()];
-    let mut gone = vec![];
-    for (rel, r) in prev {
-        let same = row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
-        match (0..keys.len()).find(|&i| same && open[i] && keys[i] == r.intent) {
-            Some(i) => {
-                open[i] = false;
-                sy.recs.insert(rel, r);
-            }
-            None => gone.push((rel, r)),
-        }
-    }
+    let got = run_match::match_runs(cx, sy, &prev, &build, &keys)?;
+    let moved = run_match::keep_runs(cx, sy, &prev, &got, &build, &keys);
+    let stay: BTreeSet<usize> = got.iter().flatten().copied().collect();
+    let gone: Vec<(u32, Rec)> =
+        prev.into_iter().enumerate().filter(|(k, _)| !stay.contains(k)).map(|(_, x)| x).collect();
     let old_comps: BTreeSet<i64> = sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
     for (rel, r) in gone {
         match row_hash(&cx.ed.model, &r.table, r.id)? {
@@ -1764,26 +1774,14 @@ fn sync_ducts(
             Some(_) => delete(cx, out, &r)?,
         }
     }
-    let new_runs: Vec<usize> = (0..keys.len()).filter(|&i| open[i]).collect();
-    if new_runs.is_empty() {
+    let new_runs: Vec<usize> = (0..keys.len()).filter(|&i| got[i].is_none()).collect();
+    if new_runs.is_empty() && moved.is_empty() {
         return Ok(());
     }
     // components that stood before keep the links they have
-    links.retain(|l| !old_comps.contains(&l.0));
-    let build = MepBuild {
-        systems: std::iter::once(&h.names)
-            .chain(&h.nets)
-            .enumerate()
-            // with a dedicated unit the general extract is the return air, the dedicated one is exhausted
-            .flat_map(|(i, n)| {
-                let out = if i == 0 && !h.nets.is_empty() { SystemKind::ReturnAir } else { SystemKind::ExhaustAir };
-                [(n.0.clone(), SystemKind::SupplyAir), (n.1.clone(), out)]
-            })
-            .collect(),
-        runs: new_runs.iter().map(|&i| runs[i].clone()).collect(),
-        links,
-        ..MepBuild::default()
-    };
+    build.links.retain(|l| !old_comps.contains(&l.0));
+    build.runs = new_runs.iter().map(|&i| build.runs[i].clone()).collect();
+    build.moved = moved;
     // the links read the terminals' placement: settle the quantities the item holds back
     cx.ed.model.settle_derived()?;
     cx.ed.model.hold_derived();
@@ -2004,7 +2002,8 @@ fn sync_mech_pipes(
 }
 
 /// One network build kept as it is while its input and the rows it wrote are unchanged;
-/// otherwise the stored runs and circuits are replaced, except those changed by hand since.
+/// otherwise a run that only moved is moved in place and the rest is replaced, except those
+/// changed by hand since.
 /// Runs are recorded from slot `at[0]`, circuits from `at[1]`.
 fn sync_mep(
     cx: &mut CompileCx<'_>,
@@ -2024,8 +2023,8 @@ fn sync_mep(
     if nruns > max as usize || ncirc > slots::CIRCUITS_MAX as usize {
         return Err("the services are larger than their slot blocks".into());
     }
-    // a run or circuit is kept, with its id, when the planned one is the stored one; only what
-    // changed is deleted and only what is new is built
+    // a run keeps its id when the planned one is the stored one, the same or moved, a circuit
+    // when it is the same; only what went is deleted and only what is new is built
     let run_keys: Vec<u64> = build.runs.iter().map(|r| fnv(&format!("{r:?}"))).collect();
     let circ_keys: Vec<u64> = build.circuits.iter().map(|c| fnv(&format!("{c:?}"))).collect();
     // only the electrical build owns circuit slots
@@ -2042,14 +2041,22 @@ fn sync_mep(
         .chain(sy.prev.recs.range(circuit_slots.clone()))
         .map(|(r, x)| (*r, x.clone()))
         .collect();
-    let (mut open_runs, mut open_circs) = (vec![true; nruns], vec![true; ncirc]);
+    let got = run_match::match_runs(cx, sy, &prev, &build, &run_keys)?;
+    let moved = run_match::keep_runs(cx, sy, &prev, &got, &build, &run_keys);
+    let stay: BTreeSet<usize> = got.iter().flatten().copied().collect();
+    let mut open_circs = vec![true; ncirc];
     let mut gone = vec![];
-    for (rel, r) in prev {
+    for (k, (rel, r)) in prev.into_iter().enumerate() {
+        if r.table == "mep_run" {
+            if !stay.contains(&k) {
+                gone.push((rel, r));
+            }
+            continue;
+        }
         let same = row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
-        let (keys, open) = if r.table == "mep_run" { (&run_keys, &mut open_runs) } else { (&circ_keys, &mut open_circs) };
-        match (0..keys.len()).find(|&i| same && open[i] && keys[i] == r.intent) {
+        match (0..ncirc).find(|&i| same && open_circs[i] && circ_keys[i] == r.intent) {
             Some(i) => {
-                open[i] = false;
+                open_circs[i] = false;
                 sy.recs.insert(rel, r);
             }
             None => gone.push((rel, r)),
@@ -2068,9 +2075,9 @@ fn sync_mep(
             Some(_) => delete(cx, out, &r)?,
         }
     }
-    let new_runs: Vec<usize> = (0..nruns).filter(|&i| open_runs[i]).collect();
+    let new_runs: Vec<usize> = (0..nruns).filter(|&i| got[i].is_none()).collect();
     let new_circs: Vec<usize> = (0..ncirc).filter(|&i| open_circs[i]).collect();
-    if new_runs.is_empty() && new_circs.is_empty() {
+    if new_runs.is_empty() && moved.is_empty() && new_circs.is_empty() {
         return Ok(());
     }
     // components that stood before keep the links they have
@@ -2078,6 +2085,7 @@ fn sync_mep(
     let part = ddc_model::MepBuild {
         systems: build.systems.clone(),
         runs: new_runs.iter().map(|&i| build.runs[i].clone()).collect(),
+        moved,
         links: build.links.iter().filter(|l| !old_comps.contains(&l.0)).cloned().collect(),
         sleeves: build.sleeves.clone(),
         holes: build.holes.clone(),
@@ -2287,9 +2295,11 @@ pub fn compile(
         .map(|a| a.iter().filter_map(J::as_i64).collect())
         .unwrap_or_default();
     let params_changed = prev.head["input"]["params"] != op.input["params"];
+    let before = run_match::capture(cx, &prev.recs)?;
     let mut sy = Sync {
         slot0: op.slot0,
         prev,
+        before,
         recs: BTreeMap::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),

@@ -26,6 +26,8 @@ pub struct MepBuild {
     pub systems: Vec<(String, SystemKind)>,
     /// Runs; their `system` field is replaced by the reference.
     pub runs: Vec<(SysRef, RunSpec)>,
+    /// Runs already in the model that take a new course, with their ids.
+    pub moved: Vec<(i64, SysRef, RunSpec)>,
     /// Component connectors joined to a system: (component, connector, system).
     pub links: Vec<(i64, String, SysRef)>,
     /// Voids cut in walls where runs cross them.
@@ -63,14 +65,15 @@ impl Built {
 
 impl MepBuild {
     pub fn is_empty(&self) -> bool {
-        self.runs.is_empty() && self.links.is_empty() && self.circuits.is_empty()
+        self.runs.is_empty() && self.moved.is_empty() && self.links.is_empty() && self.circuits.is_empty()
     }
 }
 
 impl Model {
     /// Writes a planned network: one undo step.
     pub fn mep_build(&mut self, b: &MepBuild) -> Result<Built, Error> {
-        if b.runs.iter().any(|(r, _)| matches!(r, SysRef::New(i) if *i >= b.systems.len())) {
+        let mut refs = b.runs.iter().map(|r| r.0).chain(b.moved.iter().map(|r| r.1));
+        if refs.any(|r| matches!(r, SysRef::New(i) if i >= b.systems.len())) {
             return invalid("mep build: system reference out of range");
         }
         self.mep_group("mep_build", |m| {
@@ -100,6 +103,7 @@ impl Model {
             }
             let was: Vec<(i64, bool)> = {
                 let mut t: Vec<i64> = b.runs.iter().map(|(r, _)| id_of(*r)).collect();
+                t.extend(b.moved.iter().map(|r| id_of(r.1)));
                 t.extend(b.links.iter().map(|l| id_of(l.2)));
                 t.sort_unstable();
                 t.dedup();
@@ -114,21 +118,19 @@ impl Model {
                     })
                     .collect()
             };
-            let specs: Vec<RunSpec> = b
-                .runs
-                .iter()
-                .map(|(r, s)| {
-                    // a planned run from any producer: a leg too short for its elbows gives
-                    // its corner to the next leg instead of failing the build
-                    let mut s = RunSpec {
-                        system: id_of(*r),
-                        ..s.clone()
-                    };
-                    s.fit_bends();
-                    s
-                })
-                .collect();
-            for s in &specs {
+            let planned = |r: SysRef, s: &RunSpec| {
+                // a planned run from any producer: a leg too short for its elbows gives
+                // its corner to the next leg instead of failing the build
+                let mut s = RunSpec {
+                    system: id_of(r),
+                    ..s.clone()
+                };
+                s.fit_bends();
+                s
+            };
+            let specs: Vec<RunSpec> = b.runs.iter().map(|(r, s)| planned(*r, s)).collect();
+            let moved: Vec<(i64, RunSpec)> = b.moved.iter().map(|(id, r, s)| (*id, planned(*r, s))).collect();
+            for s in specs.iter().chain(moved.iter().map(|m| &m.1)) {
                 check_spec(&m.db, s)?;
             }
             let links: Vec<(i64, String, i64)> = b
@@ -147,6 +149,12 @@ impl Model {
             let (runs, cids) = m.op("mep_build_runs", |db| {
                 let mut inv = Inv::default();
                 let mut runs = vec![];
+                for (id, s) in &moved {
+                    super::read_run(db, *id)?;
+                    inv = Inv::default().restore(db, "mep_run", "id", *id)?.then(inv);
+                    // REPLACE in place, no DELETE: the delete trigger would drop what hangs on the run
+                    write_run(db, s, Some(*id))?;
+                }
                 for s in &specs {
                     let id = write_run(db, s, None)?;
                     inv = inv.then(Inv::default().delete("mep_run", "id", id));
