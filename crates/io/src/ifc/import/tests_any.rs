@@ -2947,3 +2947,25 @@ fn member_class_follows_class_and_axis() {
         }
     }
 }
+
+#[test]
+fn classes_without_a_native_category_are_counted_per_class() {
+    let mut b = B::new();
+    for (class, n) in [("IFCPILE", 2), ("IFCCHIMNEY", 1), ("IFCSHADINGDEVICE", 3)] {
+        for k in 0..n {
+            let t = b.tri_cube();
+            b.body(class, "x", [k as f64 * 2.0, 0.0, 0.0], &[t], ",$,$");
+        }
+    }
+    let p = plan_of(&b.finish("IFC4"));
+    assert_eq!(p.meshes.len(), 6, "{:?}", p.report);
+    for (class, n) in [("IFCPILE", 2), ("IFCCHIMNEY", 1), ("IFCSHADINGDEVICE", 3)] {
+        assert_eq!(
+            p.report.as_mesh.get(&format!("{class}: no native category")),
+            Some(&n),
+            "{:?}",
+            p.report.as_mesh
+        );
+    }
+    assert_eq!(p.report.not_native().len(), 3);
+}

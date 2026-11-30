@@ -2124,6 +2124,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             }
             continue;
         }
+        let mut listed = false;
         match type_fams.instance(&mut rd, e, ty, typed.get(&id).copied()) {
             Some(Ok(t)) => {
                 let level = level_for(&mut pl, storey_of(id), t.at[2]);
@@ -2146,6 +2147,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             }
             Some(Err(why)) => {
                 *pl.report.as_mesh.entry(format!("{ty}: {why}")).or_default() += 1;
+                listed = true;
             }
             None => {}
         }
@@ -2169,7 +2171,9 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                         _ => None,
                     }
                 });
-                if let Some(w) = why {
+                // every class without a native category is counted too, never a silent mesh
+                let w = why.or((!listed).then_some("no native category"));
+                if let Some(w) = w {
                     *pl.report.as_mesh.entry(format!("{ty}: {w}")).or_default() += 1;
                 }
                 let name = [2usize, 4]
