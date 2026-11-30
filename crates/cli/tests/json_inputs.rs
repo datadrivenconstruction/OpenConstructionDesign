@@ -88,3 +88,28 @@ fn a_file_that_is_not_text_is_refused_with_a_reason() {
     assert_eq!(o.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&o.stdout).contains("UTF-8"));
 }
+
+#[test]
+fn help_says_where_batch_paths_start() {
+    let d = tmp("help");
+    let o = ddc_in(&d, &["--help"]);
+    let t = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
+    assert!(t.contains("folder of jobs.json, not from the"), "{t}");
+}
+
+#[test]
+fn batch_paths_start_at_the_jobs_folder_from_any_cwd() {
+    let d = tmp("cwd");
+    let other = tmp("cwd_other");
+    let _ = project(&d);
+    let jf = d.join("jobs.json");
+    std::fs::write(
+        &jf,
+        r#"{"jobs":[{"file":"p.ddc","export":[{"format":"csv","out":"o.csv"}]}]}"#,
+    )
+    .unwrap();
+    let o = ddc_in(&other, &["batch", s(&jf), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    assert!(d.join("o.csv").exists());
+    assert!(!other.join("o.csv").exists());
+}
