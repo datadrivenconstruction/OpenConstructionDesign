@@ -9,6 +9,5 @@
  "ai.issue.material_suggest": "Nessun materiale chiamato \"{0}\" nel progetto: Applica ne aggiungerebbe uno nuovo. Intendevi \"{1}\"?",
  "ai.issue.conflict": "Questa voce non può essere eseguita: {0}",
  "ai.issue.too_large": "{0} elementi cambierebbero, oltre il limite di {1}. Serve l'autorizzazione",
- "ai.issue.truncated": "L'elenco delle modifiche si è fermato a {0} righe: il piano è più grande di quanto la scheda possa mostrare. Serve l'autorizzazione",
  "ai.issue.replan_failed": "Il piano non è stato ricalcolato. Viene preso una nuova copia del modello"
 }

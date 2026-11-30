@@ -27,6 +27,8 @@ pub struct Shown<'a> {
     /// The card stopped at `limit` rows: the applied delta is compared up to the same limit.
     pub truncated: bool,
     pub limit: usize,
+    /// Every changed row of the card, past `limit` too.
+    pub scan: ddc_model::DiffScan,
 }
 
 /// The first way the written step differs from the card.
@@ -46,6 +48,8 @@ pub enum Divergence {
     Value { key: ElKey, col: String },
     /// One side stopped at the row limit, the other did not.
     Truncated,
+    /// The rows past the first `shown` of the card differ in number or content.
+    Beyond { shown: usize },
     /// The written step could not be read back: nothing proves it right.
     Unreadable(String),
     /// The draft's base copy is gone: nothing to measure Apply against, so it is not written.
@@ -90,6 +94,9 @@ impl Divergence {
                 t("apply_verify.diff.value", &[("what", &what(key)), ("col", col)])
             }
             Divergence::Truncated => t("apply_verify.diff.truncated", &[]),
+            Divergence::Beyond { shown } => {
+                t("apply_verify.diff.beyond", &[("n", &shown.to_string())])
+            }
             Divergence::Unreadable(e) => t("apply_verify.diff.unreadable", &[("e", e)]),
             Divergence::NoBase => return t("apply_verify.no_base", &[]),
         };
@@ -161,22 +168,26 @@ pub fn applied_delta(
     base: &Path,
     since: u64,
     limit: usize,
-) -> Result<(Vec<ElemDiff>, bool), ddc_model::Error> {
+) -> Result<(Vec<ElemDiff>, bool, ddc_model::DiffScan), ddc_model::Error> {
     let touched = m.changes_since(since);
-    let raw = m.diff_from(base, &touched, limit)?;
-    Ok((group_diff(&raw), raw.truncated))
+    let (raw, scan) = m.diff_scan(base, &touched, 0, limit)?;
+    Ok((group_diff(&raw), raw.truncated, scan))
 }
 
 /// The written step against the card. `since`: the change head just before Apply.
 pub fn check(m: &Model, shown: &Shown<'_>, since: u64) -> Result<(), Divergence> {
     let _s = ddc_model::perf::span("apply.check");
-    let (got, truncated) = applied_delta(m, shown.base, since, shown.limit)
+    let (got, truncated, scan) = applied_delta(m, shown.base, since, shown.limit)
         .map_err(|e| Divergence::Unreadable(e.to_string()))?;
     if let Some(d) = first_difference(shown.diff, &got) {
         return Err(d);
     }
     if truncated != shown.truncated {
         return Err(Divergence::Truncated);
+    }
+    // the rows past the card's page are compared whole, without holding them
+    if scan != shown.scan {
+        return Err(Divergence::Beyond { shown: got.len() });
     }
     Ok(())
 }

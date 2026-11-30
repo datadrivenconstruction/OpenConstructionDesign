@@ -712,9 +712,70 @@ fn run_stamped(
 }
 
 /// The steps in order, the derived tables recomputed once at the end rather than after each
-/// of their operations, as the draft on the scratch copy does (`plan::compile_one`).
+/// of their operations, as the draft on the scratch copy does (`plan::compile_one`). All of it is
+/// the one journal entry; the progress sink hears a part after every `APPLY_PART` written rows,
+/// whatever step writes them, and the last part when the steps are done.
 fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
-    m.with_derived_held(|m| steps.iter().try_for_each(|s| exec(m, s)))
+    if !PROGRESS.with(|c| c.borrow().is_some()) {
+        return m.with_derived_held(|m| steps.iter().try_for_each(|s| exec(m, s)));
+    }
+    let step = std::rc::Rc::new(std::cell::Cell::new(0usize));
+    let n = steps.len();
+    let at = step.clone();
+    let sink = Box::new(move |rows| report(Part { rows, step: at.get(), steps: n, last: false }));
+    let (r, rows) = ddc_model::with_row_progress(APPLY_PART, sink, || {
+        m.with_derived_held(|m| {
+            for (i, s) in steps.iter().enumerate() {
+                step.set(i + 1);
+                exec(m, s)?;
+            }
+            Ok(())
+        })
+    });
+    r?;
+    report(Part { rows, step: n, steps: n, last: true });
+    Ok(())
+}
+
+/// Written rows after which an Apply reports a part.
+pub const APPLY_PART: usize = ddc_ai::limits::APPLY_PART.us();
+
+/// One part of an Apply: `rows` written so far, in step `step` of `steps`; `last` once all
+/// steps are written (the derived tables are recomputed by then).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Part {
+    pub rows: usize,
+    pub step: usize,
+    pub steps: usize,
+    pub last: bool,
+}
+
+type Sink = Box<dyn FnMut(Part)>;
+
+thread_local! {
+    static PROGRESS: std::cell::RefCell<Option<Sink>> = const { std::cell::RefCell::new(None) };
+}
+
+fn report(p: Part) {
+    PROGRESS.with(|c| {
+        if let Some(f) = c.borrow_mut().as_mut() {
+            f(p);
+        }
+    });
+}
+
+/// Runs `body` with `sink` hearing every finished part of an Apply on this thread; a redo,
+/// run later without a sink, reports nothing.
+pub fn with_progress<T>(sink: Sink, body: impl FnOnce() -> T) -> T {
+    struct Restore(Option<Sink>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let old = self.0.take();
+            PROGRESS.with(|c| *c.borrow_mut() = old);
+        }
+    }
+    let _restore = Restore(PROGRESS.with(|c| c.replace(Some(sink))));
+    body()
 }
 
 fn cell_refs(cells: &[(String, i64, String)]) -> Vec<(&str, i64, &str)> {

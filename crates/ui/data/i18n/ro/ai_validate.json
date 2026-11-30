@@ -9,6 +9,5 @@
  "ai.issue.material_suggest": "Nu există un material numit „{0}” în proiect: Aplică ar adăuga unul nou. Voiai „{1}”?",
  "ai.issue.conflict": "Acest element nu poate rula: {0}",
  "ai.issue.too_large": "{0} elemente s-ar schimba, peste limita de {1}. Este nevoie de permisiune",
- "ai.issue.truncated": "Lista modificărilor s-a oprit la {0} rânduri: planul este mai mare decât poate afișa cartela. Este nevoie de permisiune",
  "ai.issue.replan_failed": "Planul nu a putut fi recalculat. Se face o copie nouă a modelului"
 }

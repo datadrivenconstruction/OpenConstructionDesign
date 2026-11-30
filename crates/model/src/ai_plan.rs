@@ -729,7 +729,60 @@ impl Model {
         let _ = self.db.execute(&detach, []);
         self.db
             .execute(&format!("ATTACH DATABASE ?1 AS {ALIAS}"), [path])?;
-        let res = diff_attached(&self.db, touched, limit);
+        let res = diff_attached(&self.db, touched, Out::new(0, limit, false)).map(|o| o.0);
+        let _ = self.db.execute(&detach, []);
+        res
+    }
+
+    /// [`Model::diff_from`] that reads every differing row: rows `skip..skip + limit` are kept,
+    /// all of them are counted and folded into an order-free digest. Memory stays at `limit`
+    /// rows, so a diff of any size is read in pages of the same order.
+    pub fn diff_scan(
+        &self,
+        base: &Path,
+        touched: &Changes,
+        skip: usize,
+        limit: usize,
+    ) -> Result<(ModelDiff, DiffScan), Error> {
+        let _s = crate::perf::span("model.diff_scan");
+        if !base.is_file() && !is_memory_copy(base) {
+            return Err(Error::Invalid(format!("no base copy: {}", base.display())));
+        }
+        let path = base
+            .to_str()
+            .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
+        let detach = format!("DETACH DATABASE {ALIAS}");
+        let _ = self.db.execute(&detach, []);
+        self.db
+            .execute(&format!("ATTACH DATABASE ?1 AS {ALIAS}"), [path])?;
+        let res = diff_attached(&self.db, touched, Out::new(skip, limit, true));
+        let _ = self.db.execute(&detach, []);
+        res
+    }
+
+    /// Every differing row, read once: `page` hears pages of `limit` rows in the order of
+    /// [`Model::diff_scan`], the last one too (`truncated` on all but the last). Memory holds one page.
+    pub fn diff_pages(
+        &self,
+        base: &Path,
+        touched: &Changes,
+        limit: usize,
+        page: &mut dyn FnMut(ModelDiff),
+    ) -> Result<DiffScan, Error> {
+        let _s = crate::perf::span("model.diff_pages");
+        if !base.is_file() && !is_memory_copy(base) {
+            return Err(Error::Invalid(format!("no base copy: {}", base.display())));
+        }
+        let path = base
+            .to_str()
+            .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
+        let detach = format!("DETACH DATABASE {ALIAS}");
+        let _ = self.db.execute(&detach, []);
+        self.db
+            .execute(&format!("ATTACH DATABASE ?1 AS {ALIAS}"), [path])?;
+        let mut out = Out::new(0, limit.max(1), true);
+        out.page = Some(page);
+        let res = diff_attached(&self.db, touched, out).map(|r| r.1);
         let _ = self.db.execute(&detach, []);
         res
     }
@@ -930,7 +983,11 @@ fn is_element(t: &str) -> bool {
     crate::phases::PHASED.iter().any(|p| *p == t)
 }
 
-fn diff_attached(db: &Connection, touched: &Changes, limit: usize) -> Result<ModelDiff, Error> {
+fn diff_attached(
+    db: &Connection,
+    touched: &Changes,
+    mut out: Out<'_>,
+) -> Result<(ModelDiff, DiffScan), Error> {
     let names: BTreeSet<String> = table_names(db, "main")?
         .into_iter()
         .chain(table_names(db, ALIAS)?)
@@ -939,11 +996,6 @@ fn diff_attached(db: &Connection, touched: &Changes, limit: usize) -> Result<Mod
     let mut order: Vec<String> = names.into_iter().collect();
     // a truncated diff keeps the elements themselves, not the rows recalculated around them
     order.sort_by_key(|t| !is_element(t));
-    let mut out = Out {
-        rows: vec![],
-        limit,
-        truncated: false,
-    };
     for t in &order {
         let tab = Table::read(db, t)?;
         let more = if tab.alias.is_some() {
@@ -955,28 +1007,83 @@ fn diff_attached(db: &Connection, touched: &Changes, limit: usize) -> Result<Mod
             break;
         }
     }
-    Ok(ModelDiff {
-        rows: out.rows,
-        truncated: out.truncated,
-    })
+    let scan = DiffScan { total: out.seen, digest: out.digest };
+    if let Some(f) = out.page.as_mut() {
+        f(ModelDiff { rows: std::mem::take(&mut out.rows), truncated: false });
+    }
+    Ok((ModelDiff { rows: out.rows, truncated: out.truncated }, scan))
 }
 
-struct Out {
+/// Every row of a scanned diff: how many, and a digest that does not depend on their order
+/// or on the rowid of a keyed row (which an undo may renumber).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DiffScan {
+    pub total: usize,
+    pub digest: u64,
+}
+
+struct Out<'a> {
     rows: Vec<RowDiff>,
+    /// Hears each full page and the last one: the diff is read once, a page at a time.
+    page: Option<&'a mut dyn FnMut(ModelDiff)>,
+    skip: usize,
     limit: usize,
     truncated: bool,
+    /// Go on past the page, counting and hashing.
+    all: bool,
+    seen: usize,
+    digest: u64,
 }
 
-impl Out {
+impl<'a> Out<'a> {
+    fn new(skip: usize, limit: usize, all: bool) -> Out<'a> {
+        Out { rows: vec![], page: None, skip, limit, truncated: false, all, seen: 0, digest: 0 }
+    }
+
     /// `false` means the limit is exhausted and the row was not added.
-    fn push(&mut self, r: RowDiff) -> bool {
+    fn push(&mut self, r: RowDiff, keyed: bool) -> bool {
+        let at = self.seen;
+        self.seen += 1;
+        if self.all {
+            self.digest = self.digest.wrapping_add(row_hash(&r, keyed));
+        }
+        if at < self.skip {
+            return true;
+        }
         if self.rows.len() >= self.limit {
             self.truncated = true;
-            return false;
+            if let Some(f) = self.page.as_mut() {
+                f(ModelDiff { rows: std::mem::take(&mut self.rows), truncated: true });
+            } else if self.all {
+                return true;
+            } else {
+                self.seen -= 1;
+                return false;
+            }
         }
         self.rows.push(r);
         true
     }
+}
+
+fn row_hash(r: &RowDiff, keyed: bool) -> u64 {
+    let kind: &[u8] = match r.kind {
+        RowKind::Created => b"c",
+        RowKind::Changed => b"u",
+        RowKind::Deleted => b"d",
+    };
+    let mut h = fnv1a_more(fnv1a(r.table.as_bytes()), kind);
+    if !keyed {
+        h = fnv1a_more(h, &r.rowid.to_le_bytes());
+    }
+    for c in &r.cells {
+        h = fnv1a_more(h, c.col.as_bytes());
+        for v in [&c.before, &c.after] {
+            h = fnv1a_more(h, v.as_deref().map_or([0u8, 78].as_slice(), str::as_bytes));
+            h = fnv1a_more(h, &[31u8]);
+        }
+    }
+    h
 }
 
 enum Owner {
@@ -1275,7 +1382,7 @@ fn diff_by_rowid(db: &Connection, tab: &Table, out: &mut Out) -> Result<bool, Er
             },
         };
         if let Some(r) = row {
-            if !out.push(r) {
+            if !out.push(r, false) {
                 return Ok(false);
             }
         }
@@ -1333,7 +1440,7 @@ fn diff_by_key(db: &Connection, tab: &Table, out: &mut Out) -> Result<bool, Erro
     }
     rows.sort_by_key(|r| r.rowid);
     for r in rows {
-        if !out.push(r) {
+        if !out.push(r, true) {
             return Ok(false);
         }
     }

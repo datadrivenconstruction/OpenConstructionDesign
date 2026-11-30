@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "создан",
  "apply_verify.kind.changed": "изменён",
  "apply_verify.kind.deleted": "удалён",
- "apply_verify.card.type_row": "Тип {type} · изменение получат элементов: {n}"
+ "apply_verify.card.type_row": "Тип {type} · изменение получат элементов: {n}",
+ "apply_verify.diff.beyond": "Изменение после первых {n} строк черновика отличается от применённого."
 }

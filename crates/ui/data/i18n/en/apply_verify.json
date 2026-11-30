@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "created",
  "apply_verify.kind.changed": "changed",
  "apply_verify.kind.deleted": "deleted",
- "apply_verify.card.type_row": "Type {type} · {n} elements take the change"
+ "apply_verify.card.type_row": "Type {type} · {n} elements take the change",
+ "apply_verify.diff.beyond": "A change past the first {n} rows of the draft differs from what was applied."
 }

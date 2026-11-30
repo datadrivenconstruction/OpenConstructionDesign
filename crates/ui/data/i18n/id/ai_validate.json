@@ -9,6 +9,5 @@
  "ai.issue.material_suggest": "Tidak ada material bernama \"{0}\" di proyek: Terapkan akan menambahkan yang baru. Maksud Anda \"{1}\"?",
  "ai.issue.conflict": "Item ini tidak dapat dijalankan: {0}",
  "ai.issue.too_large": "{0} elemen akan berubah, melebihi batas {1}. Diperlukan izin",
- "ai.issue.truncated": "Daftar perubahan berhenti di {0} baris: rencana lebih besar dari yang bisa ditampilkan kartu. Diperlukan izin",
  "ai.issue.replan_failed": "Rencana tidak dapat dihitung ulang. Salinan model baru sedang diambil"
 }

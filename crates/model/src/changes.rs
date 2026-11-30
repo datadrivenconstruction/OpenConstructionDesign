@@ -249,6 +249,46 @@ pub(crate) fn user_meta(
 /// a closed model means "everything changed" for a new one.
 static NEXT_BASE: AtomicU64 = AtomicU64::new(1 << 40);
 
+type RowSink = Box<dyn FnMut(usize)>;
+
+thread_local! {
+    /// (every, rows so far, sink) of [`with_row_progress`] on this thread.
+    static ROW_SINK: std::cell::RefCell<Option<(usize, usize, RowSink)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `body` with `sink` hearing the number of rows written so far on this thread, after
+/// every `every` rows. Whatever an operation writes counts, so a single operation of any kind
+/// reports its progress too. The sink runs inside the SQLite hook: it must not use the model.
+/// Returns what `body` returned and the rows written in all.
+pub fn with_row_progress<T>(every: usize, sink: RowSink, body: impl FnOnce() -> T) -> (T, usize) {
+    struct Restore(Option<(usize, usize, RowSink)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let old = self.0.take();
+            ROW_SINK.with(|c| *c.borrow_mut() = old);
+        }
+    }
+    let prev = ROW_SINK.with(|c| c.replace(Some((every.max(1), 0, sink))));
+    let _restore = Restore(prev);
+    let out = body();
+    let rows = ROW_SINK.with(|c| c.borrow().as_ref().map_or(0, |s| s.1));
+    (out, rows)
+}
+
+fn row_written() {
+    ROW_SINK.with(|c| {
+        // a sink that writes rows itself would re-enter: it is skipped, not a panic
+        let Ok(mut g) = c.try_borrow_mut() else { return };
+        if let Some((every, n, f)) = g.as_mut() {
+            *n += 1;
+            if *n % *every == 0 {
+                f(*n);
+            }
+        }
+    });
+}
+
 pub(crate) fn install(db: &mut rusqlite::Connection) -> rusqlite::Result<Arc<Mutex<Tracker>>> {
     let base = NEXT_BASE.fetch_add(1 << 40, Ordering::Relaxed);
     let nanos = web_time::SystemTime::now()
@@ -286,6 +326,7 @@ pub(crate) fn install(db: &mut rusqlite::Connection) -> rusqlite::Result<Arc<Mut
         if let Ok(mut g) = h.lock() {
             g.note(table, rowid, matches!(a, Action::SQLITE_DELETE));
         }
+        row_written();
     }))?;
     let h = t.clone();
     db.commit_hook(Some(move || {

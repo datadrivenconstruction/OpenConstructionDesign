@@ -69,7 +69,7 @@ fn resync(fx: &Fx) {
 
 /// The draft as the worker builds it: steps filled on a copy of the base, the card diffed with
 /// the base. Frozen against the live revision of now.
-fn draft(fx: &Fx, mut steps: Vec<ModelStep>) -> (CompiledPlan, Vec<ElemDiff>, bool) {
+fn draft(fx: &Fx, mut steps: Vec<ModelStep>) -> (CompiledPlan, Vec<ElemDiff>, Tr) {
     let work = work_of(&fx.tag);
     let _ = std::fs::remove_file(&work);
     std::fs::copy(&fx.base, &work).unwrap();
@@ -79,22 +79,26 @@ fn draft(fx: &Fx, mut steps: Vec<ModelStep>) -> (CompiledPlan, Vec<ElemDiff>, bo
         fill(&mut scratch.model, s).unwrap();
     }
     let touched = scratch.model.changes_since(h);
-    let raw = scratch.model.diff_from(&fx.base, &touched, LIMIT).unwrap();
+    let (raw, scan) = scratch.model.diff_scan(&fx.base, &touched, 0, LIMIT).unwrap();
     let reused: HashSet<ElKey> = steps.iter().flat_map(created_keys).collect();
     let card = split_reused(group_diff(&raw), &reused);
     let plan = CompiledPlan {
         base_head: fx.live.model.change_head(),
         steps: Arc::new(steps),
     };
-    (plan, card, raw.truncated)
+    (plan, card, (raw.truncated, scan))
 }
 
-fn shown<'a>(base: &'a Path, card: &'a [ElemDiff], truncated: bool) -> Shown<'a> {
+/// Whether the card stopped at its page, and the scan of all its rows.
+type Tr = (bool, ddc_model::DiffScan);
+
+fn shown<'a>(base: &'a Path, card: &'a [ElemDiff], tr: Tr) -> Shown<'a> {
     Shown {
         base,
         diff: card,
-        truncated,
+        truncated: tr.0,
         limit: LIMIT,
+        scan: tr.1,
     }
 }
 
@@ -313,8 +317,9 @@ fn no_base_copy_refuses_before_writing() {
     let sh = Shown {
         base: &gone,
         diff: &card,
-        truncated: tr,
+        truncated: tr.0,
         limit: LIMIT,
+        scan: tr.1,
     };
     let r = apply_verified(&mut fx.live, &p, None, &sh, &audit(), false);
     assert!(matches!(r, Err(AiError::Diverged(_))), "{r:?}");
@@ -443,4 +448,80 @@ fn messages_exist_in_en_and_ru() {
         crate::ai::ui::logic::classify(&AiError::Diverged(en)),
         crate::ai::ui::logic::ErrKind::Diverged
     );
+}
+
+/// A card that lists only its first rows still has every later row compared on Apply: a draft
+/// whose last wall differs is taken back, though that wall is not on the card's page.
+#[test]
+fn a_change_past_the_cards_page_is_caught() {
+    let mut fx = fixture("beyond", 1);
+    let xs = [20.0, 30.0, 40.0];
+    let (_, _, _) = draft(&fx, vec![new_walls(&fx, &xs)]);
+    // the card as a one-row page of the same draft
+    let work = work_of(&fx.tag);
+    let scratch = open_editor(&work, fx.live.tool.units).unwrap();
+    let touched = scratch.model.changes_since(fx.live.model.change_head());
+    let (raw, scan) = scratch.model.diff_scan(&fx.base, &touched, 0, 1).unwrap();
+    drop(scratch);
+    assert!(raw.truncated && raw.rows.len() == 1 && scan.total >= 3, "{scan:?}");
+    let card = group_diff(&raw);
+    let (wrong, _, _) = draft(&fx, vec![new_walls(&fx, &[20.0, 30.0, 45.0])]);
+    let sh = Shown { base: &fx.base, diff: &card, truncated: true, limit: 1, scan };
+    let s0 = state(&fx.live);
+    let r = apply_verified(&mut fx.live, &wrong, None, &sh, &audit(), false);
+    assert!(matches!(r, Err(AiError::Diverged(_))), "{r:?}");
+    assert_eq!(state(&fx.live), s0, "taken back whole");
+}
+
+/// No plan size is refused: 700 000 new bodies in one step pass the size gate, the card holds one
+/// page of them while all are counted, and Apply writes them with progress in parts within that one
+/// step, all in one undo step.
+#[test]
+fn a_plan_of_700k_bodies_applies_whole_in_one_undo_step() {
+    huge(700_000);
+}
+
+/// The plan of `total` new columns in one step, drafted and applied as the panel does.
+fn huge(total: usize) {
+    use crate::ai::validate::{plan_issues, IssueLevel, PlanSize};
+    let mut fx = fixture("huge", 1);
+    let shape = ddc_model::MemberShape::Rect { b: 0.2, h: 0.2 };
+    let mt = fx.live.model.add_member_type("huge-C200", &shape, "Concrete").unwrap();
+    fx.live.reload().unwrap();
+    resync(&fx);
+    let level = fx.live.level;
+    let col = |k: usize| ddc_model::ColumnSpec {
+        level,
+        top_level: None,
+        member_type: mt,
+        structural: false,
+        at: ((k % 1000) as f64, (k / 1000) as f64),
+        base_offset: 0.0,
+        top_offset: 3.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let steps = vec![ModelStep::Columns { specs: (0..total).map(col).collect(), expect: vec![] }];
+    let (p, card, tr) = draft(&fx, steps);
+    assert!(tr.0 && card.len() <= LIMIT, "the card holds one page: {}", card.len());
+    assert!(tr.1.total >= total, "every row is counted: {:?}", tr.1);
+    let size = PlanSize { touched: total, deleted: 0, created: total };
+    let gate = plan_issues(&[], size, crate::ai::validate::Target::Main, false);
+    assert!(gate.iter().all(|i| i.level != IssueLevel::Block), "{gate:?}");
+    let top = fx.live.model.op_top().unwrap();
+    let heard = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    let h = heard.clone();
+    let r = crate::ai::exec::with_progress(Box::new(move |x| h.borrow_mut().push(x)), || {
+        apply_verified(&mut fx.live, &p, None, &shown(&fx.base, &card, tr), &audit(), false)
+    });
+    assert_eq!(r, Ok(None));
+    let n: i64 = fx.live.model.sql().query_row("SELECT count(*) FROM col", [], |r| r.get(0)).unwrap();
+    assert_eq!(n as usize, total, "the model holds every body of the plan");
+    assert_eq!(fx.live.model.op_top().unwrap(), top + 1, "one undo step");
+    let parts = heard.borrow();
+    assert!(parts.len() >= total / crate::ai::exec::APPLY_PART, "one step reports in parts: {}", parts.len());
+    assert!(parts.windows(2).all(|w| w[0].rows <= w[1].rows), "{parts:?}");
+    assert!(parts.iter().all(|x| x.steps == 1 && x.step == 1));
+    let last = parts[parts.len() - 1];
+    assert!(last.last && last.rows >= total, "{last:?}");
 }

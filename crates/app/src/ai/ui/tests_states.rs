@@ -138,6 +138,7 @@ fn plan(ed: &Editor, n: usize, stale: bool, blocked: bool) -> Arc<PlanView> {
         variants: vec![],
         variant: 0,
         truncated: false,
+        scan: ddc_model::DiffScan::default(),
         flagged: 0,
         ack: 0,
         gated: Target::Draft,

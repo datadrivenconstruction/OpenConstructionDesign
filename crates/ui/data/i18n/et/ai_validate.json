@@ -9,6 +9,5 @@
  "ai.issue.material_suggest": "Projektis ei ole materjali nimega „{0}”: rakendamine lisaks uue. Kas mõtlesid „{1}”?",
  "ai.issue.conflict": "Seda toimingut ei saa käivitada: {0}",
  "ai.issue.too_large": "{0} elementi muutuks, mis ületab piiri {1}. Vaja on luba",
- "ai.issue.truncated": "Muudatuste loend peatus reas {0}: plaan on suurem, kui kaart suudab näidata. Vaja on luba",
  "ai.issue.replan_failed": "Plaani ei saanud ümber arvutada. Võetakse mudelist uus koopia"
 }

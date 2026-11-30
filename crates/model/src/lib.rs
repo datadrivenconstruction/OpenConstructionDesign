@@ -308,7 +308,7 @@ pub use ai_option::{materialize_options, Lower, OptionCopy, OptionMode, OptionRe
 pub use stage::{clean_stale_stages, stage_copy, stage_path, StageMarks};
 pub use names::free_name;
 pub use ai_plan::{
-    fnv1a, fnv1a_more, is_memory_copy, CellDiff, CopyStore, MaterialQty, MemCopies, ModelDiff,
+    fnv1a, fnv1a_more, is_memory_copy, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
     PlanCopies, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED,
 };
 pub use analytical::{AnIssue, AnMember, AnPanel, AnSection, AnSupport, Analytical, AnalyticalAdj};
@@ -336,7 +336,7 @@ pub use bulk::{new_level_ref, Edit};
 pub use find_text::{
     find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,
 };
-pub use changes::{Changes, ContentMark, EditState};
+pub use changes::{with_row_progress, Changes, ContentMark, EditState};
 pub use clip::{
     clip_tables, Clip, ClipHost, ClipInst, ClipRows, ClipText, PasteOpts, PasteReport, PlaceLevel, CLIP_TEXT_MAX,
 };

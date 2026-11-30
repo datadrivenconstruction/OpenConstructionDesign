@@ -9,6 +9,5 @@
  "ai.issue.material_suggest": "Ingen materiale kalt «{0}» i prosjektet: Bruk ville lagt til et nytt. Mente du «{1}»?",
  "ai.issue.conflict": "Dette elementet kan ikke kjøres: {0}",
  "ai.issue.too_large": "{0} elementer ville endret seg, over grensen på {1}. Tillatelse kreves",
- "ai.issue.truncated": "Endringslisten stoppet ved {0} rader: planen er større enn kortet kan vise. Tillatelse kreves",
  "ai.issue.replan_failed": "Planen kunne ikke beregnes på nytt. En ny kopi av modellen tas"
 }

@@ -617,7 +617,9 @@ pub struct PlanView {
     pub stale: bool,
     pub variants: Vec<VariantInfo>,
     pub variant: u32,
+    /// `diff` holds only the first page of the changes; `scan` counts and digests all of them.
     pub truncated: bool,
+    pub scan: ddc_model::DiffScan,
     pub flagged: u32,
     pub ack: u64,
     /// The target `issues` were gated with: a draft skips the main model's caps.
@@ -2336,32 +2338,63 @@ pub fn item_counts(
     diff: &ModelDiff,
     touched: &ddc_model::Changes,
 ) -> (usize, usize, usize) {
-    let own: HashSet<ElKey> = steps.iter().flat_map(exec::created_keys).collect();
-    let grouped = group_diff(diff);
-    let mut c = (0, 0, 0);
-    for e in grouped
-        .iter()
-        .filter(|e| rows::ELEMENT_TABLES.contains(&e.key.0.as_str()))
-    {
-        match e.kind {
-            _ if own.contains(&e.key) => c.0 += 1,
-            RowKind::Created | RowKind::Changed => c.1 += 1,
-            RowKind::Deleted => c.2 += 1,
+    let mut t = ItemTally::new(steps);
+    t.add(diff);
+    t.finish(st, touched)
+}
+
+/// [`item_counts`] over a diff read in pages: an element whose rows run onto the next page
+/// counts once, as on one page.
+pub struct ItemTally {
+    own: HashSet<ElKey>,
+    seen: HashMap<ElKey, u8>,
+    c: (usize, usize, usize),
+}
+
+impl ItemTally {
+    pub fn new(steps: &[ModelStep]) -> ItemTally {
+        let own = steps.iter().flat_map(exec::created_keys).collect();
+        ItemTally { own, seen: HashMap::new(), c: (0, 0, 0) }
+    }
+
+    pub fn add(&mut self, diff: &ModelDiff) {
+        for e in group_diff(diff)
+            .into_iter()
+            .filter(|e| rows::ELEMENT_TABLES.contains(&e.key.0.as_str()))
+        {
+            let bit = match e.kind {
+                RowKind::Created => 1,
+                RowKind::Changed => 2,
+                RowKind::Deleted => 4,
+            };
+            let had = self.seen.entry(e.key.clone()).or_default();
+            if *had & bit != 0 || (bit == 2 && *had != 0) {
+                continue;
+            }
+            *had |= bit;
+            match e.kind {
+                _ if self.own.contains(&e.key) => self.c.0 += 1,
+                RowKind::Created | RowKind::Changed => self.c.1 += 1,
+                RowKind::Deleted => self.c.2 += 1,
+            }
         }
     }
-    if !touched.all {
-        let seen: HashSet<&ElKey> = grouped.iter().map(|e| &e.key).collect();
-        let earlier: HashSet<ElKey> = reused_ids(st);
-        c.2 += earlier
-            .iter()
-            .filter(|k| {
-                rows::ELEMENT_TABLES.contains(&k.0.as_str())
-                    && !seen.contains(k)
-                    && touched.rows.get(&k.0).is_some_and(|ids| ids.contains(&k.1))
-            })
-            .count();
+
+    pub fn finish(self, st: &PlanState, touched: &ddc_model::Changes) -> (usize, usize, usize) {
+        let mut c = self.c;
+        if !touched.all {
+            let earlier: HashSet<ElKey> = reused_ids(st);
+            c.2 += earlier
+                .iter()
+                .filter(|k| {
+                    rows::ELEMENT_TABLES.contains(&k.0.as_str())
+                        && !self.seen.contains_key(*k)
+                        && touched.rows.get(&k.0).is_some_and(|ids| ids.contains(&k.1))
+                })
+                .count();
+        }
+        c
     }
-    c
 }
 
 /// `diff_from` reads a reused id as one changed row; the person should see one gone, one new.

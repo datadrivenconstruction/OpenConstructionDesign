@@ -372,6 +372,8 @@ pub enum UiEvent {
         done: u64,
         total: u64,
     },
+    /// A part of the person's Apply is written: the rows so far.
+    Applying(super::exec::Part),
     /// The model is writing tool-call arguments: about this many more tokens.
     Progress {
         tokens: u64,
@@ -860,12 +862,13 @@ impl Core {
             );
             return Err(no_effect_text(&skips));
         }
-        let diff = match self
+        let mut tally = plan::ItemTally::new(&steps);
+        let read = self
             .ed
             .model
-            .diff_from(self.copies.base(), &touched, DIFF_LIMIT)
-        {
-            Ok(d) => d,
+            .diff_pages(self.copies.base(), &touched, DIFF_LIMIT, &mut |page| tally.add(&page));
+        match read {
+            Ok(_) => {}
             Err(e) => {
                 // an item the model hears failed must not stay on the copy
                 let undone = self
@@ -891,7 +894,7 @@ impl Core {
                 return Err(e.to_string());
             }
         };
-        let counts = plan::item_counts(&self.plan, &steps, &diff, &touched);
+        let counts = tally.finish(&self.plan, &touched);
         let made: HashSet<ddc_model::ElKey> =
             steps.iter().flat_map(super::exec::created_keys).collect();
         self.plan.next_item = id;
@@ -1020,17 +1023,36 @@ impl Core {
         issues
     }
 
+    /// [`Self::plan_checks`] of a page after the first: the checks of the whole model ran on
+    /// the first page already.
+    fn page_checks(&self, b: &Baseline, diff: &[plan::ElemDiff]) -> Vec<PlanIssue> {
+        let mut issues = validate::validate_page(&self.ed, b, diff);
+        issues.extend(validate::rule_issues(&self.ed.model, &plan::all_rules(&self.rules), diff));
+        issues
+    }
+
     /// The plan checks on the copy as it stands after a draft step; empty before a baseline.
     pub fn check_issues(&self) -> Vec<PlanIssue> {
         let Some(b) = self.baseline.as_ref().filter(|_| !self.broken) else {
             return vec![];
         };
         let touched = self.ed.model.changes_since(self.copy_head);
-        let Ok(raw) = self.ed.model.diff_from(self.copies.base(), &touched, DIFF_LIMIT) else {
+        let reused = plan::reused_ids(&self.plan);
+        let mut issues = vec![];
+        let mut first = true;
+        let read = self.ed.model.diff_pages(self.copies.base(), &touched, DIFF_LIMIT, &mut |raw| {
+            let page = plan::split_reused(plan::group_diff(&raw), &reused);
+            let found = if std::mem::take(&mut first) {
+                self.plan_checks(b, &page)
+            } else {
+                self.page_checks(b, &page)
+            };
+            issues.extend(found)
+        });
+        if read.is_err() {
             return vec![];
-        };
-        let diff = plan::split_reused(plan::group_diff(&raw), &plan::reused_ids(&self.plan));
-        self.plan_checks(b, &diff)
+        }
+        issues
     }
 
     /// What the checks found is kept with the variant on show, for the comparison of variants.
@@ -1055,31 +1077,42 @@ impl Core {
         }
         let span = ddc_model::perf::span("draft.view.diff");
         let touched = self.ed.model.changes_since(self.copy_head);
-        let raw = self
-            .ed
-            .model
-            .diff_from(self.copies.base(), &touched, DIFF_LIMIT)?;
+        let reused = plan::reused_ids(&self.plan);
+        // the first page is the card; the later ones are counted and checked, then dropped
+        let mut first: Option<(Vec<plan::ElemDiff>, bool, usize)> = None;
+        let mut tally = validate::Tally::default();
+        let mut later: Vec<PlanIssue> = vec![];
+        let scan = self.ed.model.diff_pages(self.copies.base(), &touched, DIFF_LIMIT, &mut |raw| {
+            let page = plan::split_reused(plan::group_diff(&raw), &reused);
+            tally.add(&page);
+            if first.is_none() {
+                first = Some((page, raw.truncated, raw.rows.len()));
+            } else if let Some(b) = &self.baseline {
+                later.extend(self.page_checks(b, &page));
+            }
+        })?;
+        let (mut diff, truncated, shown_rows) = first.unwrap_or_default();
         drop(span);
         let span = ddc_model::perf::span("draft.view.group");
-        let mut diff = plan::split_reused(plan::group_diff(&raw), &plan::reused_ids(&self.plan));
         let secondary = plan::attribute(&mut diff, &self.plan, &self.ed);
         drop(span);
         let mut issues: Vec<PlanIssue> = vec![];
         let mut qty = vec![];
         if let Some(b) = &self.baseline {
             issues = self.plan_checks(b, &diff);
+            issues.extend(later);
             issues.extend(materials::issues(&self.plan.items, &b.material_names));
             let _q = ddc_model::perf::span("draft.view.qty");
             qty = validate::qty_deltas(&self.ed.model, b)?;
         }
         let caps = validate::PlanCaps::read(&self.ed.model).under(&self.ed.model, self.reach);
-        issues.extend(gate_issues(&caps, self.target, &self.plan, &diff));
-        let mass = validate::mass_issues(&self.ed.model, &diff, self.plan.allow_large);
+        issues.extend(gate_issues_sized(&caps, self.target, &self.plan, tally.size));
+        let mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
         if self.target == catalog::Target::Main {
             issues.extend(mass.iter().cloned());
         }
         issues.extend(super::rel_value::skip_issues(&self.plan));
-        issues.extend(validate::truncation_issues(raw.truncated, raw.rows.len()));
+        issues.extend(validate::truncation_issues(shown_rows, scan.total));
         self.note_variant_audit(&issues);
         let span = ddc_model::perf::span("draft.view.preview");
         let shown = if with_preview && !diff.is_empty() {
@@ -1121,7 +1154,11 @@ impl Core {
         } else {
             self.plan.compiled(self.live_head)
         };
-        let mut main_issues = main_issues_of(&caps, self.target, &self.plan, &diff);
+        let mut main_issues = if self.target == catalog::Target::Main {
+            vec![]
+        } else {
+            gate_issues_sized(&caps, catalog::Target::Main, &self.plan, tally.size)
+        };
         if self.target != catalog::Target::Main {
             main_issues.extend(mass);
         }
@@ -1137,7 +1174,8 @@ impl Core {
             stale: false,
             variants: self.plan.variants.clone(),
             variant: self.plan.variant,
-            truncated: raw.truncated,
+            truncated,
+            scan,
             flagged: self.flagged,
             ack: self.ack,
             gated: self.target,
@@ -1173,6 +1211,7 @@ impl Core {
             variants: vec![],
             variant: 0,
             truncated: false,
+            scan: ddc_model::DiffScan::default(),
             flagged: self.flagged,
             ack: self.ack,
             gated: self.target,
@@ -2771,6 +2810,7 @@ impl UiSession {
             base: &base,
             diff: &p.diff,
             truncated: p.truncated,
+            scan: p.scan,
             limit: DIFF_LIMIT,
         };
         let audit = AuditEntry {
@@ -2972,6 +3012,7 @@ impl UiSession {
                 base: &base,
                 diff: &p.diff,
                 truncated: p.truncated,
+                scan: p.scan,
                 limit: DIFF_LIMIT,
             };
             let audit = AuditEntry {
@@ -2994,7 +3035,21 @@ impl UiSession {
             stamp = Some((before, src.clone()));
             let merge = self.merge_of.clone();
             let (c, s) = (&p.compiled, Some(src));
-            super::apply_verify::apply_verified_src(ed, c, merge, s, &shown, &audit, ru)
+            let parts = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+            let heard = parts.clone();
+            let r = super::exec::with_progress(Box::new(move |x| heard.borrow_mut().push(x)), || {
+                super::apply_verify::apply_verified_src(ed, c, merge, s, &shown, &audit, ru)
+            });
+            let parts = std::mem::take(&mut *parts.borrow_mut());
+            if let (Ok(_), Some(last)) = (&r, parts.last()) {
+                if parts.len() > 1 {
+                    let (rows, n) = (last.rows.to_string(), parts.len().to_string());
+                    let msg = crate::tr("ai.apply.parts", &[("rows", &rows), ("parts", &n)]);
+                    ed.say(crate::status::Severity::Info, msg);
+                }
+            }
+            self.events.extend(parts.into_iter().map(UiEvent::Applying));
+            r
         };
         match res {
             Ok(None) => {}
@@ -3456,16 +3511,21 @@ fn gate_issues(
     plan: &PlanState,
     diff: &[plan::ElemDiff],
 ) -> Vec<PlanIssue> {
-    validate::plan_issues_with(
-        caps,
-        &plan.items,
-        validate::PlanSize::of(diff),
-        target,
-        plan.allow_large,
-    )
+    gate_issues_sized(caps, target, plan, validate::PlanSize::of(diff))
+}
+
+/// [`gate_issues`] for the size of the whole plan, read in pages.
+fn gate_issues_sized(
+    caps: &validate::PlanCaps,
+    target: catalog::Target,
+    plan: &PlanState,
+    size: validate::PlanSize,
+) -> Vec<PlanIssue> {
+    validate::plan_issues_with(caps, &plan.items, size, target, plan.allow_large)
 }
 
 /// A draft plan is gated as a draft, but Apply lands in the main model: its caps are shown too.
+#[cfg(test)]
 fn main_issues_of(
     caps: &validate::PlanCaps,
     target: catalog::Target,
@@ -3689,6 +3749,7 @@ mod tests {
             variants: vec![],
             variant: 0,
             truncated: false,
+            scan: ddc_model::DiffScan::default(),
             flagged: 0,
             ack: 0,
             gated,

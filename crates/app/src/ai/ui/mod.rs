@@ -811,6 +811,8 @@ impl PanelUi {
                 UiEvent::ValueRefused { item, why } => self.values.refused(item, why),
                 // already in the status row above
                 UiEvent::Progress { .. } => {}
+                // the status line names the parts once Apply is written
+                UiEvent::Applying(_) => {}
                 UiEvent::Preparing { done, total } => {
                     self.prepared = (done < total).then_some((done, total))
                 }

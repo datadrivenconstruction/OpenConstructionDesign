@@ -1433,8 +1433,8 @@ mod tests {
         let big = [iss(IssueLevel::Block, "ai.issue.too_large")];
         let other = [iss(IssueLevel::Block, "ai.issue.conflict")];
         assert!(!allow_large_offer(&other, &big, false));
-        let refused = [iss(IssueLevel::Block, "ai.issue.refused_large")];
-        assert!(!allow_large_offer(&[], &refused, false));
+        let wipe = [iss(IssueLevel::Block, "ai.issue.wipe")];
+        assert!(!allow_large_offer(&[], &wipe, false));
         assert!(!allow_large_offer(&[], &[], false));
         let warn = [iss(IssueLevel::Warn, "ai.issue.too_large")];
         assert!(!allow_large_offer(&warn, &[], false));

@@ -9,6 +9,5 @@
  "ai.issue.material_suggest": "No material named \"{0}\" in the project: Apply would add a new one. Did you mean \"{1}\"?",
  "ai.issue.conflict": "This item cannot run: {0}",
  "ai.issue.too_large": "{0} elements would change, above the limit of {1}. Permission is needed",
- "ai.issue.truncated": "The change list stopped at {0} rows: the plan is larger than the card can show. Permission is needed",
  "ai.issue.replan_failed": "The plan could not be recalculated. A new copy of the model is being taken"
 }

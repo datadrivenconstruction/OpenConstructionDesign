@@ -9,6 +9,5 @@
  "ai.issue.material_suggest": "Nincs „{0}” nevű anyag a projektben: az alkalmazás új anyagot hozna létre. A(z) „{1}” anyagot értette?",
  "ai.issue.conflict": "Ez a tétel nem futtatható: {0}",
  "ai.issue.too_large": "{0} elem változna, ami meghaladja a(z) {1} korlátot. Engedély szükséges",
- "ai.issue.truncated": "A módosítások listája {0} sornál megállt: a terv nagyobb, mint amit a kártya meg tud jeleníteni. Engedély szükséges",
  "ai.issue.replan_failed": "A tervet nem lehetett újraszámítani. A modell új másolata készül"
 }

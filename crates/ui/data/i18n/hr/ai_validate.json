@@ -9,6 +9,5 @@
  "ai.issue.material_suggest": "U projektu nema materijala naziva „{0}“: Primijeni bi dodalo novi. Misliš li „{1}“?",
  "ai.issue.conflict": "Ova stavka se ne može pokrenuti: {0}",
  "ai.issue.too_large": "{0} elemenata bi se promijenilo, iznad granice od {1}. Potrebno je dopuštenje",
- "ai.issue.truncated": "Popis promjena stao je na {0} redaka: plan je veći nego što kartica može prikazati. Potrebno je dopuštenje",
  "ai.issue.replan_failed": "Plan se nije mogao ponovno izračunati. Uzima se nova kopija modela"
 }

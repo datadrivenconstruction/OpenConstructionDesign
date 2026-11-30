@@ -203,8 +203,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/validate.rs::LARGE_DELETE"];
 
     // guards: memory and loop safety
-    PLAN_REFUSE = "plan_refuse", 150_000, Count, G, "a plan past the change list of the card cannot be shown or verified",
-        tools: [], doc: "", src: ["app/src/ai/validate.rs::REFUSED_PLAN"];
+    APPLY_PART = "apply_part", 50_000, Count, G, "an Apply of any size reports its progress after this many written rows",
+        tools: [], doc: "", src: [];
     AUTO_CONTINUES = "auto_continues", 5, Count, G, "turns that go on by themselves after a limit stop, until the person writes again",
         tools: [], doc: "", src: ["app/src/ai/ui/mod.rs::MAX_AUTO_CONTINUES"];
     GLOW_BOXES = "glow_boxes", 200, Count, G, "elements an Apply outlines in the view; past it the outline would cost more than it shows",
@@ -333,7 +333,7 @@ limits! {
         tools: [], doc: "", src: ["ai/src/schema.rs::MAX_FIELD_NAME_SHOWN"];
     FIXTURES = "fixtures", 200, Count, G, "one plan item stays reviewable",
         tools: ["place_fixtures"], doc: "at most {n} fixtures per call", src: ["app/src/ai/mep_tools.rs::MAX_FIXTURES"];
-    DIFF_CHARS = "diff_chars", 200_000, Chars, G, "a plan diff is held in memory",
+    DIFF_CHARS = "diff_chars", 200_000, Chars, G, "one page of a plan diff is held in memory; a larger plan is read page by page",
         tools: [], doc: "", src: ["app/src/ai/options_gen.rs::DIFF_LIMIT", "app/src/ai/session.rs::DIFF_LIMIT"];
     METRIC_KEYS = "metric_keys", 8, Count, G, "an option compares on a few metrics",
         tools: [], doc: "", src: ["app/src/ai/options_keep.rs::MAX_METRIC_KEYS"];
@@ -393,8 +393,6 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/tools_read.rs::REQ_LIMIT"];
     MCP_OPS = "mcp_ops", 5000, Count, G, "agent operations kept per session",
         tools: [], doc: "", src: ["app/src/ai/session/mcp_ops.rs::MAX_OPS"];
-    REFUSED_PLAN = "refused_plan", 199_999, Chars, G, "a refused plan is quoted back only this far",
-        tools: [], doc: "", src: ["app/src/ai/validate.rs::REFUSED_PLAN_MAX"];
     RULE_FINDINGS = "rule_findings", 200, Count, G, "rule findings listed per check",
         tools: [], doc: "", src: ["app/src/ai/validate.rs::MAX_RULE_FINDINGS"];
     LEGEND_ROWS = "legend_rows", 24, Count, G, "a color legend stays readable; rarer values fold into one row",

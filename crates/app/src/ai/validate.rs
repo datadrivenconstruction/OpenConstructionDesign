@@ -17,11 +17,6 @@ use std::collections::{HashMap, HashSet};
 pub const LARGE_PLAN: usize = ddc_ai::limits::PLAN_CONFIRM.us();
 /// More deleted elements than this needs "Allow large" too.
 pub const LARGE_DELETE: usize = ddc_ai::limits::PLAN_DELETE.us();
-/// More touched elements than this is refused: the change list of the card stops there
-/// (`DIFF_LIMIT`), so a larger plan could not be shown or verified.
-pub const REFUSED_PLAN: usize = ddc_ai::limits::PLAN_REFUSE.us();
-/// The highest the refusal limit can be set: just below the change list's size.
-pub const REFUSED_PLAN_MAX: usize = ddc_ai::limits::REFUSED_PLAN.us();
 const MAX_RULE_FINDINGS: usize = ddc_ai::limits::RULE_FINDINGS.us();
 /// Below this many deleted elements the shares do not apply: a 9-wall house loses a wall at 11 %,
 /// and a person's ordinary edits would all need "Allow large". The card names 50 for categories.
@@ -35,13 +30,12 @@ pub const MASS_MODEL_PERCENT: usize = 10;
 pub const WIPE_FLOOR: usize = 10;
 
 /// The size rule of a project: how many touched or deleted elements need the person's
-/// "Allow large", and where a plan is refused. Stored in the project's `ai_policy`, so the
+/// "Allow large". No size refuses a plan. Stored in the project's `ai_policy`, so the
 /// person steers it (`set`); 0 switches a limit off. The defaults are the constants above.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlanCaps {
     pub confirm_above: usize,
     pub delete_above: usize,
-    pub refuse_above: usize,
 }
 
 impl Default for PlanCaps {
@@ -49,13 +43,12 @@ impl Default for PlanCaps {
         PlanCaps {
             confirm_above: LARGE_PLAN,
             delete_above: LARGE_DELETE,
-            refuse_above: REFUSED_PLAN,
         }
     }
 }
 
 impl PlanCaps {
-    pub const KEYS: [&'static str; 3] = ["plan.confirm_above", "plan.delete_above", "plan.refuse_above"];
+    pub const KEYS: [&'static str; 2] = ["plan.confirm_above", "plan.delete_above"];
 
     /// The caps under a mode: `Large` raises the size that needs "Allow large" unless the
     /// project set its own, `Unlimited` removes it. The mass-delete caps stay in every mode.
@@ -83,9 +76,6 @@ impl PlanCaps {
         PlanCaps {
             confirm_above: get(Self::KEYS[0], d.confirm_above),
             delete_above: get(Self::KEYS[1], d.delete_above),
-            // the wall can be moved, never removed: a plan past the card's change list
-            // (`DIFF_LIMIT`) cannot be shown or verified
-            refuse_above: get(Self::KEYS[2], d.refuse_above).min(REFUSED_PLAN_MAX),
         }
     }
 
@@ -93,9 +83,6 @@ impl PlanCaps {
     pub fn set(m: &Model, key: &str, n: u64) -> Result<(), Error> {
         if !Self::KEYS.contains(&key) {
             return Err(Error::Invalid(format!("no plan limit {key}")));
-        }
-        if key == Self::KEYS[2] && n == 0 {
-            return Err(Error::Invalid("plan.refuse_above cannot be switched off".into()));
         }
         m.set_ai_policy(key, &n.to_string())
     }
@@ -432,7 +419,27 @@ pub fn validate(ed: &Editor, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssu
             vec![String::new(), String::new(), e.to_string()],
         )),
     }
-    out.extend(reused_id_issues(m, base, diff));
+    out.extend(row_issues(m, base, diff));
+    if let Ok(now) = m.wall_warnings() {
+        new_warnings(now, &base.wall_warn, "ai.issue.wall_warning", &mut out);
+    }
+    if let Ok(now) = m.cut_warnings() {
+        new_warnings(now, &base.cut_warn, "ai.issue.cut_warning", &mut out);
+    }
+    room_issues(m, base, diff, &mut out);
+    out
+}
+
+/// The checks of [`validate`] that read only the rows of `diff`: run on each page of a plan read
+/// in pages, while the checks of the whole model run once.
+pub fn validate_page(ed: &Editor, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssue> {
+    let mut out = row_issues(&ed.model, base, diff);
+    room_issues(&ed.model, base, diff, &mut out);
+    out
+}
+
+fn row_issues(m: &Model, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssue> {
+    let mut out = reused_id_issues(m, base, diff);
     if let Err(e) = opening_issues(m, diff, &base.overlaps, &mut out) {
         out.push(issue(
             IssueLevel::Block,
@@ -442,13 +449,6 @@ pub fn validate(ed: &Editor, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssu
             vec![String::new(), String::new(), e.to_string()],
         ));
     }
-    if let Ok(now) = m.wall_warnings() {
-        new_warnings(now, &base.wall_warn, "ai.issue.wall_warning", &mut out);
-    }
-    if let Ok(now) = m.cut_warnings() {
-        new_warnings(now, &base.cut_warn, "ai.issue.cut_warning", &mut out);
-    }
-    room_issues(m, base, diff, &mut out);
     out
 }
 
@@ -495,22 +495,20 @@ pub fn rule_issues(
 /// Conflicts and the size limit: facts about the plan itself, not the model.
 /// The diff hit its limit: the card shows less than Apply would do.
 /// A change list cut at the card's limit cannot be verified: it blocks whatever "Allow large" says.
-pub fn truncation_issues(truncated: bool, rows: usize) -> Vec<PlanIssue> {
-    if truncated {
-        vec![truncated_issue(rows)]
+/// A card that lists only the first `shown` of `total` changed rows says so; every row is still
+/// checked on the card and compared on Apply, so the size alone never blocks.
+pub fn truncation_issues(shown: usize, total: usize) -> Vec<PlanIssue> {
+    if total > shown {
+        vec![issue(
+            IssueLevel::Warn,
+            None,
+            None,
+            "ai.issue.card_partial",
+            vec![shown.to_string(), total.to_string()],
+        )]
     } else {
         vec![]
     }
-}
-
-pub fn truncated_issue(rows: usize) -> PlanIssue {
-    issue(
-        IssueLevel::Block,
-        None,
-        None,
-        "ai.issue.truncated",
-        vec![rows.to_string()],
-    )
 }
 
 /// The scratch copy is not in the state the steps describe, so there is nothing safe to apply.
@@ -568,7 +566,6 @@ pub enum Confirm {
     Apply,
     /// Apply after "Allow large" with the counts shown.
     AllowLarge,
-    Refused,
 }
 
 pub fn confirm(target: Target, tier: Tier, size: PlanSize) -> Confirm {
@@ -579,9 +576,7 @@ pub fn confirm_with(caps: &PlanCaps, target: Target, tier: Tier, size: PlanSize)
     if target == Target::Draft {
         return Confirm::Free;
     }
-    if size.touched > caps.refuse_above {
-        Confirm::Refused
-    } else if size.existing() > caps.confirm_above || size.deleted > caps.delete_above {
+    if size.existing() > caps.confirm_above || size.deleted > caps.delete_above {
         Confirm::AllowLarge
     } else if tier == Tier::T3Auto {
         Confirm::QuickApply
@@ -598,13 +593,6 @@ fn size_issues(
     out: &mut Vec<PlanIssue>,
 ) {
     match confirm_with(caps, target, Tier::T2Apply, size) {
-        Confirm::Refused => out.push(issue(
-            IssueLevel::Block,
-            None,
-            None,
-            "ai.issue.refused_large",
-            vec![size.touched.to_string(), caps.refuse_above.to_string()],
-        )),
         Confirm::AllowLarge if !allow_large => {
             if size.existing() > caps.confirm_above {
                 out.push(issue(
@@ -694,17 +682,23 @@ pub fn mass_of(per_category: &[(usize, usize)]) -> Option<MassDelete> {
 /// The deletion of `diff` against the scratch model it was drawn on: the count before the plan
 /// is the count now, less what the plan created, plus what it deleted.
 pub fn mass_delete(m: &Model, diff: &[ElemDiff]) -> Option<MassDelete> {
-    if !diff.iter().any(|e| e.kind == RowKind::Deleted) {
+    let mut t = Tally::default();
+    t.add(diff);
+    mass_delete_of(m, &t)
+}
+
+/// [`mass_delete`] over a plan read page by page.
+pub fn mass_delete_of(m: &Model, t: &Tally) -> Option<MassDelete> {
+    if t.size.deleted == 0 {
         return None;
     }
     let per: Vec<(usize, usize)> = super::rows::ELEMENT_TABLES
         .iter()
-        .map(|t| {
-            let of = |k: RowKind| diff.iter().filter(|e| e.key.0 == *t && e.kind == k).count();
-            let (gone, made) = (of(RowKind::Deleted), of(RowKind::Created));
+        .map(|t_| {
+            let (gone, made) = t.per.get(*t_).copied().unwrap_or((0, 0));
             let now: i64 = m
                 .sql()
-                .query_row(&format!("SELECT count(*) FROM \"{t}\""), [], |r| r.get(0))
+                .query_row(&format!("SELECT count(*) FROM \"{t_}\""), [], |r| r.get(0))
                 .unwrap_or(0);
             ((now.max(0) as usize + gone).saturating_sub(made), gone)
         })
@@ -712,9 +706,58 @@ pub fn mass_delete(m: &Model, diff: &[ElemDiff]) -> Option<MassDelete> {
     mass_of(&per)
 }
 
+/// The size of a plan read in pages, counted as [`PlanSize::of`] counts one card (an element's
+/// own row comes before the rows of its parts).
+#[derive(Default)]
+pub struct Tally {
+    seen: HashMap<ElKey, u8>,
+    pub size: PlanSize,
+    /// (deleted, created) per element table.
+    per: HashMap<String, (usize, usize)>,
+}
+
+impl Tally {
+    pub fn add(&mut self, diff: &[ElemDiff]) {
+        for e in diff {
+            let bit = match e.kind {
+                RowKind::Created => 1,
+                RowKind::Changed => 2,
+                RowKind::Deleted => 4,
+            };
+            let had = self.seen.entry(e.key.clone()).or_default();
+            // a part row of an element already counted adds nothing; a deleted and remade
+            // element counts on both sides, as on one card
+            if *had & bit != 0 || (bit == 2 && *had != 0) {
+                continue;
+            }
+            *had |= bit;
+            self.size.touched += 1;
+            let c = self.per.entry(e.key.0.clone()).or_default();
+            match e.kind {
+                RowKind::Deleted => {
+                    self.size.deleted += 1;
+                    c.0 += 1;
+                }
+                RowKind::Created => {
+                    self.size.created += 1;
+                    c.1 += 1;
+                }
+                RowKind::Changed => {}
+            }
+        }
+    }
+}
+
 /// The blocks of a mass deletion: "Allow large" by the person lifts the first, never the wipe.
 pub fn mass_issues(m: &Model, diff: &[ElemDiff], allow_large: bool) -> Vec<PlanIssue> {
-    match mass_delete(m, diff) {
+    let mut t = Tally::default();
+    t.add(diff);
+    mass_issues_of(m, &t, allow_large)
+}
+
+/// [`mass_issues`] over a plan read page by page.
+pub fn mass_issues_of(m: &Model, t: &Tally, allow_large: bool) -> Vec<PlanIssue> {
+    match mass_delete_of(m, t) {
         Some(d) if d.wipe => vec![issue(
             IssueLevel::Block,
             None,
@@ -1076,9 +1119,10 @@ mod tests {
         let got = plan_issues(&[], edits, Target::Main, false);
         assert_eq!(keys(&got), vec!["ai.issue.too_large"]);
         assert_eq!(got[0].args[0], (LARGE_PLAN + 1).to_string());
-        // past the hard cap a creating plan is still refused
-        let huge = PlanSize { touched: REFUSED_PLAN + 1, deleted: 0, created: REFUSED_PLAN + 1 };
-        assert_eq!(confirm(Target::Main, Tier::T2Apply, huge), Confirm::Refused);
+        // no size refuses: a tower of 700 000 new bodies is an ordinary Apply
+        let huge = PlanSize { touched: 700_000, deleted: 0, created: 700_000 };
+        assert_eq!(confirm(Target::Main, Tier::T2Apply, huge), Confirm::Apply);
+        assert!(plan_issues(&[], huge, Target::Main, false).is_empty());
     }
 
     fn keys(v: &[PlanIssue]) -> Vec<&'static str> {
@@ -1139,15 +1183,9 @@ mod tests {
             confirm(Target::Main, Tier::T2Apply, size(LARGE_DELETE, LARGE_DELETE + 1)),
             Confirm::AllowLarge
         );
-        let top = size(REFUSED_PLAN, 0);
-        assert_eq!(confirm(Target::Main, Tier::T2Apply, top), Confirm::AllowLarge);
-        assert!(plan_issues(&[], top, Target::Main, true).is_empty());
-        let over = size(REFUSED_PLAN + 1, 0);
-        assert_eq!(confirm(Target::Main, Tier::T3Auto, over), Confirm::Refused);
-        assert_eq!(
-            keys(&plan_issues(&[], over, Target::Main, true)),
-            vec!["ai.issue.refused_large"]
-        );
+        let huge = size(700_000, 0);
+        assert_eq!(confirm(Target::Main, Tier::T3Auto, huge), Confirm::AllowLarge);
+        assert!(plan_issues(&[], huge, Target::Main, true).is_empty());
     }
 
     #[test]
@@ -1164,7 +1202,7 @@ mod tests {
         let sizes = [
             size(1, 0),
             size(LARGE_PLAN + 1, LARGE_DELETE + 1),
-            size(REFUSED_PLAN + 1, REFUSED_PLAN + 1),
+            size(700_000, 700_000),
         ];
         for t in TIERS {
             for s in sizes {
@@ -1196,12 +1234,10 @@ mod tests {
         PlanCaps::set(&ed.model, "plan.delete_above", 0).unwrap();
         let off = PlanCaps::read(&ed.model);
         assert!(plan_issues_with(&off, &[], size(150_000, 150_000), Target::Main, false).is_empty());
-        // the refusal is a limit of the same kind, not a fixed wall
-        assert!(PlanCaps::set(&ed.model, "plan.refuse_above", 0).is_err());
-        PlanCaps::set(&ed.model, "plan.refuse_above", 900_000).unwrap();
-        let high = PlanCaps::read(&ed.model);
-        assert_eq!(high.refuse_above, REFUSED_PLAN_MAX);
-        assert!(!plan_issues_with(&high, &[], size(900_000, 0), Target::Main, true).is_empty());
+        // no limit refuses by size; a refusal stored by an older version is not read
+        assert!(PlanCaps::set(&ed.model, "plan.refuse_above", 10).is_err());
+        ed.model.set_ai_policy("plan.refuse_above", "10").unwrap();
+        assert!(plan_issues_with(&PlanCaps::read(&ed.model), &[], size(900_000, 0), Target::Main, true).is_empty());
         assert!(PlanCaps::set(&ed.model, "nope", 1).is_err());
         ed.model.set_ai_policy("plan.confirm_above", "many").unwrap();
         assert_eq!(PlanCaps::read(&ed.model).confirm_above, LARGE_PLAN);
@@ -1220,7 +1256,6 @@ mod tests {
         let un = base.under(&ed.model, Reach::Unlimited);
         assert!(k(&un).is_empty());
         assert_eq!(un.delete_above, LARGE_DELETE, "mass delete still asks");
-        assert_eq!(un.refuse_above, REFUSED_PLAN, "the card's change list is a wall");
         let del = size(LARGE_DELETE + 1, LARGE_DELETE + 1);
         assert!(!plan_issues_with(&un, &[], del, Target::Main, false).is_empty());
         // a size the project chose for itself outranks the large mode
@@ -1230,26 +1265,41 @@ mod tests {
         assert_eq!(own.under(&ed.model, Reach::Unlimited).confirm_above, usize::MAX);
     }
 
-    // Pinned behaviour: a plan of REFUSED_PLAN (150 000) changes is refused even with "Allow large",
-    // and a truncated change list blocks even with "Allow large".
+    // Pinned behaviour: no plan size refuses, even past the card's page of rows; a card that lists
+    // only part of the rows warns and blocks nothing.
     #[test]
-    fn a_plan_of_150k_refuses_and_a_truncated_diff_blocks_with_allow_large() {
-        assert_eq!(REFUSED_PLAN, 150_000);
-        let over = size(REFUSED_PLAN + 1, 0);
+    fn no_plan_size_refuses_and_a_partial_card_only_warns() {
+        let huge = size(700_000, 0);
         for allow in [false, true] {
-            let k = keys(&plan_issues(&[], over, Target::Main, allow));
-            assert_eq!(k, vec!["ai.issue.refused_large"], "allow_large={allow}");
+            let got = plan_issues(&[], huge, Target::Main, allow);
+            assert!(got.iter().all(|i| i.text_key == "ai.issue.too_large"), "allow_large={allow}");
         }
-        assert!(plan_issues(&[], size(REFUSED_PLAN, 0), Target::Main, true).is_empty());
-        let t = truncation_issues(true, 200_000);
-        assert_eq!(keys(&t), vec!["ai.issue.truncated"]);
-        assert_eq!(t[0].level, IssueLevel::Block);
-        assert!(truncation_issues(false, 10).is_empty());
+        assert!(plan_issues(&[], huge, Target::Main, true).is_empty());
+        let t = truncation_issues(200_000, 700_000);
+        assert_eq!(keys(&t), vec!["ai.issue.card_partial"]);
+        assert_eq!(t[0].level, IssueLevel::Warn);
+        assert_eq!(t[0].args, vec!["200000".to_string(), "700000".to_string()]);
+        assert!(truncation_issues(10, 10).is_empty());
+    }
+
+    /// Pages counted one by one give the size of the one card they make up.
+    #[test]
+    fn a_tally_of_pages_equals_the_size_of_the_whole() {
+        let all = [
+            elem("wall", 1, RowKind::Created),
+            elem("wall", 2, RowKind::Deleted),
+            elem("door", 3, RowKind::Changed),
+        ];
+        let mut t = Tally::default();
+        t.add(&all[..2]);
+        // a part row of wall 1 on the next page adds nothing
+        t.add(&[elem("wall", 1, RowKind::Changed), all[2].clone()]);
+        assert_eq!(t.size, PlanSize::of(&all));
     }
 
     #[test]
     fn draft_target_skips_main_caps() {
-        let over = size(REFUSED_PLAN + 1, REFUSED_PLAN + 1);
+        let over = size(700_000, 700_000);
         assert!(plan_issues(&[], over, Target::Draft, false).is_empty());
         assert_eq!(confirm(Target::Draft, Tier::T2Apply, over), Confirm::Free);
         assert!(!plan_issues(&[], over, Target::Main, false).is_empty());

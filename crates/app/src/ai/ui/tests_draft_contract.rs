@@ -205,6 +205,7 @@ impl Fx {
             variants: vec![],
             variant: 0,
             truncated: false,
+            scan: ddc_model::DiffScan::default(),
             flagged: 0,
             ack: 0,
             gated: Target::Draft,

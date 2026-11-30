@@ -68,6 +68,7 @@ fn plan_of(ed: &Editor, items: Vec<PlanItem>) -> Arc<PlanView> {
         variants: vec![],
         variant: 0,
         truncated: false,
+        scan: ddc_model::DiffScan::default(),
         flagged: 0,
         ack: 0,
         gated: Target::Draft,

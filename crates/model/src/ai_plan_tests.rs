@@ -934,6 +934,42 @@ fn diff_covers_a_whole_table_mark_and_limits() {
     );
 }
 
+/// A diff read in pages is the whole diff in the same order: every page full but the last,
+/// the same count and digest as one scan, at an exact multiple of the page and with nothing to read.
+#[test]
+fn diff_pages_make_up_the_whole_diff() {
+    let c = copies("pages");
+    let m = open_live(&c);
+    Model::backup_file(&live_path(&c), &c.base, &mut go).unwrap();
+    let head = m.change_head();
+    m.sql()
+        .execute_batch(
+            "BEGIN; WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<12)
+             INSERT INTO level(name,elevation) SELECT 'x'||i, i FROM n; COMMIT;",
+        )
+        .unwrap();
+    let ch = m.changes_since(head);
+    let (whole, scan) = m.diff_scan(&c.base, &ch, 0, usize::MAX).unwrap();
+    assert_eq!(scan.total, whole.rows.len());
+    for limit in [3usize, 5, 12, 100] {
+        let mut pages = vec![];
+        let got = m.diff_pages(&c.base, &ch, limit, &mut |p| pages.push(p)).unwrap();
+        assert_eq!(got, scan, "limit {limit}");
+        let rows: Vec<RowDiff> = pages.iter().flat_map(|p| p.rows.clone()).collect();
+        assert_eq!(rows, whole.rows, "limit {limit}");
+        let (last, full) = pages.split_last().unwrap();
+        assert!(!last.truncated && !last.rows.is_empty());
+        assert!(full.iter().all(|p| p.truncated && p.rows.len() == limit), "limit {limit}");
+        assert_eq!(pages.len(), whole.rows.len().div_ceil(limit));
+        let (first, _) = m.diff_scan(&c.base, &ch, 0, limit).unwrap();
+        assert_eq!(first, pages[0], "the first page is the card of the same limit");
+    }
+    let mut pages = vec![];
+    let none = m.diff_pages(&c.base, &Changes::default(), 3, &mut |p| pages.push(p)).unwrap();
+    assert_eq!(none.total, 0);
+    assert_eq!(pages, vec![ModelDiff::default()], "one empty page");
+}
+
 #[test]
 fn diff_shows_blobs_by_size_and_nulls_as_none() {
     let c = copies("blob");
