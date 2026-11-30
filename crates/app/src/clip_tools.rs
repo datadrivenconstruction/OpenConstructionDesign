@@ -301,7 +301,7 @@ pub(crate) fn delete_extra(a: &EditorApp) -> crate::editor::delete::Extra {
 }
 
 /// Everything selected in the plan and in 3D: (table, id) without repeats.
-fn items(a: &EditorApp) -> Items {
+pub(crate) fn items(a: &EditorApp) -> Items {
     let mut out: Items = a.ed.selection.iter().filter_map(|s| sel_item(*s)).collect();
     out.extend(a.view.e3.sel.iter().filter_map(|p| pick_item(*p)));
     if let Some(s) = crate::solid_tools::selected() {

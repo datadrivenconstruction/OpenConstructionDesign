@@ -127,6 +127,20 @@ pub fn join_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     add(c, a, cx, ModifyAct::Join(mode))
 }
 
+/// The ribbon's Make family (`family_make.rs`): the target becomes one instance of a new family.
+pub fn make_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let name = match &a["name"] {
+        J::Null => None,
+        v => match v.as_str().map(str::trim) {
+            Some(s) if !s.is_empty() && s.chars().count() <= ddc_ai::catalog::MAX_FAMILY_NAME => {
+                Some(s.to_string())
+            }
+            _ => return Err(bad("name", "needs a family name")),
+        },
+    };
+    add(c, a, cx, ModifyAct::MakeFamily { name })
+}
+
 pub fn create_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let name = name_arg(a, "name")?.ok_or_else(|| bad("name", "needs a name"))?;
     let elevation = number(a, "elevation", "metres")?;

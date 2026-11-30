@@ -120,6 +120,34 @@ impl Model {
         Ok(v)
     }
 
+    /// Adds a mesh element (world metres) as one undo step; returns its id.
+    pub fn add_mesh(
+        &mut self,
+        level: Option<i64>,
+        category: &str,
+        name: &str,
+        mesh: &ddc_geom::mesh::Mesh,
+    ) -> Result<i64, Error> {
+        let (p, i) = crate::mesh_blobs(mesh);
+        self.op("mesh_add", |db| {
+            db.execute(
+                "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,?2,?3,?4,?5)",
+                params![level, category, name, p, i],
+            )?;
+            let id = db.last_insert_rowid();
+            // a deleted mesh keeps its element material for undo; a new mesh with its id must not inherit it
+            let key = Value::Text(id.to_string());
+            let inv = Inv::default().restore_where(
+                db,
+                "mesh_material",
+                "scope='element' AND key=?1",
+                std::slice::from_ref(&key),
+            )?;
+            db.execute("DELETE FROM mesh_material WHERE scope='element' AND key=?1", [id.to_string()])?;
+            Ok((id, id, inv.delete("mesh", "id", id)))
+        })
+    }
+
     /// Deletes a solid with its properties; the `ext_ref` link stays (see the module docs).
     pub fn delete_mesh(&mut self, id: i64) -> Result<(), Error> {
         self.delete_meshes(&[id])

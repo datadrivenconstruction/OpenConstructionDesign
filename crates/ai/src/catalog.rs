@@ -1004,6 +1004,18 @@ fn mass_to_family() -> Schema {
     ])
 }
 
+pub const MAKE_FAMILY: &str = "make_family";
+const MAKE_FAMILY_HELP: &str = "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place, as Make family on the ribbon does. Walls, floors and other system elements are refused: use a group for them. The family takes the shared category of the instances, else generic, and a free name unless name is given. Edit the family later with family_read and load_family: every instance updates.";
+
+fn make_family() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("name", opt(desc("Family name; default a free \"Family N\"", str_max(MAX_FAMILY_NAME)))),
+    ])
+}
+
 const DEFINE_FAMILY_HELP: &str = "Plan: define a parametric family from structured JSON; it lands as a DRAFT family the person promotes, and nothing reaches the model before Apply. Every length, area, volume and angle parameter has a unit, and every literal length in planes, forms and constraints is text with a unit (\"500mm\") or a formula of parameters. Formulas and the flex check under `tests` (parameter sets) run before the item exists; a refusal names the path. Voids (`\"void\": true`) make holes. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).";
 
 const CREATE_GEOMETRY_HELP: &str = "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|plate, ...} or {op: pattern, ...}. Forms are extrude, revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} (every u-curve crosses every v-curve) | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines); the receipt reports flat, cold-bent and hot-bent panels. A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish, antenna reflector; stands on its hub ring), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern} instead of writing it again. A boolean works on masses and keeps both operands (`keep_tool` true): it adds a linked result mass, so make the operand with action mass, not solid. Later operations of the call name the solid, mass, freeform, panelize, surface_shell, gridshell, member or plate op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.";
@@ -2039,6 +2051,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites),
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
+    propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
     read("requirements_report", "The loaded information requirements and the failing elements per category and parameter; `export` offers the report as a workbook the person saves. Passing is not proof of code compliance.", requirements_report),
     propose(
@@ -2529,6 +2542,7 @@ mod tests {
             "measure_save",
             "edit_mass",
             "mass_to_family",
+            "make_family",
             "load_requirements",
             "create_drawing_set",
             "deliver_project",

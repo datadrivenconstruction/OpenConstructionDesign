@@ -103,6 +103,7 @@ pub mod drawq;
 mod datum_xf;
 mod drawing;
 mod elements;
+mod family_capture;
 mod family_define;
 mod family_params;
 mod family_edit;

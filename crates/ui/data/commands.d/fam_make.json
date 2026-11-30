@@ -1,0 +1,18 @@
+[
+ {
+  "id": "mod.family_make",
+  "icon": "family-new",
+  "mnemonic": "FM",
+  "shortcuts": [],
+  "tab": "modify",
+  "surfaces": [
+   "R",
+   "C"
+  ],
+  "stage": "M3",
+  "group": "modify",
+  "context": [
+   "*"
+  ]
+ }
+]

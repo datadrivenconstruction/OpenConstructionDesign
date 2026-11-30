@@ -1,0 +1,6 @@
+{
+ "cmd.mod.family_make": "Создать семейство",
+ "fam_make.default_name": "Семейство",
+ "fam_make.nothing_selected": "Ничего не выбрано",
+ "fam_make.made": "Семейство создано: выбранное стало одним экземпляром"
+}

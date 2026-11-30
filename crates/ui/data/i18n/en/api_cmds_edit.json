@@ -21,5 +21,6 @@
   "api.cmd.generate_block": "Plan a block of buildings on plots with shared site rules",
   "api.cmd.measure_save": "Save a measurement into a view",
   "api.cmd.edit_mass": "Add a history step to a mass: push, draft, shell, fillet, chamfer, offset or split",
-  "api.cmd.mass_to_family": "Make a component family from a mass timeline"
+  "api.cmd.mass_to_family": "Make a component family from a mass timeline",
+  "api.cmd.make_family": "Make a component family from the target; the target becomes one instance"
 }

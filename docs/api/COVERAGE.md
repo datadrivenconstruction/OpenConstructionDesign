@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-568 commands: 129 with an API tool, 308 UI-only, 131 model edits without an API form yet.
+569 commands: 130 with an API tool, 308 UI-only, 131 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 129 |
+| api | an API tool does the same | 130 |
 | view | UI-only: changes the view or the display, not the model | 107 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 84 |
@@ -341,6 +341,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mod.divide` | api | `split_wall` | divide wall into equal parts (parts) |
 | `mod.explain` | session |  | no handler; explain element |
 | `mod.extend` | gap | `m.trim_to_at` | extend wall to boundary |
+| `mod.family_make` | api | `make_family` | selected instances and bodies become one family instance |
 | `mod.group` | gap | `m.group_create` | name dialog then creates group |
 | `mod.group_add` | session |  | stages member for group edit |
 | `mod.group_cancel` | session |  | cancel group edit |

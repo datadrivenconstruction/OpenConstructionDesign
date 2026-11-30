@@ -46,6 +46,9 @@ pub enum ModifyAct {
     Flip { hand: bool },
     /// Geometry joins among two or more elements.
     Join(JoinMode),
+    /// Instances, masses, solids and meshes become one family and one instance of it; the name
+    /// is fixed on the copy.
+    MakeFamily { name: Option<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +81,7 @@ impl ModifyAct {
             ModifyAct::Join(JoinMode::Join) => "mod.join",
             ModifyAct::Join(JoinMode::Unjoin) => "mod.unjoin",
             ModifyAct::Join(JoinMode::Switch) => "mod.switch_join",
+            ModifyAct::MakeFamily { .. } => "mod.family_make",
         }
     }
 }
@@ -259,6 +263,11 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&str, i64)], a: &ModifyAct) -> Res
             };
             vec![]
         }
+        ModifyAct::MakeFamily { name } => {
+            let name = name.clone().unwrap_or_else(|| crate::family_make::free_name(m));
+            let cat = crate::family_make::category_of(m, rows);
+            vec![Target::Component(m.family_capture(&name, cat, rows)?.1)]
+        }
     }))
 }
 
@@ -397,9 +406,11 @@ pub fn compile(
     let mut targets = Vec::with_capacity(keys.len());
     let mut rows = vec![];
     let pin = matches!(a, ModifyAct::Pin(_));
+    let make = matches!(a, ModifyAct::MakeFamily { .. });
     for k in &keys {
-        // a pin needs no move target: every kind the model can pin is lockable, levels included
-        if pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table()) {
+        // a pin needs no move target: every kind the model can pin is lockable, levels included;
+        // masses and solids have no modify target either, a family capture reads the rows
+        if make || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
             rows.push((k.table(), k.id));
             cx.declared.insert((k.table().to_string(), k.id));
             continue;
@@ -445,7 +456,13 @@ pub fn compile(
         }
         rows = keep;
     }
-    step(cx, ToolStep::Act { targets, rows, act: a.clone() }, out)
+    let a = match a {
+        ModifyAct::MakeFamily { name: None } => {
+            ModifyAct::MakeFamily { name: Some(crate::family_make::free_name(&cx.ed.model)) }
+        }
+        other => other.clone(),
+    };
+    step(cx, ToolStep::Act { targets, rows, act: a }, out)
 }
 
 /// (id, name, elevation) of every level, lowest first.

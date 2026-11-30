@@ -51,7 +51,7 @@ fn rooms_with_fixtures() -> (Editor, i64) {
 fn fixture(id: &str) -> (Editor, i64) {
     match id {
         "route_mep" | "supply_fixtures" | "power_devices" => rooms_with_fixtures(),
-        "edit_mass" | "mass_to_family" => {
+        "edit_mass" | "mass_to_family" | "make_family" => {
             let (ed, plain, _) = masses();
             (ed, plain)
         }
@@ -248,6 +248,10 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
                 json!({"title": "Family", "mass": format!("mass:{other}"), "name": "Block"}),
             )]
         }
+        "make_family" => vec![tool(
+            id,
+            json!({"title": "Block", "target": {"refs": [format!("mass:{panel}")]}, "name": "Block"}),
+        )],
         "set_material" => vec![tool(
             id,
             json!({"title": "Steel", "name": "steel S355", "look": "steel", "color": "#7a8088"}),

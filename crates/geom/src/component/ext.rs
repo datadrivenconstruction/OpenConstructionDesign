@@ -216,6 +216,19 @@ pub struct Nest {
     pub set: Vec<(String, NestVal)>,
 }
 
+/// A nest evaluated for one set of parent values (`Ext::nest_places`).
+#[derive(Clone, Debug)]
+pub struct NestPlace {
+    pub name: String,
+    pub family: Arc<Family>,
+    pub ty: Option<String>,
+    /// Type values of `ty` with the `set(...)` bindings applied.
+    pub values: Vec<(String, Value)>,
+    /// Position in definition coordinates (before the insertion point shift).
+    pub at: [f64; 3],
+    pub rot: f64,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ext {
     pub free_refs: Vec<FreeRef>,
@@ -654,15 +667,9 @@ impl Ext {
         Ok((c, ty))
     }
 
-    /// Tail of `build`: nested families, then a shift to the insertion point.
-    pub(super) fn finish_build(
-        &self,
-        r: &Resolved,
-        lod: Lod,
-        b: &mut Built,
-    ) -> Result<(), FamilyError> {
-        let had_solids = b.parts.iter().any(|p| !p.void);
-        let mut first = !had_solids;
+    /// Visible nests evaluated for the computed values: target, values, position, rotation.
+    pub fn nest_places(&self, r: &Resolved) -> Result<Vec<NestPlace>, FamilyError> {
+        let mut out = vec![];
         for n in &self.nests {
             if r.hidden.contains(&n.name) {
                 continue;
@@ -699,12 +706,6 @@ impl Ext {
                 tv.retain(|x| x.0 != *k);
                 tv.push((k.clone(), v));
             }
-            let cr = child
-                .resolve(&tv, &[])
-                .map_err(|e| gerr(format!("{}: {e}", child.name)))?;
-            let cb = child
-                .build(&cr, lod)
-                .map_err(|e| gerr(format!("{}: {e}", child.name)))?;
             let at = [
                 len(&n.at[0], r, &n.name)?,
                 len(&n.at[1], r, &n.name)?,
@@ -720,7 +721,41 @@ impl Ext {
                 }
                 None => 0.0,
             };
-            append(b, &cb, &n.name, at, rot, &mut first);
+            out.push(NestPlace {
+                name: n.name.clone(),
+                family: child,
+                ty,
+                values: tv,
+                at,
+                rot,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Tail of `build`: nested families, then a shift to the insertion point.
+    pub(super) fn finish_build(
+        &self,
+        r: &Resolved,
+        lod: Lod,
+        b: &mut Built,
+    ) -> Result<(), FamilyError> {
+        let had_solids = b.parts.iter().any(|p| !p.void);
+        let mut first = !had_solids;
+        for n in self.nest_places(r)? {
+            let gerr = |msg: String| FamilyError::Geometry {
+                solid: n.name.clone(),
+                msg,
+            };
+            let cr = n
+                .family
+                .resolve(&n.values, &[])
+                .map_err(|e| gerr(format!("{}: {e}", n.family.name)))?;
+            let cb = n
+                .family
+                .build(&cr, lod)
+                .map_err(|e| gerr(format!("{}: {e}", n.family.name)))?;
+            append(b, &cb, &n.name, n.at, n.rot, &mut first);
         }
         let o = self.origin_at(r)?;
         if o.x != 0.0 || o.y != 0.0 || o.z != 0.0 {
@@ -883,6 +918,11 @@ fn nest(rest: &str) -> Result<Nest, String> {
         rot,
         set,
     })
+}
+
+/// Texts of the top-level nested definitions (`begin … end`), in order.
+pub fn nested_texts(text: &str) -> Result<Vec<String>, FamilyError> {
+    Ok(split_nested(text)?.1.into_iter().map(|b| b.1).collect())
 }
 
 /// Cuts out `begin … end` blocks (nested definitions): returns the parent text with blank lines in
