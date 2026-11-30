@@ -87,6 +87,15 @@ pub fn inset(r: &Region, d: f64) -> Vec<Region> {
     pieces(ddc_geom::poly::subtract(&host(r), &sausages(r, d)))
 }
 
+/// A plan outline grown by `d` with mitered corners, counterclockwise; unchanged when `d` is not
+/// positive or the outline has no area.
+pub fn outset_ring(ring: &[P], d: f64) -> Vec<P> {
+    match clean(ring, true) {
+        Some(outer) if d > 0.0 => outset(&Region { outer, holes: vec![] }, d).outer,
+        _ => ring.to_vec(),
+    }
+}
+
 /// The region grown by `d` with mitered corners; courtyards shrink and may close.
 pub fn outset(r: &Region, d: f64) -> Region {
     let ((x0, y0), (x1, y1)) = super::footprint::bbox(&r.outer);

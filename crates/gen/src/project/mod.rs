@@ -54,6 +54,7 @@ pub mod mech;
 pub mod names;
 pub mod nav;
 mod offset;
+pub use offset::outset_ring;
 pub mod openings;
 mod place;
 pub mod railings;

@@ -1897,6 +1897,13 @@ pub(super) fn resolve_group(
                             rise: slope.map_or(0.0, |s| s.to_radians().tan()),
                         }
                     }
+                    // a footprint needs one sloped edge to build: without any it is one level
+                    // plane over the outline with its overhang
+                    (None, None) if slopes.iter().all(|s| s.is_none()) => {
+                        let ring = ddc_gen::project::outset_ring(ring, *overhang);
+                        let tail = ring.first().copied().unwrap_or_default();
+                        RoofKind::Arrow { ring, tail, head: (tail.0 + 1.0, tail.1), rise: 0.0 }
+                    }
                     (None, None) => RoofKind::Footprint {
                         ring: ring.clone(),
                         slopes,
@@ -1907,7 +1914,7 @@ pub(super) fn resolve_group(
                     level: *level,
                     slab_type: type_or_first(cx, stype, "slab_type")?,
                     offset: *offset,
-                    overhang: if vault.is_some() || eave.is_some() { 0.0 } else { *overhang },
+                    overhang: if matches!(kind, RoofKind::Footprint { .. }) { *overhang } else { 0.0 },
                     fascia: 0.0,
                     kind,
                 }));
