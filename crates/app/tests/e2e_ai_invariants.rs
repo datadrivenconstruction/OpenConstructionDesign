@@ -558,7 +558,7 @@ fn a_pose_snapshot_answers_with_the_pose_and_label_places() {
 
 fn mcp_call(s: &mut UiSession, ed: &mut Editor, name: &str, args: J) -> ToolOutcome {
     let (tx, rx) = mpsc::channel();
-    s.mcp(ed, McpCall::new("agent", name, args, tx));
+    s.mcp_call(ed, McpCall::new("agent", name, args, tx), None);
     let until = Instant::now() + WAIT;
     loop {
         s.pump_core(ed);
