@@ -43,6 +43,8 @@ pub(super) struct Index {
     pub products: u64,
     pub dup_ids: u64,
     pub dup_guids: u64,
+    /// GlobalId that two storeys share: such a storey cannot be told from a new one.
+    pub dup_storey: Option<String>,
     pub dangling: u64,
     pub ended: bool,
 }
@@ -110,8 +112,12 @@ impl Index {
                 refs.set(r);
             });
             if let Some(g) = guid_of(e.args) {
-                if ix.rooted.insert(g.to_string(), e.id).is_some() {
+                let repeated = ix.rooted.insert(g.to_string(), e.id).is_some();
+                if repeated {
                     ix.dup_guids += 1;
+                    if e.ty.eq_ignore_ascii_case(b"IFCBUILDINGSTOREY") {
+                        ix.dup_storey = Some(g.to_string());
+                    }
                 }
                 let t = match ty_ix.get(e.ty) {
                     Some(t) => *t,

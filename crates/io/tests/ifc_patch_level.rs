@@ -208,6 +208,22 @@ fn plain(tag: &str, schema: &str) -> Fx {
     setup(tag, schema, fixture(schema, STOREYS_REL, ""))
 }
 
+/// Two storeys with one GlobalId: the level that lost its link was read from the file and must
+/// not be written into it a second time.
+#[test]
+fn storeys_sharing_a_guid_are_not_written_again() {
+    for s in SCHEMAS {
+        let rel = STOREYS_REL.replace("(#16)", "(#16,#60)");
+        let twin = "#60=IFCBUILDINGSTOREY('0000000000000000000002',#4,'L2',$,$,#15,$,$,.ELEMENT.,6000.);";
+        let f = setup("twin", s, fixture(s, &rel, twin));
+        match f.patch() {
+            Err(PatchError::Doubt { detail, .. }) => assert!(detail.contains("0000000000000000000002"), "{s}: {detail}"),
+            Err(e) => panic!("{s}: {e}"),
+            Ok(p) => assert_eq!(p.added, 0, "{s}"),
+        }
+    }
+}
+
 #[test]
 fn new_level_appended_as_storey() {
     for s in SCHEMAS {
