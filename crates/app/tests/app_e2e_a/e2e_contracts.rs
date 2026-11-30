@@ -122,7 +122,21 @@ fn rows() -> Vec<Row> {
 
 // ---------------------------------------------------------------- fixture
 
+/// An empty user folder for this process: no row reads or writes the real one, and what a row
+/// does never depends on what is saved on this machine (a connection of the assistant).
+fn isolate() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let dir = std::env::temp_dir().join(format!("ddc_contracts_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("APPDATA", &dir);
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+    });
+}
+
 fn probe() -> EditorApp {
+    isolate();
     EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into())
 }
 
@@ -142,6 +156,7 @@ struct Fx {
 /// curtain wall east of the ring. Written
 /// straight into the model: the editor undo stack starts empty.
 fn fixture() -> Fx {
+    isolate();
     let mut ed = Editor::new_in_memory().unwrap();
     let l1 = ed.level;
     let wt = ed.types[0].id;
