@@ -138,8 +138,8 @@ impl std::fmt::Display for AiError {
     }
 }
 
-/// The end of the app, on every exit route: the server and the session are stopped and their
-/// threads joined (the session's with its bounded wait) while the UI thread still runs.
+/// The end of the window, closed or lost: the server is joined and the session waited for, with
+/// its bound, while the UI thread runs. Windowless exits do not call this: teardown detaches.
 pub fn shutdown() {
     mcp_bridge::shutdown();
     drop(with_session(|s| s.take()));
