@@ -285,6 +285,27 @@ fn schema_violations_are_refused_by_the_gate() {
 }
 
 #[test]
+fn pin_all_walls_pins_exactly_the_walls_once_each() {
+    let pin = |target: J| tool("pin_elements", json!({"title": "Pin", "target": target, "pinned": true}));
+    // a filter, and the same wall named twice: either way one pin per wall, none for the doors
+    let calls = [
+        pin(json!({"filter": "walls"})),
+        pin(json!({"refs": ["wall:1", "wall:1", "wall:2", "wall:3"]})),
+    ];
+    for call in calls {
+        let (mut ed, [a, ..]) = fixture();
+        add_door(&mut ed, a, 2.0);
+        add_door(&mut ed, a, 6.0);
+        let (mut s, provider) = run(&mut ed, vec![call]);
+        assert!(!tool_results(&provider)[0].1);
+        apply_and_check(&mut s, &mut ed);
+        let pins = ed.model.pinned().unwrap();
+        assert_eq!(pins.len(), 3, "{pins:?}");
+        assert!(pins.iter().all(|p| p.0 == "wall"), "{pins:?}");
+    }
+}
+
+#[test]
 fn a_level_is_locked_through_pin_elements_and_keeps_its_elevation() {
     let (mut ed, _) = fixture();
     let lv = ed.level;
