@@ -259,7 +259,9 @@ fn move_in_3d_points_on_the_height_of_the_element() {
     r.ed.selection = vec![Sel::Body(BodyKind::Beam, id)];
     assert!(crate::interact::sessions::modify::start(&mut r.ed, crate::modify_tools::Op::Move));
     r.frame(vec![]);
-    let (a, b) = (r.screen(1.0, 0.0, 4.8), r.screen(3.0, 0.0, 4.8));
+    // points on the top face, 0.2 above the beam axis: the height seen under the cursor
+    let top = 5.0;
+    let (a, b) = (r.screen(1.0, 0.0, 5.0), r.screen(3.0, 0.0, 5.0));
     r.click(a);
     assert!(super::points(&r.ed) > 0, "the first point is set");
     // before the second click: a ghost of the beam and the vector with its length at the cursor
@@ -267,7 +269,7 @@ fn move_in_3d_points_on_the_height_of_the_element() {
     let (ts, _, vector) = super::ghost(&r.ed, r.ed.elevation, r.view.e3.plan_z).expect("a ghost");
     assert_eq!(ts.len(), 1);
     let (va, vb, len) = vector.expect("a move vector");
-    assert!((len - 2.0).abs() < 0.35 && (va.z - 4.8).abs() < 1e-3 && (vb.z - 4.8).abs() < 1e-3, "{va:?} {vb:?} {len}");
+    assert!((len - 2.0).abs() < 0.35 && (va.z - top).abs() < 1e-3 && (vb.z - top).abs() < 1e-3, "{va:?} {vb:?} {len}");
     r.click(b);
     let moved = r.ed.model.beam(id).unwrap();
     assert!((moved.a.0 - 2.0).abs() < 0.35 && moved.a.1.abs() < 0.35, "{:?}", moved.a);
