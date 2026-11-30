@@ -56,6 +56,25 @@ fn cantilever(l: f64) -> Frame {
 }
 
 #[test]
+fn work_counts_every_phase_and_never_the_clock() {
+    let one = cantilever(3.0);
+    let a = run(&one).work;
+    assert_eq!(a, run(&one).work, "the count is the same on every run");
+    let mut more = cantilever(3.0);
+    more.cases.push(case("b", vec![Load::udl(0, down(1.0), Axes::Global)]));
+    assert!(run(&more).work > a, "a second load case costs more");
+    let mut two = frame(vec![[0.0, 0.0, 0.0], [3.0, 0.0, 0.0], [6.0, 0.0, 0.0]]);
+    two.members = vec![one.members[0].clone(), one.members[0].clone()];
+    two.members[0].i = 0;
+    two.members[0].j = 1;
+    two.members[1].i = 1;
+    two.members[1].j = 2;
+    two.supports = one.supports.clone();
+    two.cases = one.cases.clone();
+    assert!(run(&two).work > a, "a second member costs more");
+}
+
+#[test]
 fn simply_supported_udl() {
     let (l, q) = (6.0f64, 10e3);
     let mut fr = frame(vec![[0.0; 3], [3.0, 0.0, 0.0], [6.0, 0.0, 0.0]]);

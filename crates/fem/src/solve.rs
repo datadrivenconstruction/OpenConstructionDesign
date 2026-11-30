@@ -63,6 +63,9 @@ pub struct Solution {
     /// Free equations and stored profile entries of the factor.
     pub equations: usize,
     pub profile: usize,
+    /// Arithmetic operations of this solve, counted from the sizes of every phase (element
+    /// matrices, factor, back substitution, member recovery, combinations). Machine independent.
+    pub work: f64,
 }
 
 const NONE: usize = usize::MAX;
@@ -685,5 +688,14 @@ pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
         envelopes.push(EnvelopeResult { name: env.name.clone(), max, min });
     }
 
-    Ok(Solution { cases, combos, envelopes, equations: neq, profile: sky.profile() })
+    let (ne, np, nc) = (els.len() as f64, sky.profile() as f64, fr.cases.len() as f64);
+    let pts: f64 = xs.iter().map(|x| x.len() as f64).sum();
+    let per_result = 6.0 * nn as f64 + 12.0 * ne + 6.0 * pts;
+    let factors: f64 = fr.combos.iter().map(|c| c.factors.len() as f64).sum::<f64>()
+        + fr.envelopes.iter().map(|e| (e.cases.len() + e.combos.len()) as f64).sum::<f64>();
+    let work = 7000.0 * ne // element matrices and their transforms
+        + np * np / (neq.max(1) as f64) + np // factor
+        + nc * (2.0 * np + 1200.0 * ne + 12.0 * pts + per_result) // per case: substitute, recover members
+        + factors * per_result; // combinations and envelopes
+    Ok(Solution { cases, combos, envelopes, equations: neq, profile: sky.profile(), work })
 }

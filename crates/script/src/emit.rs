@@ -48,6 +48,8 @@ pub(crate) struct Builder {
     pub geo: Vec<crate::audit::Geo>,
     /// CPU time spent in structural checks; the script's CPU limit does not count it.
     pub cpu_credit: std::time::Duration,
+    /// Solver work of the structural checks so far; the run cap counts it, not the clock.
+    pub check_work: f64,
 }
 
 fn r9(v: f64) -> f64 {

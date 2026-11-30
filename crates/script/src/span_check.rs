@@ -21,10 +21,17 @@ const E: f64 = 210e9;
 const G: f64 = 81e9;
 const DENSITY: f64 = 7850.0;
 const GRAV: f64 = 9.81;
-/// Longest the sizing may run, s; it then keeps the sections reached.
+/// Longest the sizing may run, in model seconds (see `WORK_PER_S`); it then keeps the sections reached.
 pub(crate) const BUDGET: f64 = 30.0;
-/// Analysis time one script run may spend in all its checks together; it is also what the CPU limit forgives.
+/// Analysis one script run may spend in all its checks together, in model seconds.
 pub(crate) const RUN_CAP: f64 = 30.0;
+/// Solver work (`ddc_fem::Solution::work`, operations of every solver phase) of one model
+/// second. The sizing is cut by the work it has done, not by the clock, so a script gives the same
+/// sections on a busy and on an idle machine. Chosen by rule: the median over the long-span
+/// recipes of their median work per solver second on an idle machine (3 runs each: 5.1e7 for a
+/// 224-member truss, 5.7e7 for the 2672-member hangar frame, 6.9e7 for the 976-member stadium
+/// roof), so no recipe gets more than about 12 % more real time than the old 30 s clock gave.
+pub(crate) const WORK_PER_S: f64 = 5.7e7;
 /// Rounds of stiffening spent on the frequency alone.
 const FREQ_STEPS: usize = 4;
 
@@ -462,8 +469,10 @@ pub(crate) struct Design {
     pub f1: f64,
     pub mass: f64,
     pub solves: usize,
-    /// Wall time spent solving, s.
+    /// Wall time spent solving, s: reported and credited against the CPU limit, never a decision.
     pub secs: f64,
+    /// Solver work done, in `WORK_PER_S` units: the sizing budget counts this.
+    pub work: f64,
     /// Largest factored support reaction per support node: (node index, [Fx, Fy, Fz] N).
     pub react: Vec<(usize, [f64; 3])>,
     pub notes: Vec<String>,
@@ -533,9 +542,18 @@ struct Result_ {
     react: Vec<(usize, [f64; 3])>,
 }
 
-fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rules) -> Result<Result_, String> {
+#[cfg(test)]
+thread_local! {
+    /// Test only: seconds every solve is made to take, standing in for a loaded machine.
+    static SLOW_SOLVE: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
+fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rules, work: &mut f64) -> Result<Result_, String> {
     let fr = frame(lat, groups, lads, r);
     let sol = solve(&fr, &Options { stations: 2, ..Options::default() }).map_err(|e| e.to_string())?;
+    #[cfg(test)]
+    SLOW_SOLVE.with(|d| std::thread::sleep(std::time::Duration::from_secs_f64(d.get())));
+    *work += sol.work;
     let mut util = vec![0.0f64; groups.len()];
     let mut nmax = vec![0.0f64; groups.len()];
     for c in 1..=3 {
@@ -585,6 +603,19 @@ fn len_of(lat: &Lat, g: usize) -> f64 {
     lat.mems.iter().filter(|m| m.g == g).map(|m| lat.nodes[m.a].sub(lat.nodes[m.b]).len()).sum()
 }
 
+const CUT_NOTE: &str = "sizing stopped at its work budget; the sections reached are kept";
+
+/// True once the work budget is spent; the first time, the person is told in the notes.
+fn over(d: &mut Design, budget: f64) -> bool {
+    if d.work <= budget * WORK_PER_S {
+        return false;
+    }
+    if !d.notes.iter().any(|n| n == CUT_NOTE) {
+        d.notes.push(CUT_NOTE.into());
+    }
+    true
+}
+
 /// Sizes the groups of `lat` (their `idx` is set) and checks the criteria.
 pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, budget: f64) -> Design {
     let lads: Vec<Vec<Sec>> = groups
@@ -617,7 +648,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
     let t0 = Instant::now();
     macro_rules! run {
         () => {
-            match analyse(lat, groups, &lads, crit, r) {
+            match analyse(lat, groups, &lads, crit, r, &mut d.work) {
                 Ok(x) => {
                     d.solves += 1;
                     d.secs = t0.elapsed().as_secs_f64();
@@ -632,7 +663,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
     }
     // 1. scale each group's section to its utilisation (up and down), a few rounds
     for round in 0..8 {
-        if d.secs > budget {
+        if over(&mut d, budget) {
             break;
         }
         let x = run!();
@@ -668,8 +699,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
     let mut fsteps = 0;
     // one group a stiffening round, so more rounds than when every stiff group stepped
     for _ in 0..80 {
-        if d.secs > budget {
-            d.notes.push("sizing stopped at its time budget; the sections reached are kept".into());
+        if over(&mut d, budget) {
             break;
         }
         let x = run!();
@@ -700,12 +730,12 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         let s0 = short(&x);
         let mut best: Option<(usize, f64)> = None;
         for g in 0..groups.len() {
-            if groups[g].fixed || !used(lat, g) || groups[g].idx + 1 >= lads[g].len() || d.secs > budget {
+            if groups[g].fixed || !used(lat, g) || groups[g].idx + 1 >= lads[g].len() || over(&mut d, budget) {
                 continue;
             }
             let dm = (lads[g][groups[g].idx + 1].a - lads[g][groups[g].idx].a) * len_of(lat, g) * DENSITY;
             groups[g].idx += 1;
-            let tried = analyse(lat, groups, &lads, crit, r);
+            let tried = analyse(lat, groups, &lads, crit, r, &mut d.work);
             groups[g].idx -= 1;
             d.solves += 1;
             d.secs = t0.elapsed().as_secs_f64();
@@ -742,14 +772,14 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         for _ in 0..lads.iter().map(Vec::len).max().unwrap_or(0) {
             let mut trimmed = false;
             for g in 0..groups.len() {
-                if d.secs > budget {
+                if over(&mut d, budget) {
                     break;
                 }
                 if groups[g].fixed || !used(lat, g) || groups[g].idx == 0 {
                     continue;
                 }
                 groups[g].idx -= 1;
-                let kept = match analyse(lat, groups, &lads, crit, r) {
+                let kept = match analyse(lat, groups, &lads, crit, r, &mut d.work) {
                     Ok(x) => {
                         d.solves += 1;
                         let ok = x.util.iter().all(|u| *u <= umax + 1e-9) && x.defl <= crit.limit && x.f1 >= f_ref - 1e-9;
@@ -882,6 +912,105 @@ mod tests {
         assert!(d1.failed.is_none() && d1.ok && d1.util_max <= 0.95 + 1e-9, "{d1:?}");
         assert!(d2.ok && d2.util_max <= 0.5 + 1e-9, "{d2:?}");
         assert!(i2 > i1 && d2.mass > d1.mass, "{i1} {i2} {} {}", d1.mass, d2.mass);
+    }
+
+    /// The sizing gives the same sections whatever the machine is doing: its budget counts solver
+    /// work, not the clock. The same grid frame is sized with a budget of half the work of the
+    /// full run, at full speed and with every solve made slow; the sections, the solves and the
+    /// notes must agree (a clock-driven cut stops much earlier on the slow machine).
+    #[test]
+    fn a_cut_sizing_does_not_depend_on_how_busy_the_machine_is() {
+        let n = 9usize;
+        let at = |i: usize, j: usize| V3::new(i as f64 * 4.0, j as f64 * 4.0, 0.0);
+        let mut lat = Lat::default();
+        for i in 0..n {
+            for j in 0..n {
+                if i + 1 < n {
+                    lat.member(at(i, j), at(i + 1, j), 0, false);
+                }
+                if j + 1 < n {
+                    lat.member(at(i, j), at(i, j + 1), 1, false);
+                }
+            }
+        }
+        for (i, j) in [(0, 0), (n - 1, 0), (0, n - 1), (n - 1, n - 1)] {
+            lat.support(at(i, j), [true, true, true], true);
+        }
+        let mid = at(n / 2, n / 2);
+        lat.load(1, mid, [0.0, 0.0, -400e3]);
+        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0 };
+        let size = |budget: f64| {
+            let mut gs = vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)];
+            let d = design(&lat, &mut gs, &crit, &Rules::new(), budget);
+            (d.solves, d.work.to_bits(), gs.iter().map(|g| g.idx).collect::<Vec<_>>(), d.notes.clone())
+        };
+        let full = design(&lat, &mut vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)], &crit, &Rules::new(), 1e6);
+        assert!(full.solves >= 6, "{} solves: the frame must need several", full.solves);
+        let budget = full.work * 0.5 / WORK_PER_S;
+        let idle = size(budget);
+        assert!(idle.0 < full.solves && idle.0 >= 2, "the budget must cut the run: {} of {}", idle.0, full.solves);
+        SLOW_SOLVE.with(|d| d.set(budget.clamp(0.001, 0.2)));
+        let slow = size(budget);
+        SLOW_SOLVE.with(|d| d.set(0.0));
+        assert_eq!(slow, idle);
+    }
+
+    /// The recipes that come near the sizing budget give the same op hash whatever the machine is
+    /// doing: every solve is made slow (a busy machine), the clock would cut them earlier.
+    #[test]
+    fn long_span_recipes_do_not_change_when_every_solve_is_slow() {
+        #[path = "../../../tests/data/scenes.rs"]
+        mod scenes;
+        use crate::{GeoScript, RunOpts, Sandbox};
+        let o = RunOpts::new(ddc_ops::Ref::name(ddc_ops::Cat::Level, "Level 1"), serde_json::json!({}));
+        for (name, delay) in [("stadium_roof", 2.0), ("hangar_space_frame", 3.0)] {
+            let src = scenes::scene(name).unwrap();
+            let fast = Sandbox.run(src, &o).unwrap();
+            SLOW_SOLVE.with(|d| d.set(delay));
+            let slow = Sandbox.run(src, &o);
+            SLOW_SOLVE.with(|d| d.set(0.0));
+            let slow = slow.unwrap();
+            assert_eq!(fast.hash, slow.hash, "{name}");
+        }
+    }
+
+    /// A sizing that stopped at its work budget says so, wherever the search was when it stopped.
+    #[test]
+    fn a_cut_sizing_always_tells_the_person() {
+        let n = 7usize;
+        let at = |i: usize, j: usize| V3::new(i as f64 * 4.0, j as f64 * 4.0, 0.0);
+        let mut lat = Lat::default();
+        for i in 0..n {
+            for j in 0..n {
+                if i + 1 < n {
+                    lat.member(at(i, j), at(i + 1, j), 0, false);
+                }
+                if j + 1 < n {
+                    lat.member(at(i, j), at(i, j + 1), 1, false);
+                }
+            }
+        }
+        for (i, j) in [(0, 0), (n - 1, 0), (0, n - 1), (n - 1, n - 1)] {
+            lat.support(at(i, j), [true, true, true], true);
+        }
+        let mid = at(n / 2, n / 2);
+        lat.load(1, mid, [0.0, 0.0, -400e3]);
+        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0 };
+        let size = |budget: f64| {
+            let mut gs = vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)];
+            let d = design(&lat, &mut gs, &crit, &Rules::new(), budget);
+            (d, gs.iter().map(|g| g.idx).collect::<Vec<_>>())
+        };
+        let (full, full_idx) = size(1e6);
+        let mut cuts = 0;
+        for k in 1..40 {
+            let (d, idx) = size(full.work * f64::from(k) / 40.0 / WORK_PER_S);
+            if d.solves < full.solves || idx != full_idx {
+                cuts += 1;
+                assert!(d.notes.iter().any(|n| n.contains("work budget")), "{k}/40: {} of {} solves, no note: {:?}", d.solves, full.solves, d.notes);
+            }
+        }
+        assert!(cuts >= 10, "the budgets must cut the run often: {cuts}");
     }
 
     #[test]

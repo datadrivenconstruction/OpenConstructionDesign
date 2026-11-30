@@ -103,7 +103,7 @@ fn run_design(lua: &Lua, lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules
     if !size {
         return Ok(None);
     }
-    let spent = crate::stdlib::builder(lua)?.cpu_credit.as_secs_f64();
+    let spent = crate::stdlib::builder(lua)?.check_work / sc::WORK_PER_S;
     let left = sc::RUN_CAP - spent;
     if left <= 0.0 {
         return Err(mlua::Error::RuntimeError(format!(
@@ -112,7 +112,10 @@ fn run_design(lua: &Lua, lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules
         )));
     }
     let d = sc::design(lat, groups, crit, r, left.min(sc::BUDGET));
-    crate::stdlib::builder(lua)?.cpu_credit += Duration::from_secs_f64(d.secs);
+    let mut b = crate::stdlib::builder(lua)?;
+    b.cpu_credit += Duration::from_secs_f64(d.secs);
+    b.check_work += d.work;
+    drop(b);
     Ok(Some(d))
 }
 
