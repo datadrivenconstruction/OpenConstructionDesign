@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Every creation path puts new elements on the active level, not on the first one.
 //! A model of three levels with the middle one active; each path draws one element and every
 //! row it adds must sit on that level.

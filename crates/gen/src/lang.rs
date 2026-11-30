@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Brief words beyond the English in the code: every `data/lang/<locale>/<list>.json` maps a key
 //! to words, and a brief in any language is read with the words of every locale.
 use std::collections::HashMap;
