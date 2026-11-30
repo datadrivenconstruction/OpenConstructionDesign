@@ -472,6 +472,18 @@ mod tests {
     }
 
     #[test]
+    fn a_model_put_in_by_bytes_opens_fitted_whole() {
+        let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "t".into());
+        a.plan.scale = 2000.0;
+        a.plan.center = v2(5e4, 5e4);
+        a.ed.replace_model(crate::help::sample::build(false).unwrap()).unwrap();
+        crate::project_ui::show_whole_model(&mut a);
+        let rect = egui::Rect::from_center_size(egui::Pos2::ZERO, egui::vec2(700.0, 700.0));
+        assert!(!a.ed.walls.is_empty());
+        assert!(!a.plan.is_cut(&a.ed, rect), "scale {} centre {:?}", a.plan.scale, a.plan.center);
+    }
+
+    #[test]
     fn first_view_table() {
         let levels = [1, 2, 3];
         // reopened: its last view

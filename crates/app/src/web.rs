@@ -219,6 +219,7 @@ impl WebEditor {
         let view_only = self.host.borrow().view_only;
         self.with(|a| {
             a.ed.replace_model(m)?;
+            crate::project_ui::show_whole_model(a);
             a.ed.model.set_query_only(view_only)
         })?
         .map_err(err)
