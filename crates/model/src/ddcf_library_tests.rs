@@ -3,7 +3,7 @@
 //! The built-in library under the `.ddcf` v2 format: every family upgrades to the same
 //! semantics, the canonical print is stable.
 
-use crate::components::library_sources;
+use crate::components::{library, library_source, library_sources};
 use ddc_geom::component::ddcf::{self, Meta};
 use ddc_geom::component::{Family, Lod};
 use std::collections::HashSet;
@@ -29,6 +29,15 @@ fn without_header(s: &str) -> String {
         .map(|l| format!("{l}
 "))
         .collect()
+}
+
+#[test]
+fn every_library_family_is_found_by_its_name() {
+    for f in library().unwrap() {
+        let src = library_source(&f.name).unwrap_or_else(|| panic!("{}: no source", f.name));
+        assert_eq!(Family::parse(src).unwrap().name, f.name);
+    }
+    assert!(library_source("No Such Family").is_none());
 }
 
 #[test]

@@ -38,6 +38,11 @@ pub fn library_sources() -> Vec<&'static str> {
         .collect()
 }
 
+/// The text of the built-in family `name`, whatever header lines come before its family line.
+pub fn library_source(name: &str) -> Option<&'static str> {
+    library_sources().into_iter().find(|s| Family::parse(s).is_ok_and(|f| f.name == name))
+}
+
 /// Built-in library families.
 pub fn library() -> Result<Vec<Family>, Error> {
     library_sources()
@@ -973,9 +978,7 @@ impl Model {
         if let Some(id) = self.family_id(name)? {
             return Ok(id);
         }
-        let src = library_sources()
-            .into_iter()
-            .find(|s| Family::parse(s).is_ok_and(|f| f.name == name))
+        let src = library_source(name)
             .ok_or_else(|| Error::Invalid(format!("no library family {name}")))?;
         self.load_family(src)
     }

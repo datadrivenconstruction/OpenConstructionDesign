@@ -903,10 +903,7 @@ fn fixture_types(
         let fam = match cx.ed.model.family_id(f.family)? {
             Some(id) => id,
             None => {
-                let head = format!("family {}", f.family);
-                let def = ddc_model::library_sources()
-                    .into_iter()
-                    .find(|s| s.lines().any(|x| x.trim() == head))
+                let def = ddc_model::library_source(f.family)
                     .ok_or_else(|| PlanError(format!("no library family {}", f.family)))?;
                 let step = ModelStep::Family {
                     def: def.to_string(),

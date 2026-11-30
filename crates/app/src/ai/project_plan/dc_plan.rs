@@ -29,10 +29,7 @@ fn comp_type(
     let fam = match cx.ed.model.family_id(family)? {
         Some(id) => id,
         None => {
-            let head = format!("family {family}");
-            let def = ddc_model::library_sources()
-                .into_iter()
-                .find(|s| s.lines().any(|x| x.trim() == head))
+            let def = ddc_model::library_source(family)
                 .ok_or_else(|| PlanError(format!("no library family {family}")))?;
             push(cx, out, ModelStep::Family { def: def.to_string(), overwrite: false })?;
             cx.ed.model.family_id(family)?.ok_or_else(|| PlanError(format!("family {family} was not loaded")))?
