@@ -249,17 +249,17 @@ fn check_pattern(name: &str, args: &[Value]) -> mlua::Result<()> {
 fn limit_error(kind: LimitKind, line: u32, opts: &RunOpts) -> ScriptError {
     let l = &opts.limits;
     let message = match kind {
-        LimitKind::Cpu => format!("stopped after {} s of CPU time", l.cpu.as_secs_f64()),
-        LimitKind::Memory => format!("stopped at the {} MB memory limit", l.memory >> 20),
-        LimitKind::Ops => format!("stopped after {} operations", l.ops),
-        LimitKind::Elements => format!("more than {} elements", max_elements(opts)),
+        LimitKind::Cpu => format!("CPU time limit of {} s reached", l.cpu.as_secs_f64()),
+        LimitKind::Memory => format!("memory limit of {} MB reached", l.memory >> 20),
+        LimitKind::Ops => format!("operations limit of {} (executed lines plus loop turns) reached", l.ops),
+        LimitKind::Elements => format!("elements limit of {} reached", max_elements(opts)),
     };
     ScriptError {
         kind: ErrorKind::Limit(kind),
         line: line.max(1),
         col: 1,
         message,
-        hint: hint::limit(kind),
+        hint: hint::limit(kind, opts.limits.allow_many, ELEMENTS_HARD),
         log: vec![],
     }
 }
