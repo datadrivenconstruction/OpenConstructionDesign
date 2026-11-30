@@ -1458,6 +1458,7 @@ impl Core {
             return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
         };
         let can_see = images;
+        let items_before = self.plan.next_item;
         match run(self, args, cx) {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
@@ -1478,6 +1479,16 @@ impl Core {
                 }
             }
             Err(e) => {
+                // a refused call leaves nothing behind: items a tool planned before it failed go too
+                // ids above `items_before` are this call's; an older item (id == items_before) stays
+                if self.plan.items.iter().any(|i| i.id > items_before) {
+                    self.plan.items.retain(|i| i.id <= items_before);
+                    self.plan.slot_owner.retain(|_, owner| *owner <= items_before);
+                    if let Err(re) = self.replan() {
+                        let r = fmt::error(&format!("{e}; taking the planned items back failed: {re}"));
+                        return ToolOutcome { text: r.text, images: vec![], is_error: true, flagged: r.flagged };
+                    }
+                }
                 let r = fmt::error(&e);
                 self.flagged += r.flagged;
                 ToolOutcome {

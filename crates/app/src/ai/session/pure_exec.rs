@@ -94,4 +94,15 @@ impl PureRun {
         let view = ViewCtx { view: "plan".to_string(), level: ed.level, ..ViewCtx::default() };
         PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run")
     }
+
+    /// Cheap fingerprint of the scratch copy: plan items and the change head.
+    pub fn fast(&self) -> (usize, u64) {
+        (self.core.plan.items.len(), self.core.ed.model.change_head())
+    }
+
+    /// Content hash and the count of integrity problems of the scratch copy (slow).
+    pub fn deep(&self) -> (u64, usize) {
+        let issues = self.core.ed.model.check_integrity().map(|v| v.len()).unwrap_or(usize::MAX);
+        (self.core.ed.model.content_hash().unwrap_or(0), issues)
+    }
 }
