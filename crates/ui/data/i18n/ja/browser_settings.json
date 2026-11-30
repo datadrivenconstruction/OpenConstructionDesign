@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "タイプ"
+ "props.type_head": "タイプ",
+ "wall_ext.label": "壁の区分",
+ "wall_ext.exterior": "外部",
+ "wall_ext.interior": "内部",
+ "wall_ext.auto": "自動",
+ "wall_ext.auto_is": "自動（{side}）"
 }

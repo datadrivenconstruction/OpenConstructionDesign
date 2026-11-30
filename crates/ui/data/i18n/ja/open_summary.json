@@ -9,6 +9,7 @@
  "open_summary.no_report": "このプロジェクトには取り込みレポートがありません",
  "open_summary.sec.native": "編集可能な要素: {n}",
  "open_summary.sec.mesh": "メッシュとして: {n}",
+ "open_summary.sec.approx": "近似: {n}",
  "open_summary.sec.skipped": "スキップ: {n}",
  "open_summary.sec.notes": "備考: {n}",
  "open_summary.mesh_hint": "メッシュは移動と削除ができますが、サイズを値で編集することはできません。",

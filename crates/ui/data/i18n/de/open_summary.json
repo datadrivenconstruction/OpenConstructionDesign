@@ -9,6 +9,7 @@
  "open_summary.no_report": "Dieses Projekt hat keinen Importbericht",
  "open_summary.sec.native": "Bearbeitbare Elemente: {n}",
  "open_summary.sec.mesh": "Als Netz: {n}",
+ "open_summary.sec.approx": "Angenähert: {n}",
  "open_summary.sec.skipped": "Übersprungen: {n}",
  "open_summary.sec.notes": "Hinweise: {n}",
  "open_summary.mesh_hint": "Ein Netz kann verschoben und gelöscht werden, seine Größe lässt sich aber nicht über Werte bearbeiten.",

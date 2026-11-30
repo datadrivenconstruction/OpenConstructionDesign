@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Die drei Punkte liegen auf einer Linie oder wiederholen sich: kein Bogen möglich",
  "dwg_add.st.text_added": "Text auf Ebene {layer} hinzugefügt",
  "dwg_add.st.circle_added": "Kreis auf Ebene {layer} hinzugefügt",
- "dwg_add.st.arc_added": "Bogen auf Ebene {layer} hinzugefügt"
+ "dwg_add.st.arc_added": "Bogen auf Ebene {layer} hinzugefügt",
+ "dwg_add.length": "Länge, m",
+ "dwg_add.length_hint": "Klick",
+ "dwg_add.length_tip": "Eingegebene Länge: Jeder Klick legt die Richtung fest, der nächste Punkt liegt genau in diesem Abstand vom letzten. Leer: Der Punkt liegt dort, wo Sie klicken"
 }

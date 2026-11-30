@@ -9,6 +9,7 @@
  "open_summary.no_report": "لا يوجد تقرير استيراد لهذا المشروع",
  "open_summary.sec.native": "عناصر قابلة للتحرير: {n}",
  "open_summary.sec.mesh": "كشبكة: {n}",
+ "open_summary.sec.approx": "مقرّبة: {n}",
  "open_summary.sec.skipped": "متخطّاة: {n}",
  "open_summary.sec.notes": "ملاحظات: {n}",
  "open_summary.mesh_hint": "يمكن نقل الشبكة وحذفها، لكن حجمها لا يمكن تحريره بالقيم.",

@@ -47,6 +47,7 @@
  "cls.lead": "分類システムは、テキスト パラメータ Classification.<system> です。コードを入力し、選択範囲またはそのカテゴリのすべての要素に割り当ててください。",
  "cls.scope.sel": "選択した要素",
  "cls.scope.cats": "そのカテゴリすべて",
+ "cls.scope.types": "選択した要素のタイプ",
  "cls.empty": "何も選択されていません",
  "cls.empty_hint": "分類する要素を選択してから、ここに戻ってください。",
  "cls.elements": "要素",

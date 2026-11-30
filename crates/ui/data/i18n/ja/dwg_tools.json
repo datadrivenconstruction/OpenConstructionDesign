@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "3 点が一直線上にあるか重複しているため、通る円弧を作れません",
  "dwg_add.st.text_added": "レイヤー {layer} に文字を追加しました",
  "dwg_add.st.circle_added": "レイヤー {layer} に円を追加しました",
- "dwg_add.st.arc_added": "レイヤー {layer} に円弧を追加しました"
+ "dwg_add.st.arc_added": "レイヤー {layer} に円弧を追加しました",
+ "dwg_add.length": "長さ、m",
+ "dwg_add.length_hint": "クリック",
+ "dwg_add.length_tip": "長さを入力: クリックごとに方向が決まり、次の点は直前の点からちょうどこの距離に置かれます。空欄の場合: クリックした位置が点になります"
 }

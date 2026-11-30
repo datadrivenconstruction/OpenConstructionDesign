@@ -47,6 +47,7 @@
  "cls.lead": "Ein Klassifizierungssystem ist ein Textparameter Classification.<system>. Code eingeben und der Auswahl oder allen Elementen ihrer Kategorien zuweisen.",
  "cls.scope.sel": "Gewählte Elemente",
  "cls.scope.cats": "Alle ihre Kategorien",
+ "cls.scope.types": "Typen der Auswahl",
  "cls.empty": "Nichts gewählt",
  "cls.empty_hint": "Die zu klassifizierenden Elemente wählen, dann hierher zurückkehren.",
  "cls.elements": "Elemente",

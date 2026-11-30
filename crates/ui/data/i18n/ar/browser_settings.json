@@ -194,5 +194,10 @@
  "unit.size_kb": "{n} كيلوبايت",
  "unit.size_mb": "{n} ميغابايت",
  "settings.mesh_mem_val": "{used} / {cap} ميغابايت · {n}",
- "props.type_head": "النوع"
+ "props.type_head": "النوع",
+ "wall_ext.label": "جهة الجدار",
+ "wall_ext.exterior": "خارجي",
+ "wall_ext.interior": "داخلي",
+ "wall_ext.auto": "تلقائي",
+ "wall_ext.auto_is": "تلقائي ({side})"
 }
