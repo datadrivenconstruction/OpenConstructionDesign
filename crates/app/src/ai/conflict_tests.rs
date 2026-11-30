@@ -88,6 +88,24 @@ fn deleted_target_flags_item_and_dependents() {
     assert!(conflicts(&items, &ch, &|_, _| true).is_empty());
 }
 
+/// A key of the item's frozen set that another element holds now is named beside the conflict.
+#[test]
+fn a_held_item_names_the_frozen_key_another_element_took() {
+    let mut sets = Sets::default();
+    let set = sets.add_marked(vec![Key { cat: "door", id: 214 }], vec![], vec![7]);
+    let mut st = PlanState { items: three(), ..PlanState::default() };
+    st.items[0].op = PlanOp::Delete { target: Targets::Set(set) };
+    let ch = changes(&[("opening", &[214])]);
+    let hit = conflicts(&st.items, &ch, &|_, _| false);
+    hold(&mut st, hit.clone(), &sets);
+    assert!(!st.held[&1].contains("replaced"), "{}", st.held[&1]);
+    sets.revalidate(&[(("opening", 214), ("window", 9))].into_iter().collect());
+    hold(&mut st, hit, &sets);
+    let why = &st.held[&1];
+    assert!(why.contains("plan_conflict") && why.contains("replaced: door:214"), "{why}");
+    assert!(!st.held[&3].contains("replaced"), "a dependent item says what it depends on");
+}
+
 /// The card reads the refusal back: the person sees words and the rows, never the JSON.
 #[test]
 fn the_card_shows_a_human_text() {

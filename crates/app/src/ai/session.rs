@@ -1328,9 +1328,7 @@ impl Core {
                     let hit = super::conflict::conflicts(&self.plan.items, &ch, &|t, id| {
                         super::conflict::row_gone(conn, t, id)
                     });
-                    for (id, c) in hit {
-                        self.plan.held.insert(id, c.text());
-                    }
+                    super::conflict::hold(&mut self.plan, hit, &self.sets);
                     plan::replay_checked(
                         &mut self.plan,
                         &mut self.ed,

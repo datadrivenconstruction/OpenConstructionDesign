@@ -894,6 +894,21 @@ fn raw_name(r: &ElRef) -> Option<ElKey> {
     Some((table.to_string(), id))
 }
 
+/// The first key of the op's frozen set that another element holds now. References carry only a
+/// category and an id: they cannot tell, and `resolve_ref` checks what it can.
+pub fn replaced_key(op: &PlanOp, sets: &Sets) -> Option<Key> {
+    match op {
+        PlanOp::Assign { target, .. }
+        | PlanOp::Delete { target }
+        | PlanOp::Modify { target, .. }
+        | PlanOp::ReplaceType { target, .. } => match target {
+            Targets::Set(n) => sets.get(*n)?.replaced,
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn target_names(t: &Targets, sets: &Sets, out: &mut Vec<ElKey>) {
     match t {
         Targets::Set(n) => {
