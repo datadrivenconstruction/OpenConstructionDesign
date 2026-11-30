@@ -1107,3 +1107,32 @@ fn scale_scales_the_profile_of_a_profiled_wall() {
     let got = f.m.wall_profile(w).unwrap().expect("profile kept");
     assert_eq!(got.outer, vec![(0.0, 0.0), (12.0, 0.0), (12.0, 4.0), (0.0, 3.0)]);
 }
+
+#[test]
+fn lone_opening_mirror_stays_hosted_and_turns_its_hand_or_side() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (10.0, 0.0));
+    let d = f.door(w, 1.0);
+    let flags = |f: &Fx| -> (i64, i64) {
+        f.m.sql()
+            .query_row("SELECT swing_hinge, swing_side FROM opening WHERE id=?1", [d], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap()
+    };
+    let (h0, s0) = flags(&f);
+    // across the wall: the door slides to the mirrored place, the hinge side turns
+    f.m.mirror_elements(&[Target::Opening(d)], (5.0, -1.0), (5.0, 1.0), false).unwrap();
+    assert_eq!(f.along(d).0, w);
+    close(f.along(d).1, 10.0 - 1.0 - 0.9);
+    assert_eq!(flags(&f), (1 - h0, s0));
+    // along the wall's own line: the place stays, the swing side turns
+    f.m.mirror_elements(&[Target::Opening(d)], (0.0, 0.0), (1.0, 0.0), false).unwrap();
+    close(f.along(d).1, 10.0 - 1.0 - 0.9);
+    assert_eq!(flags(&f), (1 - h0, 1 - s0));
+    // a line that takes it off the wall, or any turn, is refused and changes nothing
+    let h = db_hash(&f.m);
+    assert!(f.m.mirror_elements(&[Target::Opening(d)], (0.0, 1.0), (1.0, 1.0), false).is_err());
+    assert!(f.m.rotate_elements(&[Target::Opening(d)], (0.0, 0.0), 1.0, false).is_err());
+    assert_eq!(db_hash(&f.m), h);
+}

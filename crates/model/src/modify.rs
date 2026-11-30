@@ -1038,9 +1038,6 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             )?;
         }
         Target::Opening(id) => {
-            if xf.m != [[1.0, 0.0], [0.0, 1.0]] {
-                return me(ModifyError::Unsupported("rotate/mirror", t));
-            }
             let (wall, along, width): (i64, f64, f64) = db.query_row(
                 "SELECT wall,along,width FROM opening WHERE id=?1",
                 [id],
@@ -1052,11 +1049,33 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             }
             let d = sub(w.b, w.a);
             let l = len(d);
-            let na = along + dot(xf.t, unit(d));
+            let u = unit(d);
+            let (mut na, mut flip_hinge, mut flip_side) = (along + dot(xf.t, u), false, false);
+            if xf.m != [[1.0, 0.0], [0.0, 1.0]] {
+                // Alone, an opening stays in its wall: only a mirror along or across the wall
+                // keeps it hosted. Across reverses the hand, along turns the swing side.
+                if !mir || xf.scales() {
+                    return me(ModifyError::Unsupported("rotate/scale without its wall", t));
+                }
+                let mu = xf.dir(u);
+                let c = (along + width / 2.0, 0.0);
+                let c2 = xf.p((w.a.0 + u.0 * c.0, w.a.1 + u.1 * c.0));
+                let v = sub(c2, w.a);
+                let (s, off) = (dot(v, u), u.0 * v.1 - u.1 * v.0);
+                let (par, perp) = (dot(mu, u), u.0 * mu.1 - u.1 * mu.0);
+                if off.abs() > EPS || (par.abs() < 1.0 - 1e-9 && perp.abs() < 1.0 - 1e-9) {
+                    return me(ModifyError::Unsupported("mirror off its wall's line or normal", t));
+                }
+                na = s - width / 2.0;
+                (flip_hinge, flip_side) = (par < 0.0, par > 0.0);
+            }
             if na < -EPS || na + width > l + EPS {
                 return me(ModifyError::OpeningOutside(id));
             }
-            db.execute("UPDATE opening SET along=?2 WHERE id=?1", params![id, na])?;
+            db.execute(
+                "UPDATE opening SET along=?2, swing_hinge=(swing_hinge+?3)%2, swing_side=(swing_side+?4)%2 WHERE id=?1",
+                params![id, na, flip_hinge as i64, flip_side as i64],
+            )?;
         }
         Target::Curtain(id) => {
             let (a, b): (P, P) = db.query_row(
