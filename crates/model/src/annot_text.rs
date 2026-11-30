@@ -999,9 +999,10 @@ fn inside(p: P, rings: &[Vec<P>]) -> bool {
     odd
 }
 
-/// A shaft cuts a slab whose top is `z` if it passes through it rather than starting on it.
-fn in_shaft(db: &Connection, at: P, z: f64) -> Result<bool, Error> {
-    Ok(crate::shafts::shaft_rings(db, z - 0.01, z)?
+/// A shaft has cut away slab `id` at this point.
+fn in_shaft(db: &Connection, id: i64, at: P) -> Result<bool, Error> {
+    let (top, t) = crate::sketch::slab_top_t(db, id)?;
+    Ok(crate::shafts::shaft_rings(db, "slab", top - t, top)?
         .iter()
         .any(|(_, r)| inside(at, &[r.iter().map(|q| (q.x, q.y)).collect()])))
 }
@@ -1025,7 +1026,7 @@ fn built_tops(db: &Connection, level: Option<i64>, at: P) -> Result<Vec<f64>, Er
         }
         let plane: Option<Plane> = slope.map(|s| crate::slabs::parse_slope(&s)).transpose()?;
         let z = base + plane.map_or(0.0, |p| p.rise(v2(at.0, at.1)));
-        if !in_shaft(db, at, z)? {
+        if !in_shaft(db, id, at)? {
             out.push(z);
         }
     }

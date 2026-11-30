@@ -185,8 +185,8 @@ fn overlap(host: &[Vec<V2>], ring: &[V2]) -> f64 {
         .sum()
 }
 
-/// Plan of host `kind id` (`host` is [outer, holes…]) minus shafts crossing
-/// (z0, z1) and sketch-based openings. A cut that breaks the result is skipped with a warning.
+/// Plan of host `kind id` (`host` is [outer, holes…]) minus shafts cutting it
+/// over (z0, z1) and sketch-based openings. A cut that breaks the result is skipped with a warning.
 pub(crate) fn cut_region(
     db: &Connection,
     kind: &str,
@@ -200,7 +200,7 @@ pub(crate) fn cut_region(
     };
     let (lo, hi) = bbox(outer);
     let mut cands: Vec<(&'static str, i64, Vec<V2>)> = vec![];
-    for (sid, ring) in crate::shafts::shaft_rings(db, z0, z1)? {
+    for (sid, ring) in crate::shafts::shaft_rings(db, kind, z0, z1)? {
         let (a, b) = bbox(&ring);
         if a.x < hi.x && b.x > lo.x && a.y < hi.y && b.y > lo.y {
             cands.push(("shaft", sid, ring));
