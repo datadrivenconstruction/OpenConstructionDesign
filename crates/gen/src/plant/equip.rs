@@ -503,7 +503,7 @@ fn boiler(f: &mut F, e: &mut Equip, lines: &[Line]) {
         f.block("Frame", v3(x - LEG_MIN, -l / 2.0, 0.0), v3(x + LEG_MIN, l / 2.0, BOILER_BASE), "Steel", true);
     }
     f.cyl("Shell", v3(0.0, -l / 2.0, b.zc), v3(0.0, l / 2.0, b.zc), r, "Steel", true);
-    f.block("Burner", v3(-b.bw / 2.0, -l / 2.0 - b.lb, b.zc - b.bw / 2.0), v3(b.bw / 2.0, -l / 2.0, b.zc + b.bw / 2.0), "Burner", true);
+    f.block("Burner", v3(-b.bw / 2.0, -l / 2.0 - b.lb, b.zc - b.bw / 2.0), v3(b.bw / 2.0, -l / 2.0, b.zc + b.bw / 2.0), "Steel", true);
     f.block("SmokeBox", v3(-r, l / 2.0, BOILER_BASE), v3(r, l / 2.0 + b.sb, b.zc + r), "Steel", true);
     let sp = flue_spigot(e);
     let fd = e.flue.unwrap_or_default();

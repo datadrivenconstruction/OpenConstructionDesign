@@ -454,6 +454,9 @@ fn sync_pipes(
         let name = format!("{} {} {}", op.pid, l.svc.code(), l.number());
         build.systems.push((name, plant::system_kind(l.svc)));
     }
+    for (name, kind) in &p.kit.extra_systems {
+        build.systems.push((format!("{} {name}", op.pid), *kind));
+    }
     for r in &p.kit.runs {
         let l = &p.lines[r.line];
         let pts = r.points.iter().map(|q| (q.x, q.y, base + q.z)).collect();

@@ -391,3 +391,21 @@ fn the_g15_tank_meets_the_counts_of_its_brief() {
     assert_eq!(q.equipment[0].dims.d, 8.0);
     assert_eq!(q.kit.comps.iter().filter(|c| c.key.starts_with("nozzle:")).count(), 6);
 }
+
+#[test]
+fn every_flue_joins_its_boiler_spigot_on_one_system() {
+    let p = design(json!({"text": "Boiler house 2 MW with 3 boilers"}));
+    assert_eq!(p.flues.len(), of_kind(&p, plant::EqKind::Boiler).len());
+    assert_eq!(p.kit.extra_systems.len(), p.flues.len());
+    for f in &p.flues {
+        let of = |key: String, port: &str| {
+            let c = p.kit.comps.iter().find(|c| c.key == key).expect("placed");
+            let text = &p.kit.families.iter().find(|k| k.name == c.family).expect("its family").text;
+            assert!(text.contains(&format!("connector {port} duct")), "{key} has no {port}");
+            c.ports.iter().find(|q| q.0 == port).expect("linked").1
+        };
+        let up = of(format!("unit:{}", f.tag), "FLUE");
+        assert_eq!(up, of(format!("flue:{}", f.tag), "BASE"));
+        assert!(up >= p.lines.len() && up < p.lines.len() + p.flues.len());
+    }
+}

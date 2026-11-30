@@ -45,6 +45,7 @@ pub struct KitComp {
     pub at: V3,
     /// Radians, counterclockwise.
     pub rotation: f64,
+    /// Connector name and its system: a line, or past the lines one of `Kit::extra_systems`.
     pub ports: Vec<(String, usize)>,
 }
 
@@ -72,6 +73,8 @@ pub struct Kit {
     pub walls: Vec<KitWall>,
     /// Strip footings below the floor: the ring under a storage tank's shell.
     pub footings: Vec<KitFooting>,
+    /// Systems without a pipe line, counted on from the lines: the flue gas of each boiler.
+    pub extra_systems: Vec<(String, SystemKind)>,
 }
 
 /// A column (`a` at its foot, `b` at its top) or a beam by its axis.
@@ -510,7 +513,10 @@ pub(super) fn of(t: &Topo, lay: &Lay, p: &Piping) -> Result<Kit, String> {
     let mut fams: BTreeMap<String, KitFamily> = BTreeMap::new();
     for e in &t.eqs {
         let name = e.family_name();
-        let ports = e.nozzles.iter().map(|n| (n.name.to_string(), n.line)).collect();
+        let mut ports: Vec<(String, usize)> = e.nozzles.iter().map(|n| (n.name.to_string(), n.line)).collect();
+        if let Some(k) = lay.flues.iter().position(|f| f.tag == e.tag) {
+            ports.push(("FLUE".into(), t.lines.len() + k));
+        }
         kit.comps.push(KitComp {
             key: format!("unit:{}", e.tag),
             family: name.clone(),
@@ -530,11 +536,14 @@ pub(super) fn of(t: &Topo, lay: &Lay, p: &Piping) -> Result<Kit, String> {
             kit.walls.push(KitWall { key: format!("wall:bund:{k}"), a: c[k], b: c[(k + 1) % 4], height: b.h });
         }
     }
-    for fl in &lay.flues {
+    for (k, fl) in lay.flues.iter().enumerate() {
         let name = format!("Flue_{}", fl.tag.replace('-', "_"));
         let mut f = F::named(&name, "generic", "IfcChimney NOTDEFINED");
         f.cyl("Flue", fl.at, v3(fl.at.x, fl.at.y, fl.top), fl.d / 2.0, "Steel", false);
-        kit.comps.push(KitComp { key: format!("flue:{}", fl.tag), family: name.clone(), at: v3(0.0, 0.0, 0.0), rotation: 0.0, ports: vec![] });
+        f.connector("BASE", "duct", fl.at, v3(0.0, 0.0, -1.0), fl.d);
+        kit.extra_systems.push((format!("FG {}", fl.tag), SystemKind::ExhaustAir));
+        let ports = vec![("BASE".to_string(), t.lines.len() + k)];
+        kit.comps.push(KitComp { key: format!("flue:{}", fl.tag), family: name.clone(), at: v3(0.0, 0.0, 0.0), rotation: 0.0, ports });
         fams.insert(name.clone(), KitFamily { name, text: with_type(f.s), own: true });
     }
     kit.families = fams.into_values().collect();
