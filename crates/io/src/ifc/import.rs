@@ -3713,9 +3713,16 @@ fn member(
         std::mem::swap(&mut a, &mut b);
         u = mul(u, -1.0);
     }
-    if column && u[2] < 0.5 {
-        return Err("column not upright");
-    }
+    // a column drawn lying or leaning is still a structural member: it is read as a beam
+    let column = if column && u[2] < 0.5 {
+        *pl.report
+            .approximated
+            .entry(format!("{}: lying column read as beam", rd.f.type_of(id).unwrap_or("IFCCOLUMN")))
+            .or_default() += 1;
+        false
+    } else {
+        column
+    };
     // member section basis (as the model builds it): ey0 across, ez0 up
     let h = cross([0.0, 0.0, 1.0], u);
     let ey0 = norm(h).unwrap_or([1.0, 0.0, 0.0]);

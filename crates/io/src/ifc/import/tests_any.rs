@@ -2916,3 +2916,34 @@ fn tessellated_wall_slab_and_roof_import_as_native_elements() {
         .unwrap();
     assert_eq!(name, "outer wall");
 }
+
+fn axis_member(class: &str, tail: &str, z: [f64; 3], x: [f64; 3]) -> Plan {
+    let mut b = B::new();
+    let rp = b.rect([0.0, 0.0], 0.2, 0.4);
+    let pos = b.axis3([0.0; 3], Some(z), Some(x));
+    let e = b.extrude(rp, pos, 3.0);
+    b.body(class, "m", [1.0, 1.0, 0.0], &[e], tail);
+    plan_of(&b.finish("IFC4"))
+}
+
+#[test]
+fn member_class_follows_class_and_axis() {
+    let v = ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
+    let h = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    let s = ([0.6, 0.0, 0.8], [0.0, 1.0, 0.0]);
+    for (class, tail) in [
+        ("IFCBEAM", ",$,.BEAM."),
+        ("IFCCOLUMN", ",$,.COLUMN."),
+        ("IFCMEMBER", ",$,.BRACE."),
+    ] {
+        for (name, (z, x)) in [("vertical", v), ("horizontal", h), ("sloped", s)] {
+            let p = axis_member(class, tail, z, x);
+            // the class decides; only a column that does not stand up has no column form
+            let want_col = class == "IFCCOLUMN" && name != "horizontal";
+            assert_eq!(p.members.len(), 1, "{class} {name}: {:?}", p.report);
+            assert_eq!(p.members[0].column, want_col, "{class} {name}");
+            assert!(p.meshes.is_empty(), "{class} {name}");
+            assert_eq!(p.report.approximated.len(), usize::from(class == "IFCCOLUMN" && !want_col));
+        }
+    }
+}
