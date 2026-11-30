@@ -251,18 +251,47 @@ fn file_bytes(p: &Path) -> u64 {
 
 /// FNV-1a over the diff rows: same rows, same hash, in every run of the same build.
 pub fn diff_hash(d: &ModelDiff) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in format!("{:?}", d.rows).bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x0100_0000_01b3);
-    }
-    h
+    let mut s = DiffSum::default();
+    s.add(d);
+    s.hash
 }
 
-fn counts(d: &ModelDiff) -> (usize, usize, usize) {
-    let own = |r: &&ddc_model::RowDiff| r.owner.as_ref() == Some(&(r.table.clone(), r.rowid));
-    let n = |k: RowKind| d.rows.iter().filter(own).filter(|r| r.kind == k).count();
-    (n(RowKind::Created), n(RowKind::Changed), n(RowKind::Deleted))
+/// What an option changes, read over every page of its diff: a page holds `DIFF_LIMIT` rows,
+/// the comparison of options sees all of them, whatever the page size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiffSum {
+    pub rows: usize,
+    pub hash: u64,
+    pub created: usize,
+    pub changed: usize,
+    pub deleted: usize,
+}
+
+impl Default for DiffSum {
+    fn default() -> Self {
+        DiffSum { rows: 0, hash: 0xcbf2_9ce4_8422_2325, created: 0, changed: 0, deleted: 0 }
+    }
+}
+
+impl DiffSum {
+    /// Folds one page in; rows hash one by one, so the page bounds leave no trace.
+    pub fn add(&mut self, d: &ModelDiff) {
+        for r in &d.rows {
+            for b in format!("{r:?}").bytes() {
+                self.hash ^= b as u64;
+                self.hash = self.hash.wrapping_mul(0x0100_0000_01b3);
+            }
+            self.rows += 1;
+            // an element counts by its own row, not the rows of its parts
+            if r.owner.as_ref() == Some(&(r.table.clone(), r.rowid)) {
+                match r.kind {
+                    RowKind::Created => self.created += 1,
+                    RowKind::Changed => self.changed += 1,
+                    RowKind::Deleted => self.deleted += 1,
+                }
+            }
+        }
+    }
 }
 
 fn metrics_of(out: &GenOut) -> Vec<(String, f64)> {
@@ -284,7 +313,8 @@ fn lower_one(
     c: &Candidate,
     gens: &[&'static dyn Generator],
     units: Units,
-) -> Result<ModelDiff, String> {
+    page: usize,
+) -> Result<DiffSum, String> {
     let e = |e: ddc_model::Error| e.to_string();
     Model::backup_file(base, path, &mut |_, _| true).map_err(e)?;
     let mut ed = Editor::new_in_memory().map_err(e)?;
@@ -312,7 +342,9 @@ fn lower_one(
     };
     compile_one(&mut cx, &op).map_err(|e| e.0)?;
     let ch = ed.model.changes_since(head);
-    ed.model.diff_from(base, &ch, DIFF_LIMIT).map_err(e)
+    let mut sum = DiffSum::default();
+    ed.model.diff_pages(base, &ch, page, &mut |d| sum.add(&d)).map_err(e)?;
+    Ok(sum)
 }
 
 /// Generates, lowers and stores the options of `req`. `store` gets one draft recipe per kept
@@ -328,6 +360,22 @@ pub fn generate_options(
     gens: &[&'static dyn Generator],
     units: Units,
     probe: &dyn Probe,
+) -> Result<GenReport, String> {
+    generate_paged(store, head, base, dir, req, gens, units, probe, DIFF_LIMIT)
+}
+
+/// [`generate_options`] with the diff of each option read in pages of `page` rows.
+#[allow(clippy::too_many_arguments)]
+fn generate_paged(
+    store: &dyn RecipeStore,
+    head: (i64, i64),
+    base: &Path,
+    dir: &Path,
+    req: &Request,
+    gens: &[&'static dyn Generator],
+    units: Units,
+    probe: &dyn Probe,
+    page: usize,
 ) -> Result<GenReport, String> {
     // copies on disk and worker threads: neither exists in the browser
     if cfg!(target_arch = "wasm32") {
@@ -375,7 +423,7 @@ pub fn generate_options(
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let per = copy_bytes(base_bytes);
     let tmp = |c: &Candidate| dir.join(format!("gen-{}.db", c.index));
-    let results: Mutex<Vec<Option<Result<ModelDiff, String>>>> = Mutex::new(vec![None; todo.len()]);
+    let results: Mutex<Vec<Option<Result<DiffSum, String>>>> = Mutex::new(vec![None; todo.len()]);
     let next = AtomicUsize::new(0);
     std::thread::scope(|s| {
         for _ in 0..bud.workers.min(todo.len()) {
@@ -392,7 +440,7 @@ pub fn generate_options(
                         (DISK_RESERVE + per).div_ceil(MIB)
                     ))
                 } else {
-                    lower_one(base, &path, req, c, gens, units)
+                    lower_one(base, &path, req, c, gens, units, page)
                 };
                 if r.is_err() {
                     remove_copy(&path);
@@ -418,10 +466,10 @@ pub fn generate_options(
                 continue;
             }
         };
-        let h = diff_hash(&diff);
+        let h = diff.hash;
         let why_not = if failure.is_some() {
             Some("not stored: an earlier recipe failed".to_string())
-        } else if diff.rows.is_empty() {
+        } else if diff.rows == 0 {
             Some("changes nothing in the model".to_string())
         } else if seen.contains(&h) {
             Some("same changes as an earlier option".to_string())
@@ -434,7 +482,7 @@ pub fn generate_options(
             continue;
         }
         seen.push(h);
-        let (created, changed, deleted) = counts(&diff);
+        let (created, changed, deleted) = (diff.created, diff.changed, diff.deleted);
         let metrics: Vec<J> = metrics_of(&c.out)
             .into_iter()
             .map(|(k, v)| json!([k, v]))
@@ -463,7 +511,7 @@ pub fn generate_options(
                     "changed": changed,
                     "deleted": deleted,
                     "diff_hash": format!("{h:016x}"),
-                    "truncated": diff.truncated,
+                    "rows": diff.rows,
                 })
                 .to_string(),
             ),
