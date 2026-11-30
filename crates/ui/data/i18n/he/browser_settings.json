@@ -179,6 +179,7 @@
  "browser.menu.system_props": "מאפייני מערכת",
  "browser.selected": "נבחרו: {what}",
  "browser.search_hint": "חפש בפרויקט…",
+ "browser.import_types": "ייבוא סוגים מפרויקט אחר",
  "job.no_cancel": "שלב זה לא ניתן לעצירה: המתן לסיומו",
  "recover.later": "מאוחר יותר",
  "recover.later_tip": "שום דבר לא אובד: צילומי המצב נשמרים ויוצעו בהפעלה הבאה (Esc)",

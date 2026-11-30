@@ -179,6 +179,7 @@
  "browser.menu.system_props": "Svojstva sustava",
  "browser.selected": "odabrano: {what}",
  "browser.search_hint": "Pretraži projekt…",
+ "browser.import_types": "Uvezi tipove iz drugog projekta",
  "job.no_cancel": "Ova faza se ne može zaustaviti: pričekaj da završi",
  "recover.later": "Kasnije",
  "recover.later_tip": "Ništa se ne gubi: snimke se čuvaju i nude pri sljedećem pokretanju (Esc)",

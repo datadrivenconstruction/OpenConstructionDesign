@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Tizim xususiyatlari",
  "browser.selected": "tanlangan: {what}",
  "browser.search_hint": "Loyihadan qidirish…",
+ "browser.import_types": "Boshqa loyihadan turlarni import qilish",
  "job.no_cancel": "Bu bosqichni to'xtatib bo'lmaydi: tugashini kuting",
  "recover.later": "Keyinroq",
  "recover.later_tip": "Hech narsa yo'qolmaydi: nusxalar saqlanadi va keyingi ishga tushirishda taklif qilinadi (Esc)",

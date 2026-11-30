@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Systemeigenschaften",
  "browser.selected": "gewählt: {what}",
  "browser.search_hint": "Projekt durchsuchen…",
+ "browser.import_types": "Typen aus einem anderen Projekt importieren",
  "job.no_cancel": "Dieser Schritt kann nicht gestoppt werden: auf den Abschluss warten",
  "recover.later": "Später",
  "recover.later_tip": "Nichts geht verloren: die Sicherungen bleiben erhalten und werden beim nächsten Start angeboten (Esc)",

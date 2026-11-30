@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Järjestelmän ominaisuudet",
  "browser.selected": "valittu: {what}",
  "browser.search_hint": "Hae projektista…",
+ "browser.import_types": "Tuo tyypit toisesta projektista",
  "job.no_cancel": "Tätä vaihetta ei voi pysäyttää: odota, että se päättyy",
  "recover.later": "Myöhemmin",
  "recover.later_tip": "Mitään ei menetetä: kuvanotokset säilytetään ja tarjotaan seuraavassa käynnistyksessä (Esc)",

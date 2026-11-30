@@ -178,6 +178,7 @@
  "browser.menu.system_props": "系统属性",
  "browser.selected": "已选：{what}",
  "browser.search_hint": "搜索项目…",
+ "browser.import_types": "从其他项目导入类型",
  "job.no_cancel": "此阶段无法停止：请等待其完成",
  "recover.later": "稍后",
  "recover.later_tip": "没有任何内容丢失：快照将保留并在下次启动时提供（Esc）",

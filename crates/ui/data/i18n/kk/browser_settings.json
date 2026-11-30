@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Жүйе қасиеттері",
  "browser.selected": "таңдалған: {what}",
  "browser.search_hint": "Жобаны іздеу…",
+ "browser.import_types": "Басқа жобадан түрлерді импорттау",
  "job.no_cancel": "Бұл кезеңді тоқтату мүмкін емес: аяқталуын күтіңіз",
  "recover.later": "Кейінірек",
  "recover.later_tip": "Ештеңе жоғалмайды: суреттер сақталады және келесі іске қосуда ұсынылады (Esc)",

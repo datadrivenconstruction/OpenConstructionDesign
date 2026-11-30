@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Properti sistem",
  "browser.selected": "dipilih: {what}",
  "browser.search_hint": "Cari proyek…",
+ "browser.import_types": "Impor tipe dari proyek lain",
  "job.no_cancel": "Tahap ini tidak dapat dihentikan: tunggu sampai selesai",
  "recover.later": "Nanti",
  "recover.later_tip": "Tidak ada yang hilang: cadangan disimpan dan ditawarkan pada start berikutnya (Esc)",

@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Systemegenskaper",
  "browser.selected": "valgt: {what}",
  "browser.search_hint": "Søk i prosjekt…",
+ "browser.import_types": "Importer typer fra et annet prosjekt",
  "job.no_cancel": "Dette trinnet kan ikke stoppes: vent til det er ferdig",
  "recover.later": "Senere",
  "recover.later_tip": "Ingenting går tapt: øyeblikksbildene beholdes og tilbys ved neste start (Esc)",

@@ -179,6 +179,7 @@
  "browser.menu.system_props": "Proprietățile sistemului",
  "browser.selected": "selectat: {what}",
  "browser.search_hint": "Caută în proiect…",
+ "browser.import_types": "Importă tipuri din alt proiect",
  "job.no_cancel": "Această etapă nu poate fi oprită: așteaptă să se termine",
  "recover.later": "Mai târziu",
  "recover.later_tip": "Nimic nu se pierde: instantaneele se păstrează și sunt oferite la următoarea pornire (Esc)",
