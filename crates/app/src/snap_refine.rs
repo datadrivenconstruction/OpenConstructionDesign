@@ -18,14 +18,6 @@ use std::sync::atomic::{AtomicU32, Ordering};
 pub const SNAP_PX_DEFAULT: f32 = overlay::GRIP_HIT_PX;
 pub const SNAP_PX_MIN: f32 = 4.0;
 pub const SNAP_PX_MAX: f32 = 48.0;
-/// Radius within which a click closes an outline on its first point: the capture radius, but
-/// under a third of the way to the nearest other point, so a small outline (or a far zoom)
-/// never swallows its own corner as a close.
-pub fn closing_radius(first: V2, others: impl Iterator<Item = V2>, capture: f64) -> f64 {
-    let near = others.map(|p| (p - first).len()).fold(f64::INFINITY, f64::min);
-    capture.min(near / 3.0)
-}
-
 /// Radius in metres when the view scale is unusable.
 const FALLBACK_M: f64 = 0.15;
 /// Parallel / perpendicular to the previous segment is inferred within this angle.

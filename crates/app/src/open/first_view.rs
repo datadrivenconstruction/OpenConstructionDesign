@@ -480,6 +480,7 @@ mod tests {
         crate::project_ui::show_whole_model(&mut a);
         let rect = egui::Rect::from_center_size(egui::Pos2::ZERO, egui::vec2(700.0, 700.0));
         assert!(!a.ed.walls.is_empty());
+        assert!(a.plan.scale < 1000.0, "still at the stale scale {}", a.plan.scale);
         assert!(!a.plan.is_cut(&a.ed, rect), "scale {} centre {:?}", a.plan.scale, a.plan.center);
     }
 

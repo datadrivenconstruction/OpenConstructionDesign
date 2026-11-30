@@ -1065,8 +1065,7 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
             }
             let close = a.kind.shape() == Shape::Loop
                 && a.pts.len() >= 3
-                && (q - a.pts[0]).len()
-                    <= crate::snap_refine::closing_radius(a.pts[0], a.pts[1..].iter().copied(), ed.tool.radius.max(1e-3));
+                && (q - a.pts[0]).len() <= ed.tool.radius.max(1e-3);
             if close {
                 return finish(ed, a);
             }

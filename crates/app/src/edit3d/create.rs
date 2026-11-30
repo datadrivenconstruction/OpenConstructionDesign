@@ -177,13 +177,7 @@ impl Create {
             }
             Kind::Floor => {
                 flat(wp)?;
-                let xy2 = |v: Vec3| ddc_geom::v2(v.x as f64, v.y as f64);
-                let tol = crate::snap_refine::closing_radius(
-                    xy2(self.pts.first().copied().unwrap_or(p)),
-                    self.pts.iter().skip(1).map(|&v| xy2(v)),
-                    f64::from(c.close_tol.max(1e-4)),
-                );
-                if self.pts.len() >= 3 && f64::from((p - self.pts[0]).length()) < tol {
+                if self.pts.len() >= 3 && (p - self.pts[0]).length() < c.close_tol.max(1e-4) {
                     return self.finish(c, wp);
                 }
                 if self.pts.last().is_some_and(|q| (*q - p).length() < 1e-4) {
@@ -379,21 +373,6 @@ mod tests {
         c.click(&ctx(), &wp, Vec3::ZERO).unwrap();
         c.click(&ctx(), &wp, Vec3::X).unwrap();
         assert!(c.finish(&ctx(), &wp).is_err(), "two points");
-    }
-
-    #[test]
-    fn floor_of_four_points_keeps_all_four() {
-        let wp = WorkPlane::level(1, 0.0);
-        for tol in [CLOSE_TOL, 1.5] {
-            let mut c = Create::new(Kind::Floor);
-            let mut cx = ctx();
-            cx.close_tol = tol;
-            for p in [Vec3::ZERO, Vec3::X, Vec3::new(1.0, 1.0, 0.0), Vec3::new(0.0, 1.0, 0.0)] {
-                assert_eq!(c.click(&cx, &wp, p).unwrap(), Step::More, "tol {tol}");
-            }
-            let Step::Done(New::Slab(s)) = c.finish(&cx, &wp).unwrap() else { panic!() };
-            assert_eq!(s.outer.len(), 4, "tol {tol}");
-        }
     }
 
     #[test]

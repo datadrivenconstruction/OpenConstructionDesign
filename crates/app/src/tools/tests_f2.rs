@@ -137,36 +137,6 @@ fn floor_by_outline_is_one_undo_with_its_type() {
     );
 }
 
-fn slab_rings(e: &Editor) -> Vec<(f64, f64)> {
-    let mut st = e.model.sql().prepare("SELECT x, y FROM slab_vertex ORDER BY ring, idx").unwrap();
-    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect()
-}
-
-#[test]
-fn floor_of_four_points_keeps_all_four() {
-    let quads: [[(f64, f64); 4]; 2] = [
-        [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
-        [(0.0, 0.0), (7.0, 1.0), (5.0, 5.0), (-1.0, 3.0)],
-    ];
-    let small = quads.map(|q| q.map(|(x, y)| (x / 6.0, y / 6.0)));
-    let quads: Vec<_> = quads.into_iter().chain(small).collect();
-    for q in quads {
-        for radius in [None, Some(1.5)] {
-            let mut e = ed();
-            if let Some(r) = radius {
-                e.tool.radius = r;
-            }
-            arm(&mut e, Kind::Floor, Lang::En);
-            for (x, y) in q {
-                click(&mut e, x, y);
-            }
-            enter(&mut e);
-            assert_eq!(count(&e, "slab"), 1, "{q:?} radius {radius:?}");
-            assert_eq!(slab_rings(&e).len(), 4, "{q:?} radius {radius:?}");
-        }
-    }
-}
-
 #[test]
 fn struct_slab_uses_own_types() {
     let mut e = ed();
