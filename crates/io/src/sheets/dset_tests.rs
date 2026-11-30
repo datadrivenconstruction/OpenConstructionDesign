@@ -1031,3 +1031,30 @@ fn level_labels_stay_inside_their_viewport() {
     }
     assert!(seen > 0, "no level labels on the sheets");
 }
+
+/// A set put again over its own unchanged drawings leaves every row of every table as it was.
+#[test]
+fn a_reapplied_set_changes_no_content() {
+    let mut r = run("en", 2, &DsetOptions::default());
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&r.made);
+    let ctx = ctx_for(&text, &sched);
+    let base = std::env::temp_dir().join(format!("dset_same_{}.ddc", std::process::id()));
+    let _ = std::fs::remove_file(&base);
+    r.m.snapshot_to(&base).unwrap();
+    let mut put = |m: &mut Model| {
+        let lv = super::dset::tag_levels(m).unwrap();
+        m.tag_for_drawings(&lv, &pfx()).unwrap();
+        let p = plan_drawing_set(m, &DsetOptions::default(), &ctx).unwrap();
+        m.apply_drawing_set(&p.plan).unwrap();
+        m.same_content(&base).unwrap()
+    };
+    let again = put(&mut r.m);
+    // the control: a drawing changed by hand
+    let id = r.m.sheets().unwrap()[0].0;
+    r.m.sql().execute("UPDATE sheet SET name = name || 'x' WHERE id = ?1", [id]).unwrap();
+    let edited = r.m.same_content(&base).unwrap();
+    let _ = std::fs::remove_file(&base);
+    assert!(again && !edited, "{again} {edited}");
+}

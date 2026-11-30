@@ -787,6 +787,24 @@ impl Model {
         res
     }
 
+    /// Whether every table holds the rows of `base`, the ones a diff skips too; only the two
+    /// logs, of operations and of AI calls, may differ.
+    pub fn same_content(&self, base: &Path) -> Result<bool, Error> {
+        if !base.is_file() && !is_memory_copy(base) {
+            return Err(Error::Invalid(format!("no base copy: {}", base.display())));
+        }
+        let path = base
+            .to_str()
+            .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
+        let detach = format!("DETACH DATABASE {ALIAS}");
+        let _ = self.db.execute(&detach, []);
+        self.db
+            .execute(&format!("ATTACH DATABASE ?1 AS {ALIAS}"), [path])?;
+        let res = same_attached(&self.db);
+        let _ = self.db.execute(&detach, []);
+        res
+    }
+
     /// Volume and area by material and level (all levels when `None`), per level and material.
     /// The source is the derived quantities; components and enclosures do not store material.
     /// Elements of non-primary project options are excluded.
@@ -924,6 +942,30 @@ const DERIVED: &[&str] = &[
 ];
 
 /// Journal, derived tables and quantities, caches, service tables.
+fn same_attached(db: &Connection) -> Result<bool, Error> {
+    let tables = |schema: &str| -> Result<BTreeSet<String>, Error> {
+        let log = |t: &String| matches!(t.as_str(), "op" | "ai_audit") || t.starts_with("sqlite_");
+        Ok(table_names(db, schema)?.into_iter().filter(|t| !log(t)).collect())
+    };
+    let (now, was) = (tables("main")?, tables(ALIAS)?);
+    let yes = |sql: String| db.query_row(&sql, [], |r| r.get::<_, bool>(0));
+    for t in now.union(&was) {
+        let same = if !was.contains(t) || !now.contains(t) {
+            let side = if now.contains(t) { "main" } else { ALIAS };
+            yes(format!("SELECT NOT EXISTS(SELECT 1 FROM {side}.\"{t}\")"))?
+        } else {
+            let (a, b) = (format!("main.\"{t}\""), format!("{ALIAS}.\"{t}\""));
+            yes(format!("SELECT (SELECT count(*) FROM {a}) = (SELECT count(*) FROM {b})"))?
+                && yes(format!("SELECT NOT EXISTS(SELECT * FROM {a} EXCEPT SELECT * FROM {b})"))?
+                && yes(format!("SELECT NOT EXISTS(SELECT * FROM {b} EXCEPT SELECT * FROM {a})"))?
+        };
+        if !same {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 fn skipped(t: &str) -> bool {
     // value_src: the Apply records it after the writes the card showed
     matches!(t, "op" | "mesh_proto" | "mesh_geo" | "comp_thumb" | "value_src")

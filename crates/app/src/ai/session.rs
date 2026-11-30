@@ -801,6 +801,28 @@ impl Core {
         Ok(())
     }
 
+    /// Unknown counts as changed: the item stays.
+    fn same_as_base(&self) -> bool {
+        self.ed.model.same_content(self.copies.base()).unwrap_or(false)
+    }
+
+    /// Takes a compiled item off the copy again: the plan is as it was before the call.
+    fn drop_item(&mut self, id: u32, top: i64, slots: HashMap<u32, i64>) {
+        let undone = self
+            .ed
+            .model
+            .rollback_to(top)
+            .map_err(AiError::from)
+            .and_then(|_| self.ed.reload().map_err(AiError::from));
+        if let Err(u) = undone {
+            self.broken = true;
+            self.send(FromWorker::Failed(u));
+            self.send(FromWorker::NeedSync);
+        }
+        self.plan.slots = slots;
+        self.plan.slot_owner.retain(|_, owner| *owner != id);
+    }
+
     /// Runs the operation on the scratch copy at once; a failure leaves neither item nor change.
     pub fn add_item(
         &mut self,
@@ -868,22 +890,26 @@ impl Core {
             .model
             .diff_pages(self.copies.base(), &touched, DIFF_LIMIT, &mut |page| tally.add(&page));
         match read {
+            // every row of every table, also of the ones a diff skips, is as the model holds it:
+            // alone in the plan the item is none; after others it may take one of them back
+            Ok(scan) if scan.total == 0 && self.plan.items.is_empty() && self.same_as_base() => {
+                self.drop_item(id, top, slots);
+                self.audit_as(
+                    actor,
+                    "tool_write",
+                    None,
+                    plan::audit_text(&title, &why),
+                    "failed",
+                );
+                return Err(match skips.is_empty() {
+                    true => CmdError::wire(ErrorCode::NoEffect, ""),
+                    false => no_effect_text(&skips),
+                });
+            }
             Ok(_) => {}
             Err(e) => {
                 // an item the model hears failed must not stay on the copy
-                let undone = self
-                    .ed
-                    .model
-                    .rollback_to(top)
-                    .map_err(AiError::from)
-                    .and_then(|_| self.ed.reload().map_err(AiError::from));
-                if let Err(u) = undone {
-                    self.broken = true;
-                    self.send(FromWorker::Failed(u));
-                    self.send(FromWorker::NeedSync);
-                }
-                self.plan.slots = slots;
-                self.plan.slot_owner.retain(|_, owner| *owner != id);
+                self.drop_item(id, top, slots);
                 self.audit_as(
                     actor,
                     "tool_write",

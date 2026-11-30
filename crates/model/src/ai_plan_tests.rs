@@ -1738,3 +1738,43 @@ fn bench_100k_changeset() {
         assert!(diff < Duration::from_secs(5), "diff {diff:?}");
     }
 }
+
+/// Every table counts, the ones the diff skips too: a write to any of them is a change, a row
+/// rewritten as it was is none.
+#[test]
+fn same_content_reads_every_table_but_the_logs() {
+    let c = copies("same");
+    let mut m = open_live(&c);
+    let l = m.add_level("L1", 0.0).unwrap();
+    m.sql().execute_batch("CREATE TABLE twin(a TEXT); INSERT INTO twin VALUES('x')").unwrap();
+    Model::backup_file(&live_path(&c), &c.base, &mut go).unwrap();
+    assert!(m.same_content(&c.base).unwrap());
+    let ops = |m: &Model| m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get::<_, i64>(0)).unwrap();
+    let logged = ops(&m);
+    m.update_level(l, "L1", 1.0).unwrap();
+    assert!(!m.same_content(&c.base).unwrap());
+    m.update_level(l, "L1", 0.0).unwrap();
+    assert!(ops(&m) > logged, "the log goes on");
+    assert!(m.same_content(&c.base).unwrap(), "and the rows are what they were");
+    let tables: Vec<String> = {
+        let mut st = m.sql().prepare("SELECT name FROM sqlite_master WHERE type='table'").unwrap();
+        let r = st.query_map([], |r| r.get(0)).unwrap();
+        r.map(Result::unwrap).collect()
+    };
+    let mut seen = vec![];
+    for (n, t) in tables.iter().filter(|t| !t.starts_with("sqlite_")).enumerate() {
+        if dummy_insert(m.sql(), t, 60 + n as i64).is_err() {
+            continue;
+        }
+        let log = matches!(t.as_str(), "op" | "ai_audit");
+        assert_eq!(m.same_content(&c.base).unwrap(), log, "{t}");
+        if skipped(t) && !log {
+            seen.push(t.clone());
+        }
+        Model::backup_file(&live_path(&c), &c.base, &mut go).unwrap();
+    }
+    // one more row equal to a stored one is a change too
+    m.sql().execute_batch("INSERT INTO twin VALUES('x')").unwrap();
+    assert!(!m.same_content(&c.base).unwrap());
+    assert!(seen.len() >= 3 && seen.contains(&"value_src".to_string()), "{seen:?}");
+}
