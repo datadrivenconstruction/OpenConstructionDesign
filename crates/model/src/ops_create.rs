@@ -165,7 +165,7 @@ fn slab(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
     };
     let slab_type = match ty {
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
-        None => first_row(&m.db, "slab_type", "slab type")?,
+        None => m.default_slab_type()?.0,
     };
     let id = m.add_slab(&SlabSpec { level: lv, slab_type, offset: offset.to_m(), outer, holes })?;
     run.made(slot, Cat::Slab, id);
@@ -203,7 +203,7 @@ fn roof(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
     }
     let slab_type = match ty {
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
-        None => first_row(&m.db, "slab_type", "slab type")?,
+        None => m.default_slab_type()?.0,
     };
     let spec = RoofSpec {
         level: lv,
@@ -254,7 +254,7 @@ fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
     };
     let member_type = match ty {
         Some(t) => resolve_as(m, run, t, Cat::MemberType).map_err(|e| e.at("/el/type"))?,
-        None => first_row(&m.db, "member_type", "member type")?,
+        None => m.default_member_type()?.0,
     };
     let spec = ColumnSpec {
         level: lv,
@@ -270,12 +270,6 @@ fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
     let id = m.add_column(&spec)?;
     run.made(slot, Cat::Column, id);
     Ok(())
-}
-
-/// Default type when the op names none: the oldest row of the table.
-fn first_row(db: &Connection, table: &str, what: &str) -> Result<i64, Fail> {
-    let id: Option<i64> = db.query_row(&format!("SELECT min(id) FROM {table}"), [], |r| r.get(0))?;
-    id.ok_or_else(|| bad_value(format!("the model has no {what}; give `type`")).at("/el/type"))
 }
 
 /// Rings of `[x, y]` points; metres when the value has no unit, else in its length unit.
