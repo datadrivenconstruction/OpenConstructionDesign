@@ -39,10 +39,10 @@ fn kind_name(k: ErrorKind) -> &'static str {
     }
 }
 
-/// Limit errors have no source position and one CLI-worded hint; other errors keep line and column.
-fn limit_text(mut e: ScriptError) -> (String, ScriptError) {
+/// Limit errors have no source position and one CLI-worded hint; other errors keep file, line and column.
+fn limit_text(mut e: ScriptError, file: &Path) -> (String, ScriptError) {
     if !matches!(e.kind, ErrorKind::Limit(_)) {
-        return (format!("script error at {e}"), e);
+        return (format!("script error at {}", e.in_file(&file.display().to_string())), e);
     }
     if e.hint.contains("allow many") {
         e.hint = "fewer parts (coarser division), or add --allow-many to raise the limit".into();
@@ -50,8 +50,8 @@ fn limit_text(mut e: ScriptError) -> (String, ScriptError) {
     (format!("script limit reached: {}", e.message), e)
 }
 
-fn script_json(e: &ScriptError) -> Value {
-    json!({"kind": kind_name(e.kind), "line": e.line, "col": e.col,
+fn script_json(e: &ScriptError, file: &Path) -> Value {
+    json!({"kind": kind_name(e.kind), "file": file, "line": e.line, "col": e.col,
            "message": e.message, "hint": e.hint})
 }
 
@@ -111,7 +111,7 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
         o.steps.push(Step::fail("check", t, e));
         return o;
     }
-    let text = match std::fs::read_to_string(&a.script) {
+    let text = match std::fs::read(&a.script).map_err(|e| e.to_string()).and_then(|b| ddc_script::decode_source(&b)) {
         Ok(s) => s,
         Err(e) => {
             let why = format!("cannot read {}: {e}", a.script.display());
@@ -176,7 +176,7 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
         }
         Ok(Ok(r)) => r,
         Ok(Err(e)) => {
-            let (text, e) = limit_text(e);
+            let (text, e) = limit_text(e, &a.script);
             o.steps.push(Step::fail("script", t, text));
             o.log = e.log.clone();
             o.script_error = Some(e);
@@ -232,7 +232,7 @@ pub fn run(a: &RunArgs, json_out: bool, quiet: bool) -> (String, i32) {
             "schema": LOG_SCHEMA, "command": "run", "exit": code,
             "project": a.project.as_ref().map(|p| p.to_string_lossy()), "script": a.script.to_string_lossy(),
             "out": a.out.to_string_lossy(), "created": o.created, "hash": o.hash,
-            "log": o.log, "script_error": o.script_error.as_ref().map(script_json),
+            "log": o.log, "script_error": o.script_error.as_ref().map(|e| script_json(e, &a.script)),
             "steps": o.steps.iter().map(Step::to_json).collect::<Vec<_>>(),
         });
         return (j.to_string(), code);

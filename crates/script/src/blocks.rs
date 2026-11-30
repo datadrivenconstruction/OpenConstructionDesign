@@ -452,7 +452,7 @@ fn q(p: V3) -> Q {
 pub(crate) fn member_form(prof: &Profile, a: V3, b: V3, roll: f64) -> Option<FormV> {
     let d = b.sub(a);
     let z = d.unit()?;
-    let mut x = UP.cross(z).unit().unwrap_or(v(1.0, 0.0, 0.0));
+    let mut x = crate::values::member_x(z);
     if roll != 0.0 {
         let (s, c) = roll.sin_cos();
         x = x.scale(c).add(z.cross(x).scale(s));

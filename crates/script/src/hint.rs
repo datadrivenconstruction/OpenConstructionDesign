@@ -137,6 +137,52 @@ fn nearest(name: &str) -> Option<&'static str> {
         .map(|x| x.1)
 }
 
+/// What the variable in "(local 'x')", "(global 'x')", "(field 'x')" is, in plain words.
+fn subject(msg: &str) -> String {
+    for (k, w) in [("local", "variable"), ("global", "name"), ("upvalue", "variable"), ("field", "field"), ("method", "method")] {
+        if let Some(i) = msg.find(&format!("({k} '")) {
+            let rest = &msg[i + k.len() + 3..];
+            if let Some(e) = rest.find('\'') {
+                return format!("the {w} `{}`", &rest[..e]);
+            }
+        }
+    }
+    "a value in this line".into()
+}
+
+/// The standard interpreter messages that name no cause, said as a cause.
+fn lua_plain(msg: &str) -> Option<String> {
+    let who = subject(msg);
+    let nil = msg.contains("a nil value");
+    let kind_of = |s: &str| {
+        let a = msg.find(s)? + s.len();
+        msg[a..].split_whitespace().next().map(str::to_string)
+    };
+    Some(if msg.contains("attempt to perform arithmetic on") || msg.contains("attempt to concatenate") {
+        let op = if msg.contains("concatenate") { "joined with .." } else { "used in a calculation" };
+        if nil {
+            format!("{who} is nil, it was never given a value: check its spelling and that it is assigned before it is {op}")
+        } else {
+            let t = kind_of(" a ").unwrap_or_default();
+            format!("{who} is a {t} and cannot be {op}: use a number (or tostring() for text)")
+        }
+    } else if msg.contains("attempt to index") {
+        let t = kind_of("index a ").unwrap_or_else(|| "nil".into());
+        format!("{who} is a {t}, so it has no fields: check that it was assigned a table or a form before use")
+    } else if msg.contains("attempt to compare") {
+        "a number was compared with text or nil with < or >: both sides must be numbers".into()
+    } else if msg.contains("attempt to call") {
+        let t = kind_of("call a ").unwrap_or_default();
+        format!("{who} is a {t}, not a function: a name was reused, or a function name is misspelled")
+    } else if msg.contains("'for' initial value") || msg.contains("'for' limit") || msg.contains("'for' step") {
+        "the numbers of a for loop must be numbers, not text or nil: check the variables in `for i = a, b`".into()
+    } else if msg.contains("stack overflow") {
+        "a function calls itself without end: add a case that stops the recursion".into()
+    } else {
+        return None;
+    })
+}
+
 fn hint_for(kind: ErrorKind, msg: &str) -> String {
     if kind == ErrorKind::Syntax {
         return "every if/for/while/function needs its `end`; `then` after if, `do` after \
@@ -156,8 +202,8 @@ fn hint_for(kind: ErrorKind, msg: &str) -> String {
             ),
         };
     }
-    if msg.contains("arithmetic on a nil") || msg.contains("index a nil") {
-        return "a variable is nil: check its spelling and that it was assigned before use".into();
+    if let Some(h) = lua_plain(msg) {
+        return h;
     }
     if msg.contains("unit") {
         return "lengths are numbers in metres or text with a unit: len(\"1200 mm\")".into();

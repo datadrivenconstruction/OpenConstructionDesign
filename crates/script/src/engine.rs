@@ -273,6 +273,8 @@ fn max_elements(opts: &RunOpts) -> usize {
 }
 
 pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
+    // a BOM that survived a paste or a string conversion is not part of the script
+    let src = src.strip_prefix('\u{feff}').unwrap_or(src);
     let internal = |e: mlua::Error| ScriptError {
         log: vec![],
         kind: ErrorKind::Runtime,

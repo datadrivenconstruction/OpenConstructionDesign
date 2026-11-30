@@ -173,6 +173,8 @@ pub enum GeoOp {
     Boolean { kind: BoolKind, a: Ref, b: Tool, keep_tool: bool },
     /// Cut a wall or slab by a form (`solids_cut.rs`).
     Void { host: Ref, form: Form },
+    /// Paint every face of a mass with a material: a mass has no body material, only face paint.
+    Paint { target: Ref, material: String },
     /// Replace the form parameters of an existing solid or mass.
     Reshape { target: Ref, form: Form },
     /// Change the geometry kind of a mesh or solid; the receipt lists what is lost.
@@ -352,6 +354,7 @@ impl GeoOp {
             },
             GeoOp::Boolean { .. }
             | GeoOp::Void { .. }
+            | GeoOp::Paint { .. }
             | GeoOp::Reshape { .. }
             | GeoOp::Convert { .. }
             | GeoOp::EditPoint { .. }

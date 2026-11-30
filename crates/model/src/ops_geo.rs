@@ -73,6 +73,7 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
         }
         GeoOp::Boolean { kind, a, b, keep_tool } => boolean(m, run, *kind, a, b, *keep_tool),
         GeoOp::Void { host, form } => void(m, run, host, form),
+        GeoOp::Paint { target, material } => paint(m, run, target, material),
         GeoOp::Reshape { target, form } => reshape(m, run, target, form),
         GeoOp::Convert { target, to } => convert(m, run, target, *to),
         GeoOp::Freeform { .. }
@@ -463,9 +464,37 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
         BoolKind::Union => BoolOp::Union,
         BoolKind::Intersect => BoolOp::Intersect,
     };
+    let paint = uniform_paint(m, a_id)?;
     let id = m.apply_boolean(&BoolRequest { op, a: a_id, b: b_id, name: None })?;
+    if let Some(mat) = paint {
+        paint_all(m, id, &mat)?;
+    }
     run.receipt.changed.push(Ref::id(Cat::Mass, id));
     run.receipt.copied.push(Ref::id(Cat::Mass, id));
+    Ok(())
+}
+
+/// The material every face of a mass has, when all have the same one: the part's material.
+fn uniform_paint(m: &Model, id: i64) -> Result<Option<String>, Fail> {
+    let faces = m.mass_faces(id)?;
+    let first = faces.first().and_then(|f| f.material.clone());
+    Ok(first.filter(|mat| faces.iter().all(|f| f.material.as_deref() == Some(mat.as_str()))))
+}
+
+fn paint_all(m: &mut Model, id: i64, material: &str) -> Result<(), Fail> {
+    for f in m.mass_faces(id)? {
+        m.paint_face(id, f.tag, Some(material))?;
+    }
+    Ok(())
+}
+
+fn paint(m: &mut Model, run: &mut Run, target: &Ref, material: &str) -> Result<(), Fail> {
+    if material.trim().is_empty() {
+        return Err(bad_value("geometry.paint: the material name is empty"));
+    }
+    let id = resolve_as(m, run, target, Cat::Mass)?;
+    paint_all(m, id, material)?;
+    run.receipt.changed.push(Ref::id(Cat::Mass, id));
     Ok(())
 }
 

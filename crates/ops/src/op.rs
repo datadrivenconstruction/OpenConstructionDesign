@@ -347,7 +347,7 @@ pub enum MaterialOp {
 
 impl Op {
     /// Every `kind()` value; a test checks the samples cover all of them.
-    pub const KINDS: [&'static str; 42] = [
+    pub const KINDS: [&'static str; 43] = [
         "create",
         "set",
         "set_type",
@@ -358,6 +358,7 @@ impl Op {
         "geometry.mass",
         "geometry.boolean",
         "geometry.void",
+        "geometry.paint",
         "geometry.reshape",
         "geometry.convert",
         "geometry.freeform",
@@ -406,6 +407,7 @@ impl Op {
                 GeoOp::Mass { .. } => "geometry.mass",
                 GeoOp::Boolean { .. } => "geometry.boolean",
                 GeoOp::Void { .. } => "geometry.void",
+                GeoOp::Paint { .. } => "geometry.paint",
                 GeoOp::Reshape { .. } => "geometry.reshape",
                 GeoOp::Convert { .. } => "geometry.convert",
                 GeoOp::Freeform { .. } => "geometry.freeform",

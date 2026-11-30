@@ -256,29 +256,35 @@ impl Builder {
         let (slot, name) = (self.parts[a].slot, self.parts[a].name.clone());
         // the model's linked boolean works on masses and keeps both operands: the part
         // becomes a mass, the tool a second mass, and the result a third that follows them
-        let made = match &self.ops[slot as usize] {
+        let (made, material) = match &self.ops[slot as usize] {
             Op::Geometry(GeoOp::Solid {
                 level,
                 form: form @ Form::Extrude { .. },
-                material: None,
+                material,
                 ..
-            }) => Some(Op::Geometry(GeoOp::Mass {
-                slot,
-                level: level.clone(),
-                form: form.clone(),
-                name: Some(name.clone()),
-            })),
+            }) => (
+                Some(Op::Geometry(GeoOp::Mass {
+                    slot,
+                    level: level.clone(),
+                    form: form.clone(),
+                    name: Some(name.clone()),
+                })),
+                // a mass has no body material: it moves to the faces, and the result inherits it
+                material.clone().filter(|m| !m.trim().is_empty()),
+            ),
             Op::Geometry(GeoOp::Solid { .. }) => {
                 return Err(format!(
-                    "part `{name}` is not a plain extrusion without a material: booleans \
-                     work on extruded parts and make them masses, which carry no material"
+                    "part `{name}` is not a plain extrusion: booleans work on extruded parts only"
                 ))
             }
-            _ => None,
+            _ => (None, None),
         };
         self.count()?;
         if let Some(op) = made {
             self.ops[slot as usize] = op;
+        }
+        if let Some(material) = material {
+            self.ops.push(Op::Geometry(GeoOp::Paint { target: Ref::slot(slot), material }));
         }
         self.ops.push(Op::Geometry(GeoOp::Boolean {
             kind,

@@ -117,7 +117,7 @@ impl Op {
                     f(r);
                     form_refs(form, f);
                 }
-                GeoOp::Convert { target, .. } => f(target),
+                GeoOp::Convert { target, .. } | GeoOp::Paint { target, .. } => f(target),
                 GeoOp::Freeform { level, .. }
                 | GeoOp::Gridshell { level, .. }
                 | GeoOp::Member { level, .. }

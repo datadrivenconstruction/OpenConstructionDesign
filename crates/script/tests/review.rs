@@ -57,13 +57,6 @@ fn boolean_refuses_what_the_model_would_refuse_with_the_line() {
     assert!(e.message.starts_with("boolean:") && e.message.contains("extrusion"), "{e}");
     let e = run(
         "local p = profile.rect(0.1, 0.1)\n\
-         local a = part('a', extrude(p, vec3(0,0,0), vec3(0,0,2)), 'steel')\n\
-         boolean('cut', a, extrude(p, vec3(0,0,0.5), vec3(0,0,1)))",
-    )
-    .unwrap_err();
-    assert!(e.message.contains("material"), "{e}");
-    let e = run(
-        "local p = profile.rect(0.1, 0.1)\n\
          local a = part('a', extrude(p, vec3(0,0,0), vec3(0,0,2)))\n\
          boolean('cut', a, sweep({vec3(0,0,0), vec3(0,0,1)}, p))",
     )

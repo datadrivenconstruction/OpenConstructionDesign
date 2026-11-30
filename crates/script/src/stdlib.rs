@@ -586,8 +586,7 @@ fn extrude(_: &Lua, (prof, a, b, roll): (Prof, V3, V3, Option<MAng>)) -> LResult
     let Some(z) = d.unit() else {
         return err("extrude: start and end are the same point");
     };
-    let side = UP.cross(z);
-    let mut x = side.unit().unwrap_or(V3::new(1.0, 0.0, 0.0));
+    let mut x = crate::values::member_x(z);
     if let Some(MAng(r)) = roll {
         let (s, c) = r.sin_cos();
         x = x.scale(c).add(z.cross(x).scale(s));

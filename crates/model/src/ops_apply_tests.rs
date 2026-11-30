@@ -986,3 +986,31 @@ fn user_numbers_are_applied_as_typed() {
     let (m, _, tool) = stacked_union(Actor::User, 4e-8);
     assert_eq!(z_levels(&m, tool[0]), vec![2.0 + 4e-8, 3.0 + 4e-8]);
 }
+
+#[test]
+fn envelope_paint_colours_a_mass_and_a_boolean_result_inherits_it() {
+    let mut m = model();
+    let lv = m.add_level("geo-L1", 1.0).unwrap();
+    let paint = Op::Geometry(GeoOp::Paint { target: Ref::slot(1), material: "steel".into() });
+    let cut = Op::Geometry(GeoOp::Boolean {
+        kind: BoolKind::Cut,
+        a: Ref::slot(1),
+        b: Tool::Ref { of: Ref::slot(2) },
+        keep_tool: true,
+    });
+    let ops = vec![geo_mass(1, lv, extrude(square(2.0), 0.0)), geo_mass(2, lv, extrude(square(1.0), 1.0)), paint, cut];
+    let r = m.apply_envelope(&envelope(vec![group(1, &[], ops)])).unwrap();
+    let (_, a) = slot_id(&r, 1);
+    let res = match r.changed.last() {
+        Some(Ref::Id { cat: Cat::Mass, id }) => *id,
+        other => panic!("boolean result missing: {other:?}"),
+    };
+    for id in [a, res] {
+        let faces = m.mass_faces(id).unwrap();
+        assert!(!faces.is_empty());
+        assert!(faces.iter().all(|f| f.material.as_deref() == Some("steel")), "mass {id}: {faces:?}");
+    }
+    // the tool was not painted
+    let (_, b) = slot_id(&r, 2);
+    assert!(m.mass_faces(b).unwrap().iter().all(|f| f.material.is_none()));
+}

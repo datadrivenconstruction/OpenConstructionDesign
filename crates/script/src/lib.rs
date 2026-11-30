@@ -32,6 +32,7 @@ mod hint;
 pub mod recipes;
 mod rerun;
 #[cfg(feature = "lua")]
+mod source;
 mod span_blocks;
 #[cfg(feature = "lua")]
 mod span_check;
@@ -50,6 +51,7 @@ use sha2::{Digest, Sha256};
 
 #[cfg(feature = "lua")]
 pub use blocks::{ifc_of, PartKind, ROLE_IFC};
+pub use source::decode_source;
 pub use rerun::{rerun_envelope, Held, Link, RerunPlan};
 pub use units::{parse_angle, parse_len};
 
@@ -196,6 +198,13 @@ impl fmt::Display for ScriptError {
             write!(f, " (hint: {})", self.hint)?;
         }
         Ok(())
+    }
+}
+
+impl ScriptError {
+    /// The error as a line of a log: the file first, then where in it and what to change.
+    pub fn in_file(&self, file: &str) -> String {
+        format!("{file}, {self}")
     }
 }
 

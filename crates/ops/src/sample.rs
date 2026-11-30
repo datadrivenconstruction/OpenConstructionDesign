@@ -453,6 +453,7 @@ fn elements() -> Group {
         }),
         Op::Geometry(GeoOp::Boolean { kind: BoolKind::Union, a: Ref::slot(30), b: Tool::Ref { of: Ref::slot(31) }, keep_tool: true }),
         Op::Geometry(GeoOp::Boolean { kind: BoolKind::Intersect, a: Ref::slot(31), b: Tool::Ref { of: Ref::id(Cat::Mass, 9) }, keep_tool: true }),
+        Op::Geometry(GeoOp::Paint { target: Ref::slot(31), material: "steel".into() }),
         Op::Geometry(GeoOp::Void {
             host: Ref::slot(10),
             form: Form::Extrude { profile: rect(), frame: frame(), start: m(-0.5), end: m(0.5) },

@@ -2172,6 +2172,30 @@
             },
             {
               "additionalProperties": false,
+              "description": "Paint every face of a mass with a material: a mass has no body material, only face paint.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "paint"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "type": "string"
+                },
+                "target": {
+                  "$ref": "#/definitions/Ref"
+                }
+              },
+              "required": [
+                "action",
+                "material",
+                "target"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
               "description": "Replace the form parameters of an existing solid or mass.",
               "properties": {
                 "action": {
@@ -6698,6 +6722,15 @@
           "x": 70.0,
           "y": 0.0,
           "z": 3.0
+        }
+      },
+      "geometry.paint": {
+        "action": "paint",
+        "material": "steel",
+        "op": "geometry",
+        "target": {
+          "by": "new",
+          "slot": 31
         }
       },
       "geometry.panelize": {

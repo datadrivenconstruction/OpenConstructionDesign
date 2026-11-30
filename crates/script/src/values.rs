@@ -90,6 +90,12 @@ pub(crate) const UP: V3 = V3 {
     z: 1.0,
 };
 
+/// Profile x of a member along `z`: to the right for someone looking along the member with up
+/// above, so the profile is never mirrored, whichever way the member runs. Vertical: +x.
+pub(crate) fn member_x(z: V3) -> V3 {
+    z.cross(UP).unit().unwrap_or(V3::new(1.0, 0.0, 0.0))
+}
+
 impl V3 {
     pub fn new(x: f64, y: f64, z: f64) -> V3 {
         V3 { x, y, z }
