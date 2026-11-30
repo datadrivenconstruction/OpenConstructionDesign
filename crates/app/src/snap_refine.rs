@@ -22,8 +22,8 @@ pub const SNAP_PX_MAX: f32 = 48.0;
 /// under a third of the way to the nearest other point, so a small outline (or a far zoom)
 /// never swallows its own corner as a close.
 pub fn closing_radius(first: V2, others: impl Iterator<Item = V2>, capture: f64) -> f64 {
-    let _ = (first, others);
-    capture
+    let near = others.map(|p| (p - first).len()).fold(f64::INFINITY, f64::min);
+    capture.min(near / 3.0)
 }
 
 /// Radius in metres when the view scale is unusable.

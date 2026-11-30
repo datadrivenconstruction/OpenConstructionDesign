@@ -598,7 +598,13 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
 
 /// Plan and 3D views fitted to the model that was just put in: what every way of opening a
 /// model (file, example, the web host's bytes) shows first.
-pub(crate) fn show_whole_model(_a: &mut EditorApp) {}
+pub(crate) fn show_whole_model(a: &mut EditorApp) {
+    a.plan.fit(&a.ed);
+    a.view.refit();
+    a.panes.refit_cams();
+    a.sview.refit();
+    crate::open::first_view::on_swap(a);
+}
 
 fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
     let (lock, read_only) = if read_only {
