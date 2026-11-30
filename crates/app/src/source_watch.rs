@@ -204,8 +204,7 @@ fn empty_sources(m: &ddc_model::Model) -> Vec<String> {
 
 /// A missing file nothing in the model came from has nothing to update: not worth a warning.
 fn worth_telling(o: &Out, empty: &[String]) -> bool {
-    let _ = (o, empty);
-    true
+    !matches!(o, Out::Missing { source } if empty.iter().any(|e| e == source))
 }
 
 fn poll_check(a: &mut EditorApp) {
