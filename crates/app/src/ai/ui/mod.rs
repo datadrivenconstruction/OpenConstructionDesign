@@ -513,6 +513,10 @@ pub struct PanelUi {
     pub family_offers: Vec<(String, String, Option<String>, (u32, u64))>,
     /// The AI tabs of the view bar: they draw this same conversation full size.
     pub modes: modes::Modes,
+    /// The card and the op top of an Apply whose write runs on a worker.
+    applying: Option<(Option<Arc<crate::ai::plan::PlanView>>, i64)>,
+    /// Plans of this many changed rows and more are written on a worker (`None`: one part).
+    apply_away_from: Option<usize>,
     /// The card's files as the person ticked them, and the card's own they started from.
     pub deliver: Option<crate::deliver::Outputs>,
     pub deliver_seen: Option<crate::deliver::Outputs>,
@@ -522,6 +526,21 @@ pub struct PanelUi {
 
 thread_local! {
     static PANEL: RefCell<PanelUi> = RefCell::new(PanelUi::default());
+}
+
+/// The Apply asked for in the last frame ([`crate::ai::apply_job::request`]).
+pub fn apply_asked(app: &mut EditorApp, rev: u64) {
+    PANEL.with(|p| p.borrow_mut().apply_now(app, rev, true));
+}
+
+/// An Apply whose write ran on a worker is finished with the model back: the receipt, the toast.
+pub fn applied(
+    app: &mut EditorApp,
+    job: crate::ai::session::ApplyJob,
+    done: Option<crate::ai::apply_verify::Written>,
+    parts: Vec<crate::ai::exec::Part>,
+) {
+    PANEL.with(|p| p.borrow_mut().finish_apply(app, job, done, parts));
 }
 
 /// Files dropped on the window: over the open chat they attach (true), elsewhere they open.
@@ -1123,11 +1142,57 @@ impl PanelUi {
         }
     }
 
+    /// The person's Apply: the write runs on a worker while the window shows its progress
+    /// (`apply_job`), the rest when the model is back ([`applied`]).
     fn apply(&mut self, app: &mut EditorApp) {
-        let plan = with_session(|s| s.as_ref().and_then(|u| u.plan().cloned()));
+        if crate::ai::apply_job::busy() {
+            return;
+        }
         let rev = self.shown_rev;
+        let rows = with_session(|s| s.as_ref().and_then(|u| u.plan().map(|p| p.scan.total)));
+        // less than one part has no progress to show: done in this frame
+        let from = self.apply_away_from.unwrap_or(crate::ai::exec::APPLY_PART);
+        if rows.unwrap_or(0) >= from && cfg!(not(target_arch = "wasm32")) {
+            return crate::ai::apply_job::request(rev);
+        }
+        self.apply_now(app, rev, false);
+    }
+
+    /// The Apply of card revision `rev`, its write on a worker if `away`.
+    fn apply_now(&mut self, app: &mut EditorApp, rev: u64, away: bool) {
+        let plan = with_session(|s| s.as_ref().and_then(|u| u.plan().cloned()));
         let before_seq = app.ed.model.op_top().unwrap_or(0);
-        let r = with_session(|s| s.as_mut().map(|u| u.apply_rev(&mut app.ed, rev)));
+        let begun = with_session(|s| s.as_mut().map(|u| u.apply_rev_begin(&mut app.ed, rev)));
+        let job = match begun {
+            Some(Ok(job)) => job,
+            Some(Err(e)) => return self.applied_with(app, plan, before_seq, Some(Err(e))),
+            None => return,
+        };
+        self.applying = Some((plan, before_seq));
+        if let Some((job, done, parts)) = crate::ai::apply_job::start(&mut app.ed, job, away) {
+            self.finish_apply(app, job, done, parts);
+        }
+    }
+
+    fn finish_apply(
+        &mut self,
+        app: &mut EditorApp,
+        job: crate::ai::session::ApplyJob,
+        done: Option<crate::ai::apply_verify::Written>,
+        parts: Vec<crate::ai::exec::Part>,
+    ) {
+        let (plan, before_seq) = self.applying.take().unwrap_or((None, 0));
+        let r = with_session(|s| s.as_mut().map(|u| u.apply_end(&mut app.ed, job, done, parts)));
+        self.applied_with(app, plan, before_seq, r);
+    }
+
+    fn applied_with(
+        &mut self,
+        app: &mut EditorApp,
+        plan: Option<Arc<crate::ai::plan::PlanView>>,
+        before_seq: i64,
+        r: Option<Result<i64, AiError>>,
+    ) {
         match r {
             Some(Ok(op_seq)) => {
                 point_marks::with(|k| {
@@ -2259,6 +2324,9 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("ai.mode_review", |a| modes::enter(a, modes::AiMode::Review));
     modes::note_keys(&a.sh.reg);
 }
+
+#[cfg(test)]
+mod tests_apply_job;
 
 #[cfg(test)]
 mod tests {

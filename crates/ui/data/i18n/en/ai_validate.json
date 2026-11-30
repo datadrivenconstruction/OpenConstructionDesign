@@ -12,5 +12,8 @@
  "ai.issue.replan_failed": "The plan could not be recalculated. A new copy of the model is being taken",
  "ai.issue.card_partial": "The card lists the first {0} of {1} changed rows. Every change is checked and compared again on Apply",
  "ai.issue.rule_more": "{1} more rule findings past the first {0} are not listed. Run the checks on the model to see all of them",
- "ai.apply.parts": "Applied {rows} rows in {parts} parts, one undo step"
+ "ai.apply.parts": "Applied {rows} rows in {parts} parts, one undo step",
+ "ai.apply.running": "Applying the plan: {rows} rows written, step {step} of {steps}",
+ "ai.apply.busy": "An Apply is being written: wait until it is done",
+"ai.apply.starting": "Applying the plan"
 }

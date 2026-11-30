@@ -724,6 +724,10 @@ impl EditorApp {
     /// Runs `act` as the command `id` would run: the scope follows and the entry it wrote is
     /// offered for Undo. For actions that take arguments and so are not registry handlers.
     pub(crate) fn run_as(&mut self, id: &str, act: impl FnOnce(&mut Self) -> bool) -> bool {
+        // no command reads or writes the stand-in of a model an Apply holds
+        if crate::ai::apply_job::away() {
+            return false;
+        }
         let pushes = self.ed.pushes;
         let ok = act(self);
         // the command may have armed a tool: the scope (and the lit command) follows now
@@ -1082,6 +1086,10 @@ impl EditorApp {
 
     /// One frame of the whole window. `rs` uploads the 3D scene when it changes.
     pub fn ui(&mut self, ctx: &egui::Context, rs: Option<&RenderState>) {
+        // an Apply holds the model on its worker: nothing else may read or write it meanwhile
+        if crate::ai::apply_job::frame(self, ctx) {
+            return;
+        }
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
         self.sync_level_tool();
         crate::set_ui_lang(self.sh.cat.lang);

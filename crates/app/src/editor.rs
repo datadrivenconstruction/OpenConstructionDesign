@@ -196,6 +196,27 @@ enum Cmd {
     SectionBox(ddc_render::Aabb, ddc_render::Aabb),
 }
 
+/// What [`Editor::op_before`] read: the change head and the rooms before the operation.
+pub struct OpBefore {
+    h: u64,
+    dups: crate::room_watch::Dups,
+}
+
+/// An operation written by [`op_write`]: whether it wrote rows, and the problems its follow found.
+pub struct OpWritten {
+    pub wrote: Result<bool, ddc_model::Error>,
+    pub follow: Vec<(i64, ddc_model::MepIssue)>,
+}
+
+/// The write of [`Editor::run_op`] on whichever thread holds the model: a refused op undoes all
+/// it wrote, its journal records merge into one undo step.
+pub fn op_write(m: &mut Model, f: &OpFn) -> OpWritten {
+    // the follow problems are kept per thread: only this op's are reported
+    ddc_model::take_follow_problems();
+    let wrote = m.step(|m| (f.0)(m)).map(|((), w)| w);
+    OpWritten { wrote, follow: ddc_model::take_follow_problems() }
+}
+
 /// A replayable model operation for [`Editor::run_op`].
 #[derive(Clone)]
 pub struct OpFn(
@@ -1588,6 +1609,10 @@ impl Editor {
     }
 
     pub fn undo(&mut self) {
+        if crate::ai::apply_job::away() {
+            self.say(crate::status::Severity::Refusal, crate::tr("ai.apply.busy", &[]));
+            return;
+        }
         self.undo_kept.clear();
         self.grip.last = None;
         // an undone nudge must not be merged into by the next arrow press
@@ -1662,6 +1687,10 @@ impl Editor {
     }
 
     pub fn redo(&mut self) {
+        if crate::ai::apply_job::away() {
+            self.say(crate::status::Severity::Refusal, crate::tr("ai.apply.busy", &[]));
+            return;
+        }
         self.grip.last = None;
         self.grip.burst = None;
         crate::roof_edge_tools::reset();
@@ -1786,23 +1815,36 @@ impl Editor {
 
     /// An edit operation as one undo step; if it fails the model is unchanged and no step is recorded.
     pub fn run_op(&mut self, f: OpFn) -> Result<(), ddc_model::Error> {
+        if crate::ai::apply_job::away() {
+            return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
+        }
+        let before = self.op_before();
+        let step = ddc_model::perf::span("editor.run_op.model");
+        let wrote = op_write(&mut self.model, &f);
+        drop(step);
+        self.op_done(before, f, wrote)
+    }
+
+    /// What [`Editor::run_op`] reads before its operation is written.
+    pub fn op_before(&mut self) -> OpBefore {
         let h = self.model.change_head();
         let watch = ddc_model::perf::span("editor.run_op.room_watch");
         let dups = crate::room_watch::snapshot(&self.model);
         drop(watch);
-        ddc_model::take_follow_problems();
-        // a refused op undoes all it wrote; its journal records merge into one undo step
-        let step = ddc_model::perf::span("editor.run_op.model");
-        let ((), wrote) = self.model.step(|m| (f.0)(m))?;
-        drop(step);
+        OpBefore { h, dups }
+    }
+
+    /// The rest of [`Editor::run_op`] once `f` is written ([`op_write`]), wherever that ran.
+    pub fn op_done(&mut self, before: OpBefore, f: OpFn, w: OpWritten) -> Result<(), ddc_model::Error> {
+        let OpBefore { h, dups } = before;
+        let wrote = w.wrote?;
         let _after = ddc_model::perf::span("editor.run_op.reload");
         // the op is in the model journal: the undo entry goes first, a failed reload keeps it;
         // no record: no undo step, which would undo an earlier edit
         if wrote {
             self.push(Cmd::Op(f));
         }
-        let mut note = None;
-        crate::mep_follow::report(&mut note);
+        let mut note = crate::mep_follow::status_text(&w.follow);
         crate::room_watch::note(&mut note, &self.model, &dups);
         let r = if crate::mep3d::only_mep(&self.model, h) {
             self.revision += 1;
@@ -1833,6 +1875,9 @@ impl Editor {
 
     /// Model tool record: apply, re-read, one undo step.
     pub fn apply_ext(&mut self, r: crate::tools::Rec) -> Result<(), ddc_model::Error> {
+        if crate::ai::apply_job::away() {
+            return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
+        }
         let r = r.apply(&mut self.model)?;
         // the ops are in the model journal: the undo entry goes first, a failed reload keeps it;
         // no model operation (nothing changed): no undo step that would undo an earlier edit

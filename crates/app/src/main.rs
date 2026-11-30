@@ -685,6 +685,7 @@ impl Window {
 impl Drop for Window {
     /// Normal exit (also after a caught panic the lock stays: see `update`).
     fn drop(&mut self) {
+        ddc_app::ai::apply_job::settle(&mut self.0);
         ddc_app::ai::ui::keys::clip_exit();
         ddc_app::quick::save_now(&mut self.0);
         // a panic outside `update` unwinds through here too: that is no normal exit
