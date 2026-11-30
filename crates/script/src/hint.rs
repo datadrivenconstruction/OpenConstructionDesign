@@ -7,17 +7,21 @@ use crate::{ErrorKind, LimitKind, ScriptError, STD_NAMES};
 pub(crate) const PARAMS: &str =
     "pass params as {name: value}; lengths as text with a unit like \"12 m\"";
 
-pub(crate) fn limit(k: LimitKind) -> String {
+pub(crate) fn limit(k: LimitKind, allow_many: bool, hard: usize) -> String {
     match k {
         LimitKind::Cpu | LimitKind::Ops => {
-            "make loops shorter, use pattern() and components, or check for a loop that never ends"
+            "make loops shorter, use pattern() and components, or check for a loop that never ends;              this limit is fixed in the script engine and has no setting or flag"
+                .to_string()
         }
-        LimitKind::Memory => "keep fewer values in tables; build parts as you go",
-        LimitKind::Elements => {
-            "fewer parts (coarser division), or ask the person to allow many elements"
-        }
+        LimitKind::Memory => "keep fewer values in tables; build parts as you go;              this limit is fixed in the script engine and has no setting or flag"
+            .to_string(),
+        LimitKind::Elements if allow_many => format!(
+            "{hard} elements is the highest value the script engine allows and cannot be raised:              build fewer parts (coarser division)"
+        ),
+        LimitKind::Elements => format!(
+            "build fewer parts (coarser division), or allow many elements to raise the limit to              {hard}: `ddc run ... --allow-many` on the command line, allow_many in the assistant tool"
+        ),
     }
-    .to_string()
 }
 
 /// Innermost message and the innermost traceback that names a script line.

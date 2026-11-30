@@ -45,7 +45,10 @@ fn limit_text(mut e: ScriptError, file: &Path) -> (String, ScriptError) {
         return (format!("script error at {}", e.in_file(&file.display().to_string())), e);
     }
     if e.hint.contains("allow many") {
-        e.hint = "fewer parts (coarser division), or add --allow-many to raise the limit".into();
+        e.hint = format!(
+            "fewer parts (coarser division), or add --allow-many to raise the limit to {}",
+            ddc_script::ELEMENTS_HARD
+        );
     }
     (format!("script limit reached: {}", e.message), e)
 }

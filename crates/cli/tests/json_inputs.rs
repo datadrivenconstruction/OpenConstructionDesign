@@ -113,3 +113,30 @@ fn batch_paths_start_at_the_jobs_folder_from_any_cwd() {
     assert!(d.join("o.csv").exists());
     assert!(!other.join("o.csv").exists());
 }
+
+fn limit_error(d: &Path, lua: &str) -> serde_json::Value {
+    let sc = d.join("s.lua");
+    std::fs::write(&sc, lua).unwrap();
+    let out = d.join("new.ddc");
+    let o = ddc_in(d, &["run", "--new", s(&sc), "--out", s(&out), "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["script_error"]["kind"], "limit", "{v}");
+    v["script_error"].clone()
+}
+
+#[test]
+fn script_limit_errors_name_the_limit_its_value_and_where_to_change_it() {
+    let e = limit_error(&tmp("lim_ops"), "while true do end\n");
+    let (m, h) = (e["message"].as_str().unwrap(), e["hint"].as_str().unwrap());
+    assert!(m.contains("limit of"), "{m}");
+    assert!(m.chars().any(|c| c.is_ascii_digit()), "{m}");
+    assert!(h.contains("no setting or flag"), "{h}");
+
+    let e = limit_error(
+        &tmp("lim_el"),
+        "for i = 1, 30000 do\n  part('p', extrude(profile.rect(0.1, 0.1), vec3(i, 0, 0), vec3(i, 1, 0)))\nend\n",
+    );
+    let (m, h) = (e["message"].as_str().unwrap(), e["hint"].as_str().unwrap());
+    assert!(m.contains("elements limit of 20000"), "{m}");
+    assert!(h.contains("--allow-many") && h.contains("200000"), "{h}");
+}
