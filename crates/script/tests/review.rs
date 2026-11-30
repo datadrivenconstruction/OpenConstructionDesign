@@ -23,7 +23,7 @@ fn ops(r: &ScriptRun) -> Vec<&Op> {
 const PAD: &str = "\npart('_pad', extrude(profile.rect(0.1, 0.1), vec3(0,0,0), vec3(1,0,0)))";
 
 #[test]
-fn boolean_turns_the_part_into_a_mass_and_keeps_the_tool() {
+fn boolean_turns_the_part_into_a_mass_and_consumes_the_tool() {
     let r = run(
         "local a = part('a', extrude(profile.rect(0.4, 0.4), vec3(0,0,0), vec3(0,0,2)))\n\
          boolean('cut', a, extrude(profile.rect(0.1, 0.1), vec3(0,0,0.5), vec3(0,0,1.5)))",
@@ -32,7 +32,7 @@ fn boolean_turns_the_part_into_a_mass_and_keeps_the_tool() {
     let o = ops(&r);
     assert_eq!(o.len(), 2);
     assert!(matches!(o[0], Op::Geometry(GeoOp::Mass { name: Some(n), .. }) if n == "a"), "{o:?}");
-    assert!(matches!(o[1], Op::Geometry(GeoOp::Boolean { keep_tool: true, .. })), "{o:?}");
+    assert!(matches!(o[1], Op::Geometry(GeoOp::Boolean { keep_tool: false, .. })), "{o:?}");
     assert!(r.env.check().is_empty());
     // all three kinds, and a second boolean on the same mass
     for k in ["union", "intersect"] {
@@ -55,6 +55,16 @@ fn boolean_refuses_what_the_model_would_refuse_with_the_line() {
     .unwrap_err();
     assert_eq!((e.kind, e.line), (ErrorKind::Runtime, 3), "{e}");
     assert!(e.message.starts_with("boolean:") && e.message.contains("extrusion"), "{e}");
+    let e = run(
+        "local p = profile.rect(0.1, 0.1)\n\
+         local a = part('a', extrude(p, vec3(0,0,0), vec3(0,0,2)), 'steel')\n\
+         boolean('cut', a, extrude(p, vec3(0,0,0.5), vec3(0,0,1)))",
+    )
+    .unwrap();
+    let o = ops(&e);
+    assert!(matches!(o[0], Op::Geometry(GeoOp::Mass { .. })), "{o:?}");
+    assert!(matches!(o[1], Op::Geometry(GeoOp::Paint { material, .. }) if material == "steel"), "{o:?}");
+    assert!(matches!(o[2], Op::Geometry(GeoOp::Boolean { keep_tool: false, .. })), "{o:?}");
     let e = run(
         "local p = profile.rect(0.1, 0.1)\n\
          local a = part('a', extrude(p, vec3(0,0,0), vec3(0,0,2)))\n\

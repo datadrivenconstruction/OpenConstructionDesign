@@ -258,42 +258,46 @@ impl Builder {
         Ok(())
     }
 
-    pub fn boolean(&mut self, kind: BoolKind, a: usize, tool: &FormV) -> Result<(), String> {
-        if !matches!(tool.0, Shape::Extrude { .. }) {
-            return Err("the second argument must be an extrusion: extrude(profile, a, b)".into());
-        }
+    /// Turns an extruded part into a mass in place (booleans and voids work on masses). A
+    /// mass has no material of its own: the part's material becomes the mass's body material,
+    /// which also covers the faces a cut creates. Returns the paint op to emit.
+    fn into_mass(&mut self, a: usize) -> Result<Option<Op>, String> {
         let (slot, name) = (self.parts[a].slot, self.parts[a].name.clone());
-        // the model's linked boolean works on masses and keeps both operands: the part
-        // becomes a mass, the tool a second mass, and the result a third that follows them
-        let (made, material) = match &self.ops[slot as usize] {
+        match &self.ops[slot as usize] {
             Op::Geometry(GeoOp::Solid {
                 level,
                 form: form @ Form::Extrude { .. },
                 material,
                 ..
-            }) => (
-                Some(Op::Geometry(GeoOp::Mass {
+            }) => {
+                let paint = material.clone().map(|m| {
+                    Op::Geometry(GeoOp::Paint { target: Ref::slot(slot), material: m })
+                });
+                self.ops[slot as usize] = Op::Geometry(GeoOp::Mass {
                     slot,
                     level: level.clone(),
                     form: form.clone(),
-                    name: Some(name.clone()),
-                })),
-                // a mass has no body material: it moves to the faces, and the result inherits it
-                material.clone().filter(|m| !m.trim().is_empty()),
-            ),
-            Op::Geometry(GeoOp::Solid { .. }) => {
-                return Err(format!(
-                    "part `{name}` is not a plain extrusion: booleans work on extruded parts only"
-                ))
+                    name: Some(name),
+                });
+                Ok(paint)
             }
-            _ => (None, None),
-        };
-        self.count()?;
-        if let Some(op) = made {
-            self.ops[slot as usize] = op;
+            Op::Geometry(GeoOp::Solid { .. }) => Err(format!(
+                "part `{name}` is not a plain extrusion: booleans and voids work on extruded parts"
+            )),
+            _ => Ok(None),
         }
-        if let Some(material) = material {
-            self.push_op(Op::Geometry(GeoOp::Paint { target: Ref::slot(slot), material }));
+    }
+
+    /// `a` takes `a op tool` into its own history: the tool is consumed, the part keeps its
+    /// element and its material.
+    pub fn boolean(&mut self, kind: BoolKind, a: usize, tool: &FormV) -> Result<(), String> {
+        if !matches!(tool.0, Shape::Extrude { .. }) {
+            return Err("the second argument must be an extrusion: extrude(profile, a, b)".into());
+        }
+        let slot = self.parts[a].slot;
+        self.count()?;
+        if let Some(p) = self.into_mass(a)? {
+            self.push_op(p);
         }
         self.push_op(Op::Geometry(GeoOp::Boolean {
             kind,
@@ -301,8 +305,22 @@ impl Builder {
             b: Tool::Form {
                 form: wire_form(tool),
             },
-            keep_tool: true,
+            keep_tool: false,
         }));
+        Ok(())
+    }
+
+    /// Cuts the part by an extrusion and keeps the cutter as a void form that follows the host.
+    pub fn void(&mut self, a: usize, tool: &FormV) -> Result<(), String> {
+        if !matches!(tool.0, Shape::Extrude { .. }) {
+            return Err("the second argument must be an extrusion: extrude(profile, a, b)".into());
+        }
+        let slot = self.parts[a].slot;
+        self.count()?;
+        if let Some(p) = self.into_mass(a)? {
+            self.push_op(p);
+        }
+        self.push_op(Op::Geometry(GeoOp::Void { host: Ref::slot(slot), form: wire_form(tool) }));
         Ok(())
     }
 

@@ -252,6 +252,12 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
                 .map_err(|e| format!("boolean: {e}")))
         })?,
     )?;
+    f(
+        "void",
+        lua.create_function(|lua, (a, t): (PartH, FormV)| {
+            ok(builder(lua)?.void(a.idx, &t).map_err(|e| format!("void: {e}")))
+        })?,
+    )?;
     f("constrain", lua.create_function(constrain)?)?;
     f("measure", lua.create_function(measure)?)?;
     f(

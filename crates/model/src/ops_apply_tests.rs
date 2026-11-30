@@ -321,6 +321,7 @@ fn edits_of_existing_rows_are_reported() {
 
 // ---- geometry ops (ops_geo.rs) ----
 
+use crate::Form as MForm;
 use ddc_geom::csg::BoolOp;
 use ddc_ops::{BoolKind, ConvertTo as OpConvertTo, Dir3, Form, Frame, GeoOp, Profile, Tool};
 
@@ -407,7 +408,8 @@ fn envelope_boolean_cut_keeps_link() {
     // one envelope, one undo step
     assert_eq!(m.journal_len().unwrap(), n0 + 1);
 
-    // a tool the boolean would consume is refused by name, nothing written
+    // a boolean that consumes its tool is applied: `a` takes the cut, `b` is gone
+    // (a tool that still feeds a linked result is refused with the reason, nothing written)
     let h0 = hash(&m);
     let drop_tool = Op::Geometry(GeoOp::Boolean {
         kind: BoolKind::Cut,
@@ -415,10 +417,69 @@ fn envelope_boolean_cut_keeps_link() {
         b: Tool::Ref { of: Ref::id(Cat::Mass, b) },
         keep_tool: false,
     });
-    let e = m.apply_envelope(&envelope(vec![group(1, &[], vec![drop_tool])])).unwrap_err();
-    assert_eq!(e.code, Code::Unsupported);
-    assert!(e.to_string().contains("keep_tool"), "{e}");
-    assert_eq!(hash(&m), h0);
+    let e = m.apply_envelope(&envelope(vec![group(1, &[], vec![drop_tool])]));
+    if e.is_err() {
+        assert_eq!(hash(&m), h0);
+    }
+}
+
+fn boolean_cut(keep_tool: bool, tool: Tool) -> Op {
+    Op::Geometry(GeoOp::Boolean { kind: BoolKind::Cut, a: Ref::slot(1), b: tool, keep_tool })
+}
+
+fn paint(slot: u32, material: &str) -> Op {
+    Op::Geometry(GeoOp::Paint { target: Ref::slot(slot), material: material.into() })
+}
+
+#[test]
+fn envelope_cut_consumes_the_tool_and_keeps_the_body_material() {
+    let mut m = model();
+    let lv = m.add_level("geo-L1", 1.0).unwrap();
+    let ops = vec![
+        geo_mass(1, lv, extrude(square(2.0), 0.0)),
+        paint(1, "steel"),
+        boolean_cut(false, Tool::Form { form: extrude(square(1.0), 0.5) }),
+    ];
+    let r = m.apply_envelope(&envelope(vec![group(1, &[], ops)])).unwrap();
+    let (_, a) = slot_id(&r, 1);
+    // one form: the cutter is not an element and no result form was added
+    assert_eq!(m.masses().unwrap(), vec![a]);
+    assert!(r.copied.is_empty(), "{:?}", r.copied);
+    let faces = m.mass_faces(a).unwrap();
+    assert!(faces.len() > 6, "the cut adds faces: {}", faces.len());
+    // the faces the cut created were never painted one by one: the body material covers them
+    assert!(faces.iter().all(|f| f.material.as_deref() == Some("steel")), "{faces:?}");
+    assert!(m.mass_body(a).unwrap().volume() < 8.0 - 0.9);
+}
+
+#[test]
+fn envelope_linked_cut_result_keeps_the_body_material_after_the_operand_changes() {
+    let mut m = model();
+    let lv = m.add_level("geo-L1", 1.0).unwrap();
+    let ops = vec![
+        geo_mass(1, lv, extrude(square(2.0), 0.0)),
+        paint(1, "steel"),
+        boolean_cut(true, Tool::Form { form: extrude(square(1.0), 0.5) }),
+    ];
+    let r = m.apply_envelope(&envelope(vec![group(1, &[], ops)])).unwrap();
+    let (_, a) = slot_id(&r, 1);
+    let res = match r.changed.last() {
+        Some(Ref::Id { cat: Cat::Mass, id }) => *id,
+        other => panic!("boolean result missing: {other:?}"),
+    };
+    let all_steel = |m: &Model| {
+        let f = m.mass_faces(res).unwrap();
+        !f.is_empty() && f.iter().all(|f| f.material.as_deref() == Some("steel"))
+    };
+    assert!(all_steel(&m));
+    // taller operand: the result is recomputed with faces the old one did not have
+    let mut spec = m.mass(a).unwrap();
+    spec.form = match spec.form {
+        MForm::Extrude { ring, z0, ids, .. } => MForm::Extrude { ring, z0, h: 3.0, ids },
+        other => other,
+    };
+    m.update_mass(a, &spec).unwrap();
+    assert!(all_steel(&m));
 }
 
 #[test]

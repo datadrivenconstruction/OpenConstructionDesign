@@ -2172,7 +2172,7 @@
             },
             {
               "additionalProperties": false,
-              "description": "Paint every face of a mass with a material: a mass has no body material, only face paint.",
+              "description": "Body material of a mass: it paints every face that has no paint of its own, also the faces a later reshape or boolean creates. A mass has no other material.",
               "properties": {
                 "action": {
                   "enum": [

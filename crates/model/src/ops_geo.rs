@@ -442,11 +442,6 @@ fn host_level(m: &Model, table: &str, id: i64) -> Result<i64, Fail> {
 /// Linked result `a op b`: a new mass; both operands stay and drive it. New rows without a slot
 /// (result, tool form) are listed in `changed`.
 fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep_tool: bool) -> Result<(), Fail> {
-    if !keep_tool {
-        return Err(unsupported(
-            "geometry.boolean: a linked boolean keeps both operands; set keep_tool to true",
-        ));
-    }
     let a_id = resolve_as(m, run, a, Cat::Mass)?;
     let b_id = match b {
         Tool::Ref { of } => resolve_as(m, run, of, Cat::Mass)?,
@@ -454,8 +449,10 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
             let level = host_level(m, "mass", a_id)?;
             let spec = mass_spec(m, level, form, "Tool", false)?;
             let id = m.add_mass(&spec)?;
-            run.receipt.changed.push(Ref::id(Cat::Mass, id));
-            run.receipt.copied.push(Ref::id(Cat::Mass, id));
+            if keep_tool {
+                run.receipt.changed.push(Ref::id(Cat::Mass, id));
+                run.receipt.copied.push(Ref::id(Cat::Mass, id));
+            }
             id
         }
     };
@@ -464,27 +461,19 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
         BoolKind::Union => BoolOp::Union,
         BoolKind::Intersect => BoolOp::Intersect,
     };
-    let paint = uniform_paint(m, a_id)?;
+    if !keep_tool {
+        // the tool is consumed: `a` takes `a op b` into its own history, `b` is deleted
+        m.combine_masses(a_id, b_id, op)?;
+        run.receipt.changed.push(Ref::id(Cat::Mass, a_id));
+        return Ok(());
+    }
+    let body = m.body_material(a_id)?;
     let id = m.apply_boolean(&BoolRequest { op, a: a_id, b: b_id, name: None })?;
-    if let Some(mat) = paint {
-        paint_all(m, id, &mat)?;
+    if body.is_some() {
+        m.paint_body(id, body.as_deref())?;
     }
     run.receipt.changed.push(Ref::id(Cat::Mass, id));
     run.receipt.copied.push(Ref::id(Cat::Mass, id));
-    Ok(())
-}
-
-/// The material every face of a mass has, when all have the same one: the part's material.
-fn uniform_paint(m: &Model, id: i64) -> Result<Option<String>, Fail> {
-    let faces = m.mass_faces(id)?;
-    let first = faces.first().and_then(|f| f.material.clone());
-    Ok(first.filter(|mat| faces.iter().all(|f| f.material.as_deref() == Some(mat.as_str()))))
-}
-
-fn paint_all(m: &mut Model, id: i64, material: &str) -> Result<(), Fail> {
-    for f in m.mass_faces(id)? {
-        m.paint_face(id, f.tag, Some(material))?;
-    }
     Ok(())
 }
 
@@ -493,7 +482,7 @@ fn paint(m: &mut Model, run: &mut Run, target: &Ref, material: &str) -> Result<(
         return Err(bad_value("geometry.paint: the material name is empty"));
     }
     let id = resolve_as(m, run, target, Cat::Mass)?;
-    paint_all(m, id, material)?;
+    m.paint_body(id, Some(material))?;
     run.receipt.changed.push(Ref::id(Cat::Mass, id));
     Ok(())
 }

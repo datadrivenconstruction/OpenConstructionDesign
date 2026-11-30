@@ -312,6 +312,7 @@ pub const STD_NAMES: &[&str] = &[
     "define_component",
     "place",
     "boolean",
+    "void",
     "constrain",
     "measure",
     "assert",

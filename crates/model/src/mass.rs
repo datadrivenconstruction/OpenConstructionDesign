@@ -1435,7 +1435,11 @@ fn classify(n: V3) -> FaceClass {
 
 fn faces_of(db: &Connection, id: i64, b: &Body) -> Result<Vec<MassFace>, Error> {
     let mut out = vec![];
-    let mut st = db.prepare_cached("SELECT material FROM mass_paint WHERE mass=?1 AND face=?2")?;
+    // face 0 is the body material: it covers every face without paint of its own, also faces a
+    // later edit or boolean creates
+    let mut st = db.prepare_cached(
+        "SELECT material FROM mass_paint WHERE mass=?1 AND face IN (?2,0) ORDER BY face DESC",
+    )?;
     for tag in b.tags() {
         let plane = b.face_plane(tag, 1e-6);
         let n = match plane {
@@ -2363,6 +2367,11 @@ impl Model {
                         .query_map([b], |r| Ok((r.get(0)?, r.get(1)?)))?
                         .collect::<Result<_, _>>()?;
                     for (row, face) in rows {
+                        if face == 0 && t == "mass_paint" {
+                            // a's body material wins; b's would collide with it
+                            db.execute("DELETE FROM mass_paint WHERE rowid=?1", [row])?;
+                            continue;
+                        }
                         let f = if face == 0 {
                             0
                         } else {
@@ -2426,6 +2435,27 @@ impl Model {
             }
             Ok(((), mass, inv))
         })
+    }
+
+    /// Body material of a form: it paints every face that has no paint of its own (None clears it).
+    pub fn paint_body(&mut self, mass: i64, material: Option<&str>) -> Result<(), Error> {
+        self.mass(mass)?;
+        self.op("mass_paint", |db| {
+            let inv = Inv::default().restore(db, "mass_paint", "mass", mass)?;
+            db.execute("DELETE FROM mass_paint WHERE mass=?1 AND face=0", [mass])?;
+            if let Some(m) = material {
+                db.execute("INSERT INTO mass_paint VALUES (?1,0,?2)", params![mass, m])?;
+            }
+            Ok(((), mass, inv))
+        })
+    }
+
+    /// Body material of a form, when it has one.
+    pub fn body_material(&self, mass: i64) -> Result<Option<String>, Error> {
+        Ok(self
+            .db
+            .query_row("SELECT material FROM mass_paint WHERE mass=?1 AND face=0", [mass], |r| r.get(0))
+            .optional()?)
     }
 
     fn link_host(
