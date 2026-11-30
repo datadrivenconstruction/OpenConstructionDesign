@@ -283,3 +283,22 @@ fn schema_violations_are_refused_by_the_gate() {
         assert_eq!(code_of(&results[0].0), ErrorCode::InvalidArgs, "{name}: {}", results[0].0);
     }
 }
+
+#[test]
+fn a_level_is_locked_through_pin_elements_and_keeps_its_elevation() {
+    let (mut ed, _) = fixture();
+    let lv = ed.level;
+    let refs = json!({"refs": [format!("level:{lv}")]});
+    let call = tool("pin_elements", json!({"title": "Lock", "target": refs, "pinned": true}));
+    let (mut s, provider) = run(&mut ed, vec![call]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+    assert!(ed.model.is_pinned("level", lv).unwrap());
+    let (name, elev) = {
+        let l = ed.model.level_list().unwrap();
+        (l[0].1.clone(), l[0].2)
+    };
+    assert!(ed.model.update_level(lv, &name, elev + 1.0).is_err());
+    assert!(ed.model.update_level(lv, "Renamed", elev).is_ok());
+}

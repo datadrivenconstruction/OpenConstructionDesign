@@ -36,6 +36,7 @@ const PIN_TABLES: &[(&str, &[&str])] = &[
     ("mesh", &["positions", "level"]),
     ("mass", &["form", "level"]),
     ("grid", &["ax", "ay", "bx", "by"]),
+    ("level", &["elevation"]),
     ("ref_plane", &["ax", "ay", "bx", "by"]),
     ("iso_footing", &["x", "y", "level"]),
     ("strip_footing", &["ax", "ay", "bx", "by", "level"]),

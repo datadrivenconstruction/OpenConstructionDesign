@@ -396,7 +396,14 @@ pub fn compile(
     let keys = resolve(cx, target)?;
     let mut targets = Vec::with_capacity(keys.len());
     let mut rows = vec![];
+    let pin = matches!(a, ModifyAct::Pin(_));
     for k in &keys {
+        // a pin needs no move target: every kind the model can pin is lockable, levels included
+        if pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table()) {
+            rows.push((k.table(), k.id));
+            cx.declared.insert((k.table().to_string(), k.id));
+            continue;
+        }
         let flip_ok = !matches!(a, ModifyAct::Flip { .. }) || flippable(&cx.ed.model, k)?;
         let t = target_of(k).filter(|_| flip_ok).ok_or_else(|| {
             PlanError(format!("{} cannot be changed by {}", k.text(), a.ui_command()))

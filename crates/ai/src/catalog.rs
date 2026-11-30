@@ -2026,7 +2026,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("array_elements", "Plan: a linear or radial array of a target; count includes the original. `created` lists the copies.", array_elements).plan_item().at_version(2),
     propose("offset_wall", "Plan: a parallel copy of one wall at a distance in metres to the left or right of its axis.", offset_wall).plan_item(),
     propose("split_wall", "Plan: split one wall in two at the point of its axis nearest to a point, or divide it into equal parts.", split_wall).plan_item().with_effect(Effect::Overwrites),
-    propose("pin_elements", "Plan: pin or unpin a target. Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites),
+    propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),

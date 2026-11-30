@@ -53,6 +53,7 @@ pub fn table_of(cat: &str) -> &'static str {
         "comp" => "comp",
         "shaft" => "shaft",
         "grid" => "grid",
+        "level" => "level",
         "steel_conn" => "steel_conn",
         "solid" => "solid",
         "mass" => "mass",
@@ -70,6 +71,7 @@ pub fn norm_cat(w: &str) -> Option<&'static str> {
         "mesh" | "imported" => "imported",
         "shaft" | "shafts" => "shaft",
         "grid" | "grids" => "grid",
+        "level" | "levels" => "level",
         "steel_conn" | "steel_connection" | "steel_conns" => "steel_conn",
         other => return crate::query::cat_word(other),
     })
