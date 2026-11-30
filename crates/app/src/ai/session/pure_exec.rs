@@ -95,3 +95,7 @@ impl PureRun {
         PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run")
     }
 }
+
+#[cfg(test)]
+#[path = "paged_checks_tests.rs"]
+mod paged_checks_tests;
