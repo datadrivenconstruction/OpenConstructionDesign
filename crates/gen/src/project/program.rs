@@ -250,7 +250,7 @@ fn space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<Space> {
     Some(Space {
         id: r["id"].as_str().map(str::to_string),
         kind: kind?,
-        name,
+        name: name.zip(kind).map(|(n, k)| n.of_kind(k)),
         area: area?,
         count: count?,
         floor: floor?,

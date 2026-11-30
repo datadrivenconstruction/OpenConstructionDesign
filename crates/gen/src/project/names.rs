@@ -165,17 +165,19 @@ pub struct Text {
     scope: String,
     own: Vec<(String, String)>,
     fixed: bool,
+    /// The kind whose English default this name is: it reads as that kind in every language.
+    kind: Option<RoomKind>,
 }
 
 impl Text {
     /// A name of the generator's own data, translated under `scope`.
     pub fn src(en: &str, scope: &str) -> Text {
-        Text { en: en.to_string(), scope: scope.to_string(), own: vec![], fixed: false }
+        Text { en: en.to_string(), scope: scope.to_string(), own: vec![], fixed: false, kind: None }
     }
 
     /// Words that stay as written in every language.
     pub fn fixed(s: &str) -> Text {
-        Text { en: s.to_string(), scope: String::new(), own: vec![], fixed: true }
+        Text { en: s.to_string(), scope: String::new(), own: vec![], fixed: true, kind: None }
     }
 
     /// A string or `{en, <locale>..}`; `None` without English words.
@@ -199,14 +201,28 @@ impl Text {
         self
     }
 
+    /// The name of a room of kind `k`: the kind's own English default takes the kind's locale
+    /// name, not the one the same word has elsewhere.
+    pub fn of_kind(mut self, k: RoomKind) -> Text {
+        self.kind = (!self.fixed && self.en == kind_name_en(k)).then_some(k);
+        self
+    }
+
     pub fn get(&self, lang: &str) -> String {
         let base = lang.split('-').next().unwrap_or(lang);
         let own = [lang, base].iter().find_map(|l| self.own.iter().find(|(k, _)| k == l));
         match own {
             Some((_, v)) => v.clone(),
             None if self.fixed => self.en.clone(),
-            None => tr(lang, &self.scope, &self.en),
+            None => match self.kind {
+                Some(k) if !self.scoped(lang) => kind_name(k, lang).to_string(),
+                _ => tr(lang, &self.scope, &self.en),
+            },
         }
+    }
+
+    fn scoped(&self, lang: &str) -> bool {
+        !self.scope.is_empty() && look(lang, &format!("gen.n.{}.{}", self.scope, slug(&self.en))).is_some()
     }
 
     /// True when `name` is this name in some language.
@@ -218,7 +234,8 @@ impl Text {
             return false;
         }
         let s = slug(&self.en);
-        let keys = [format!("gen.n.{}.{s}", self.scope), format!("gen.n.{s}")];
+        let last = self.kind.map_or_else(|| format!("gen.n.{s}"), |k| format!("gen.name.room.{}", k.key()));
+        let keys = [format!("gen.n.{}.{s}", self.scope), last];
         tables().values().any(|t| keys.iter().any(|k| t.get(k).and_then(|v| v.as_str()) == Some(name)))
     }
 

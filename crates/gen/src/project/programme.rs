@@ -64,7 +64,8 @@ fn programme_of(t: Typology) -> Programme {
     let scope = format!("base.{}", t.name());
     let lines = |f: &str| lines_in(&b[f], &scope).unwrap_or_else(|e| panic!("typology_programs.json base.{}.{f}: {e}", t.name()));
     let named = |v: &J| {
-        (kind_of(t, &v["kind"]), text_in(&v["name"], &scope))
+        let k = kind_of(t, &v["kind"]);
+        (k, text_in(&v["name"], &scope).of_kind(k))
     };
     let sp = &b["spare"];
     Programme {
@@ -75,7 +76,7 @@ fn programme_of(t: Typology) -> Programme {
         spare: Spare {
             grow_share: sp["grow_share"].as_f64().unwrap_or_else(|| panic!("typology_programs.json base.{}.spare.grow_share", t.name())),
             kind: kind_of(t, &sp["kind"]),
-            name: text_in(&sp["name"], &scope),
+            name: text_in(&sp["name"], &scope).of_kind(kind_of(t, &sp["kind"])),
         },
         core_rest: named(&b["core_rest"]),
         names: b["names"].as_array().into_iter().flatten().map(named).collect(),
@@ -118,7 +119,8 @@ pub fn lines_in(v: &serde_json::Value, scope: &str) -> Result<Vec<Line>, String>
             let name = match &r["name"] {
                 n if n.is_object() && n["en"].as_str().is_none() => Some(Text::src(k, scope)),
                 n => Text::from_json(n, scope),
-            };
+            }
+            .map(|n| n.of_kind(kind));
             Ok(Line {
                 kind,
                 area,
