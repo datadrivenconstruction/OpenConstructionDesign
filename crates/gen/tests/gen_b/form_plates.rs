@@ -85,6 +85,23 @@ fn a_stair_head_on_a_pitched_roof_has_a_flat_cover_type() {
     assert!(uses_of(&p).contains(&roof_use(0.0)), "{:?}", uses_of(&p));
 }
 
+/// The counts promised to the user include the walls, the exit door and the cover of every
+/// stair head the project puts on the roof.
+#[test]
+fn the_counts_hold_the_stair_heads() {
+    let v = json!({"typology": "apartment_section", "floors": 9});
+    let s = parse_spec(&v).unwrap();
+    let p = build_project(&s).unwrap();
+    let heads = &p.fire.stair_heads;
+    assert!(!heads.is_empty(), "the stair reaches the roof");
+    let g = check_project(&s, &p);
+    let count = |k: &str| g.counts.iter().find(|c| c.0 == k).map(|c| c.1).unwrap();
+    let storeys = |f: &dyn Fn(&ddc_gen::GLayout) -> usize| p.storeys.iter().map(|s| f(&s.layout)).sum::<usize>();
+    assert_eq!(count("doors"), storeys(&|l| l.openings.iter().filter(|o| o.door).count()) + heads.len());
+    assert_eq!(count("walls"), storeys(&|l| l.walls.len()) + heads.iter().map(|h| h.ring.len()).sum::<usize>());
+    assert_eq!(count("slabs"), p.storeys.len() + heads.len());
+}
+
 #[test]
 fn fins_stand_on_a_free_plate() {
     let p = built(&json!({"typology": "office", "floors": 2, "footprint": {"shape": "triangle", "width": 48, "depth": 42},

@@ -357,13 +357,17 @@ pub fn check_project(spec: &ProjectSpec, p: &GProject) -> Gates {
     let (typ_fail, typ_warn) = super::typology::check::run(spec, p);
     g.failures.extend(typ_fail);
     g.warnings.extend(typ_warn);
+    // a stair head on the roof brings its walls, its exit door and its cover slab
+    let heads = &p.fire.stair_heads;
+    walls += heads.iter().map(|h| h.ring.len()).sum::<usize>();
+    doors += heads.len();
     g.counts = vec![
         ("levels", p.storeys.len() + 1),
         ("walls", walls),
         ("doors", doors),
         ("windows", windows),
         ("rooms", rooms),
-        ("slabs", p.storeys.len()),
+        ("slabs", p.storeys.len() + heads.len()),
         ("stairs", stairs),
         ("shafts", shafts),
         ("roofs", 1 + p.extra_roofs.len()),
