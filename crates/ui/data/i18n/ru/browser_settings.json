@@ -180,6 +180,7 @@
  "browser.menu.system_props": "Свойства системы",
  "browser.selected": "выбрано: {what}",
  "browser.search_hint": "Поиск в проекте…",
+ "browser.import_types": "Импорт типов из другого проекта",
  "job.no_cancel": "Этот этап нельзя прервать: дождитесь окончания",
  "recover.later": "Позже",
  "recover.later_tip": "Ничего не теряется: снимки сохранятся и будут предложены при следующем запуске (Esc)",

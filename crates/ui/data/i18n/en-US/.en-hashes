@@ -24,6 +24,7 @@
 "ai.usage.step_max": "635aab33",
 "e3d.hint.mirror": "c09c835d",
 "e3d.hint.mirror_second": "99c94c40",
+"browser.import_types": "37f47d8b",
 "empty.families.hint": "bef5aef0",
 "empty.families.title": "2eecbfed",
 "empty.plan_above.action": "2f4ac505",
@@ -127,4 +128,5 @@
 "unit_fmt.unit.m": "7eb19209",
 "unit_fmt.unit.t": "85969618",
 "v3d.box.handle.tip": "e1e8ff6a"
+"unit_fmt.unit.t": "85969618"
 }

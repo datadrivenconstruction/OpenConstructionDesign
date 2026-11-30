@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Mga properties ng sistema",
  "browser.selected": "napili: {what}",
  "browser.search_hint": "Hanapin sa proyekto…",
+ "browser.import_types": "Mag-import ng mga uri mula sa ibang proyekto",
  "job.no_cancel": "Hindi mahihinto ang yugtong ito: hintayin matapos",
  "recover.later": "Mamaya",
  "recover.later_tip": "Walang nawawala: nananatili ang mga snapshot at iaalok sa susunod na pagbukas (Esc)",

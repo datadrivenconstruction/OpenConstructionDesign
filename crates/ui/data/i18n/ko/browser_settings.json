@@ -178,6 +178,7 @@
  "browser.menu.system_props": "시스템 속성",
  "browser.selected": "선택됨: {what}",
  "browser.search_hint": "프로젝트 검색…",
+ "browser.import_types": "다른 프로젝트에서 유형 가져오기",
  "job.no_cancel": "이 단계는 중단할 수 없습니다: 끝날 때까지 기다리세요",
  "recover.later": "나중에",
  "recover.later_tip": "잃는 것은 없습니다: 스냅샷은 보관되며 다음 시작 시 제안됩니다 (Esc)",

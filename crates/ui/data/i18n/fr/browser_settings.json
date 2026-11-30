@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Propriétés du réseau",
  "browser.selected": "sélection : {what}",
  "browser.search_hint": "Rechercher dans le projet…",
+ "browser.import_types": "Importer des types depuis un autre projet",
  "job.no_cancel": "Cette étape ne peut pas être arrêtée : attendez qu'elle se termine",
  "recover.later": "Plus tard",
  "recover.later_tip": "Rien n'est perdu : les sauvegardes sont conservées et proposées au prochain démarrage (Échap)",

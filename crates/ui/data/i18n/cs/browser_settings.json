@@ -179,6 +179,7 @@
  "browser.menu.system_props": "Vlastnosti systému",
  "browser.selected": "vybráno: {what}",
  "browser.search_hint": "Hledat v projektu…",
+ "browser.import_types": "Importovat typy z jiného projektu",
  "job.no_cancel": "Tuto fázi nelze zastavit: počkejte na dokončení",
  "recover.later": "Později",
  "recover.later_tip": "Nic se neztratí: snímky se ponechají a nabídnou se při příštím spuštění (Esc)",

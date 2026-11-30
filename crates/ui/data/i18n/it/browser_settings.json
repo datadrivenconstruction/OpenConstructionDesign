@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Proprietà del sistema",
  "browser.selected": "selezionato: {what}",
  "browser.search_hint": "Cerca nel progetto…",
+ "browser.import_types": "Importa tipi da un altro progetto",
  "job.no_cancel": "Questa fase non può essere interrotta: attendi che finisca",
  "recover.later": "Più tardi",
  "recover.later_tip": "Non si perde nulla: le istantanee vengono conservate e proposte al prossimo avvio (Esc)",

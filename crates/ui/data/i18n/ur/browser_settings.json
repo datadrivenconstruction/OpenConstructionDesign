@@ -178,6 +178,7 @@
  "browser.menu.system_props": "نظام کی خصوصیات",
  "browser.selected": "منتخب: {what}",
  "browser.search_hint": "پروجیکٹ تلاش کریں…",
+ "browser.import_types": "کسی دوسرے پروجیکٹ سے اقسام درآمد کریں",
  "job.no_cancel": "یہ مرحلہ روکا نہیں جا سکتا: ختم ہونے کا انتظار کریں",
  "recover.later": "بعد میں",
  "recover.later_tip": "کچھ نہیں کھوتا: اسنیپ شاٹس محفوظ رہتے ہیں اور اگلے آغاز پر پیش ہوتے ہیں (Esc)",

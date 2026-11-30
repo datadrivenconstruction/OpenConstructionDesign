@@ -85,6 +85,7 @@
 "api.cmd.plan_station": "be182f72",
 "api.cmd.replan_items": "2c379f94",
 "api.cmd.set_material": "baa2bb82",
+"browser.import_types": "37f47d8b",
 "ce.revert_off": "90a61b51",
 "cmd.ann.measure_angle": "49f29ec4",
 "cmd.ann.measure_area": "c5c7ff4b",

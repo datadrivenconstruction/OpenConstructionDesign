@@ -906,7 +906,8 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
         .into_iter()
         .enumerate()
         .map(|(salt, (title, icon, nodes))| {
-            let nodes = if q.trim().is_empty() {
+            let title_hit = !q.trim().is_empty() && c.t(title).to_lowercase().contains(&q.trim().to_lowercase());
+            let nodes = if q.trim().is_empty() || title_hit {
                 nodes
             } else {
                 filter(&nodes, q)
@@ -1324,20 +1325,29 @@ pub fn lane_c(
             .map(|f| f.key);
     }
     let mut any = false;
+    let mut import = false;
     let mut out = None;
     let sel = ed.selection.clone();
     ui.vertical(|ui| {
         for g in &mut tree.groups {
             if g.rows.is_empty() {
                 // the families of a new project: say so instead of hiding the section
-                if g.icon == "types" && !force && super::browser_sec::section(ui, th, &g.title, &g.title, Some(0), None).open {
-                    crate::ui_kit::empty_state_compact_lang(ui, c.lang == Lang::Ru, "families");
+                if g.icon == "types" && !force {
+                    let tip = c.t("browser.import_types");
+                    let s = super::browser_sec::section(ui, th, &g.title, &g.title, Some(0), Some(&tip));
+                    import |= s.add;
+                    if s.open {
+                        crate::ui_kit::empty_state_compact_lang(ui, c.lang == Lang::Ru, "families");
+                    }
                 }
                 continue;
             }
             any = true;
             let n = g.rows.iter().filter(|f| f.depth == 0).count();
-            if super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), None).open {
+            let tip = (g.icon == "types").then(|| c.t("browser.import_types"));
+            let sec = super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), tip.as_deref());
+            import |= sec.add;
+            if sec.open {
                 let toggled = draw_rows(ui, th, icons, c, g, &open, force, &sel, &mut nav, &mut out);
                 if let Some(k) = toggled {
                     if !open.remove(&k) {
@@ -1348,6 +1358,9 @@ pub fn lane_c(
             }
         }
     });
+    if import {
+        super::type_library::open_import();
+    }
     let u = ed.tool.units;
     match out {
         Some(Do::Edit(Act::Type(Fam::Wall, id))) => {
@@ -1991,6 +2004,32 @@ mod tests {
         with(|s| s.query = "zzz".into());
         clear_search();
         assert!(with(|s| s.query.is_empty()));
+    }
+
+    #[test]
+    fn search_is_case_insensitive_in_any_script_and_matches_group_titles() {
+        let t = vec![node("Türen", "", Act::None, vec![leaf("Дверь ЕЛЬ"), leaf("Ｗall")])];
+        assert_eq!(filter(&t, "TÜREN").len(), 1);
+        assert_eq!(filter(&t, "дверь ель")[0].kids.len(), 1);
+        let ed = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let title = c.t("browser.group.systems");
+        let all = build_groups(&ed, &c, "");
+        let hit = build_groups(&ed, &c, &title.to_uppercase());
+        let i = all.iter().position(|g| g.title == title).unwrap();
+        assert_eq!(hit[i].rows.len(), all[i].rows.len());
+        assert!(hit.iter().enumerate().all(|(k, g)| k == i || g.rows.is_empty() || g.title.to_lowercase().contains(&title.to_lowercase())));
+    }
+
+    #[test]
+    fn families_section_offers_the_type_import() {
+        let c = Catalog::new(Lang::En);
+        assert!(!c.t("browser.import_types").is_empty());
+        assert_ne!(c.t("browser.import_types"), "browser.import_types");
+        super::super::type_library::with(|o| *o = None);
+        super::super::type_library::open_import();
+        assert!(super::super::type_library::with(|o| o.as_ref().is_some_and(|l| l.pick_import)));
+        super::super::type_library::with(|o| *o = None);
     }
 
     #[test]

@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Propriedades do sistema",
  "browser.selected": "selecionado: {what}",
  "browser.search_hint": "Pesquisar no projeto…",
+ "browser.import_types": "Importar tipos de outro projeto",
  "job.no_cancel": "Esta etapa não pode ser interrompida: aguarde a conclusão",
  "recover.later": "Depois",
  "recover.later_tip": "Nada é perdido: os instantâneos são mantidos e oferecidos na próxima inicialização (Esc)",

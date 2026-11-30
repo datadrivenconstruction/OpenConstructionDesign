@@ -47,6 +47,8 @@ pub struct Library {
     pub error: Option<String>,
     /// What the last action did.
     pub note: Option<String>,
+    /// Open the file picker of the import on the next frame.
+    pub pick_import: bool,
 }
 
 /// The swap dialog: the type picked for the selected walls.
@@ -73,6 +75,11 @@ pub fn open_library() {
     with(|o| {
         o.get_or_insert_with(Library::default);
     });
+}
+
+/// Opens the library and goes straight to the file picker of the type import.
+pub fn open_import() {
+    with(|o| o.get_or_insert_with(Library::default).pick_import = true);
 }
 
 pub fn open_swap() {
@@ -529,6 +536,9 @@ pub fn library_frame(
             }
             m @ (Mode::List | Mode::Catalog(_)) => lib.mode = m,
         }
+    }
+    if std::mem::take(&mut lib.pick_import) && ask.is_none() {
+        ask = Some(Ask::Import);
     }
     match ask {
         Some(Ask::Edit(id)) => {

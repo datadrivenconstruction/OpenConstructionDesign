@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Systeemeigenschappen",
  "browser.selected": "geselecteerd: {what}",
  "browser.search_hint": "Project doorzoeken…",
+ "browser.import_types": "Typen importeren uit een ander project",
  "job.no_cancel": "Deze fase kan niet worden gestopt: wacht tot hij klaar is",
  "recover.later": "Straks",
  "recover.later_tip": "Er gaat niets verloren: de snapshots worden bewaard en bij de volgende start aangeboden (Esc)",

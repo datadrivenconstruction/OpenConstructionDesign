@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Właściwości systemu",
  "browser.selected": "zaznaczono: {what}",
  "browser.search_hint": "Szukaj w projekcie…",
+ "browser.import_types": "Importuj typy z innego projektu",
  "job.no_cancel": "Tego etapu nie można zatrzymać: poczekaj na jego zakończenie",
  "recover.later": "Później",
  "recover.later_tip": "Nic nie przepada: migawki są zachowane i zaproponowane przy następnym uruchomieniu (Esc)",

@@ -178,6 +178,7 @@
  "browser.menu.system_props": "システム プロパティ",
  "browser.selected": "選択: {what}",
  "browser.search_hint": "プロジェクトを検索…",
+ "browser.import_types": "別のプロジェクトからタイプを読み込む",
  "job.no_cancel": "この段階は停止できません。完了するまでお待ちください",
  "recover.later": "後で",
  "recover.later_tip": "何も失われません。スナップショットは保持され、次回の起動時に提示されます (Esc)",

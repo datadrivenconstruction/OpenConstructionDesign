@@ -180,6 +180,7 @@
  "browser.menu.system_props": "Властивості системи",
  "browser.selected": "вибрано: {what}",
  "browser.search_hint": "Пошук у проєкті…",
+ "browser.import_types": "Імпорт типів з іншого проєкту",
  "job.no_cancel": "Цей етап не можна зупинити: дочекайтеся завершення",
  "recover.later": "Пізніше",
  "recover.later_tip": "Нічого не втрачено: знімки зберігаються і пропонуються під час наступного запуску (Esc)",

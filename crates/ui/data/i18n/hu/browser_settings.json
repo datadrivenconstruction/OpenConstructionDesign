@@ -178,6 +178,7 @@
  "browser.menu.system_props": "Rendszertulajdonságok",
  "browser.selected": "kijelölve: {what}",
  "browser.search_hint": "Projekt keresése…",
+ "browser.import_types": "Típusok importálása másik projektből",
  "job.no_cancel": "Ez a szakasz nem állítható le: várjon, amíg befejeződik",
  "recover.later": "Később",
  "recover.later_tip": "Semmi sem vész el: a pillanatképek megmaradnak, és a következő indításkor felajánljuk őket (Esc)",

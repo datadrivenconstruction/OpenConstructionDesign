@@ -178,6 +178,7 @@
  "browser.menu.system_props": "সিস্টেমের প্রপার্টি",
  "browser.selected": "নির্বাচিত: {what}",
  "browser.search_hint": "প্রজেক্টে খুঁজুন…",
+ "browser.import_types": "অন্য প্রকল্প থেকে টাইপ আমদানি করুন",
  "job.no_cancel": "এই ধাপ থামানো যায় না: শেষ হওয়ার অপেক্ষা করুন",
  "recover.later": "পরে",
  "recover.later_tip": "কিছুই হারায় না: স্ন্যাপশট রাখা হয় এবং পরের শুরুতে দেওয়া হয় (Esc)",
