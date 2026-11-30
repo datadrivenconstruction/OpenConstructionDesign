@@ -1645,6 +1645,28 @@ fn type_or_first(cx: &CompileCx<'_>, r: &Option<ElRef>, table: &str) -> Result<i
     }
 }
 
+/// The standard type of an element that names none, when the model has no type of its kind:
+/// the one the drawing tools make. Walls have none there either.
+fn standard_type(cx: &mut CompileCx<'_>, e: &NewElem, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
+    let table = match e {
+        NewElem::Column { mtype: None, .. } | NewElem::Beam { mtype: None, .. } => "member_type",
+        NewElem::Slab { stype: None, .. } | NewElem::Ceiling { stype: None, .. } | NewElem::Roof { stype: None, .. } => "slab_type",
+        _ => return Ok(()),
+    };
+    if first_id(cx, table).is_ok() {
+        return Ok(());
+    }
+    let elem = if table == "member_type" {
+        let (name, shape, material) = ddc_model::standard_member_type();
+        NewResolved::MemberType { name: name.to_string(), shape, material: material.to_string() }
+    } else {
+        let (name, layers) = ddc_model::standard_slab_type();
+        NewResolved::SlabType { name: name.to_string(), layers }
+    };
+    super::gen_map::new_type(cx, out, table, elem)?;
+    Ok(())
+}
+
 pub(super) fn compile_create(
     cx: &mut CompileCx<'_>,
     slot0: u32,
@@ -1674,6 +1696,9 @@ pub(super) fn compile_create(
             }
         }
         let group = &items[start..i];
+        for e in group {
+            standard_type(cx, e, out)?;
+        }
         let step = resolve_group(cx, group)?;
         let ids = push(cx, out, step)?;
         if ids.len() != group.len() {

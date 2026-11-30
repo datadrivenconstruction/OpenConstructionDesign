@@ -539,7 +539,7 @@ pub use gridshell::{
     FormFind, FormFindReport, GridForm, GridKind, GridPattern, GridShellNode, GridShellReport,
     GridShellSpec, GridSupports, NODE_GAP,
 };
-pub use structure::{BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
+pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, PadReport, PadSpec, SiteProps, TopoBuilt,
     TopoPiece, TopoRegion, TopoSpec,

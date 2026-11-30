@@ -234,24 +234,12 @@ impl Create {
 
 /// Beam/column profile: the first in the project or a standard one (then +1 operation).
 pub fn member_type(m: &mut Model) -> Result<(i64, usize), Error> {
-    if let Some(t) = m.member_types()?.first() {
-        return Ok((t.0, 0));
-    }
-    Ok((m.add_catalog_member_type("R 400x400")?, 1))
+    m.default_member_type().map(|(id, made)| (id, usize::from(made)))
 }
 
 /// Slab type: the first in the project or a standard one.
 pub fn slab_type(m: &mut Model) -> Result<(i64, usize), Error> {
-    let first: Option<i64> = m
-        .sql()
-        .query_row("SELECT id FROM slab_type ORDER BY id LIMIT 1", [], |r| {
-            r.get(0)
-        })
-        .ok();
-    match first {
-        Some(id) => Ok((id, 0)),
-        None => crate::tools::ensure_slab_type(m, "200"),
-    }
+    m.default_slab_type().map(|(id, made)| (id, usize::from(made)))
 }
 
 /// Write to the model; Ok(n) is the number of operations.

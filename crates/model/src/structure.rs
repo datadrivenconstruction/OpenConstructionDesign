@@ -995,6 +995,16 @@ pub(crate) fn issues(db: &Connection) -> Result<Vec<Issue>, Error> {
     Ok(out)
 }
 
+/// Bar type of a model that has none: name, section, material.
+pub fn standard_member_type() -> (&'static str, Shape, &'static str) {
+    ("R 400x400", Shape::Rect { b: 0.4, h: 0.4 }, "Steel")
+}
+
+/// Floor type of a model that has none: name, layers.
+pub fn standard_slab_type() -> (&'static str, Vec<crate::LayerSpec>) {
+    ("200", vec![crate::LayerSpec { material: "concrete".into(), thickness: 0.2 }])
+}
+
 impl Model {
     /// A member type: section + material.
     pub fn add_member_type(
@@ -1022,6 +1032,31 @@ impl Model {
             }
             Ok((id, id, inv))
         })
+    }
+
+    /// Bar type used when none is named: the first of the model, else the standard one, made
+    /// here (`true`).
+    pub fn default_member_type(&mut self) -> Result<(i64, bool), Error> {
+        let first: Option<i64> = self.db.query_row("SELECT min(id) FROM member_type", [], |r| r.get(0))?;
+        match first {
+            Some(id) => Ok((id, false)),
+            None => {
+                let (name, shape, material) = standard_member_type();
+                Ok((self.add_member_type(name, &shape, material)?, true))
+            }
+        }
+    }
+
+    /// Floor, roof and ceiling type used when none is named, as [`Model::default_member_type`].
+    pub fn default_slab_type(&mut self) -> Result<(i64, bool), Error> {
+        let first: Option<i64> = self.db.query_row("SELECT min(id) FROM slab_type", [], |r| r.get(0))?;
+        match first {
+            Some(id) => Ok((id, false)),
+            None => {
+                let (name, layers) = standard_slab_type();
+                Ok((self.add_slab_type(name, &layers)?, true))
+            }
+        }
     }
 
     /// A type from the size catalog (`ddc_geom::member::catalog`), material is steel.
