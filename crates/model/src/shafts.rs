@@ -44,6 +44,16 @@ fn invalid<T>(m: String) -> Result<T, Error> {
     Err(Error::Invalid(m))
 }
 
+/// How far a shaft may stand off a slab face and still touch it, m.
+const TOUCH: f64 = 1e-3;
+
+/// Does a shaft over the heights `shaft` cut a `kind` body (slab, ceiling) over `body`? A slab is
+/// also cut by a shaft that only touches one of its faces, anything else has to be entered.
+pub(crate) fn cuts_height(kind: &str, shaft: (f64, f64), body: (f64, f64)) -> bool {
+    let reach = if kind == "slab" { TOUCH } else { -1e-9 };
+    shaft.1 > body.0 - reach && shaft.0 < body.1 + reach
+}
+
 fn elev(db: &Connection, l: i64) -> Result<f64, Error> {
     db.query_row("SELECT elevation FROM level WHERE id=?1", [l], |r| r.get(0))
         .optional()?
@@ -92,10 +102,11 @@ pub(crate) fn ring_of(db: &Connection, id: i64) -> Result<Vec<(f64, f64)>, Error
     Ok(r.collect::<Result<_, _>>()?)
 }
 
-/// Area of the region `rings` (outer + holes) cut by shafts intersecting (z0, z1):
+/// Area of the region `rings` (outer + holes) of a `kind` body over (z0, z1) cut by shafts:
 /// (shaft, area).
 pub(crate) fn cut_areas(
     db: &Connection,
+    kind: &str,
     rings: &[Vec<(f64, f64)>],
     z0: f64,
     z1: f64,
@@ -109,7 +120,7 @@ pub(crate) fn cut_areas(
         .collect();
     let mut out = vec![];
     for (id, _, pieces, s0, s1) in shafts(db)? {
-        if s1 <= z0 + 1e-9 || s0 >= z1 - 1e-9 {
+        if !cuts_height(kind, (s0, s1), (z0, z1)) {
             continue;
         }
         // signed rings: holes (clockwise) subtract themselves
@@ -136,14 +147,19 @@ fn has_shafts(db: &Connection) -> Result<bool, Error> {
     Ok(db.query_row("SELECT count(*) FROM shaft", [], |r| r.get::<_, i64>(0))? > 0)
 }
 
-/// Outlines of shafts (counter-clockwise) that intersect (z0, z1) in height.
-pub(crate) fn shaft_rings(db: &Connection, z0: f64, z1: f64) -> Result<Vec<(i64, Vec<V2>)>, Error> {
+/// Outlines of shafts (counter-clockwise) that cut a `kind` body over (z0, z1).
+pub(crate) fn shaft_rings(
+    db: &Connection,
+    kind: &str,
+    z0: f64,
+    z1: f64,
+) -> Result<Vec<(i64, Vec<V2>)>, Error> {
     if !has_shafts(db)? {
         return Ok(vec![]);
     }
     Ok(shafts(db)?
         .into_iter()
-        .filter(|s| !(s.4 <= z0 + 1e-9 || s.3 >= z1 - 1e-9))
+        .filter(|s| cuts_height(kind, (s.3, s.4), (z0, z1)))
         .map(|s| (s.0, s.1))
         .collect())
 }
@@ -203,7 +219,7 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
         }
         let ls = layers(db, stype)?;
         let t: f64 = ls.iter().map(|l| l.1).sum();
-        let cuts = cut_areas(db, &rs, bottom, bottom + t)?;
+        let cuts = cut_areas(db, "ceiling", &rs, bottom, bottom + t)?;
         // area is taken in plan after the cutouts (shafts and openings merged, no double deduction)
         let area = match crate::cuts::ceiling_cut(db, id)? {
             Some(c) => c.area(),
@@ -235,7 +251,7 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
     for (id, stype, top) in slabs {
         let t: f64 = layers(db, stype)?.iter().map(|l| l.1).sum();
         let rs = crate::slabs::rings(db, id)?;
-        for (sid, a) in cut_areas(db, &rs, top - t, top)? {
+        for (sid, a) in cut_areas(db, "slab", &rs, top - t, top)? {
             cut(sid, "slab", id, a, a * t)?;
         }
     }
@@ -1015,5 +1031,66 @@ mod tests {
         assert!(m.shaft(sh + 100).is_err());
         assert_eq!(m.shafts_on_level(lv[1]).unwrap(), vec![sh]);
         assert!(m.shafts_on_level(lv[3]).unwrap().is_empty());
+    }
+
+    /// Slab L1 fills 2.8 to 3.0 m. One rule for the quantity, the body, the plan rings and the
+    /// recorded cuts.
+    #[test]
+    fn a_shaft_cuts_every_slab_it_touches_or_crosses() {
+        for (name, z0, z1, cut) in [
+            ("touches from above", 3.0, 5.0, true),
+            ("touches from below", 0.5, 2.8, true),
+            ("passes through", 0.5, 5.0, true),
+            ("ends inside", 0.5, 2.9, true),
+            ("gap above", 3.01, 5.0, false),
+            ("gap below", 0.5, 2.79, false),
+        ] {
+            let (mut m, lv, sl, _) = three_floors();
+            let sh = m
+                .add_shaft(&ShaftSpec {
+                    level: lv[0],
+                    top_level: lv[0],
+                    base_offset: z0,
+                    top_offset: z1,
+                    ring: rect(2., 2., 4., 3.5),
+                })
+                .unwrap();
+            let area = if cut { 77.0 } else { 80.0 };
+            let q = m.slab_quantities(sl[0]).unwrap();
+            assert!((q[0].area - area).abs() < 1e-9, "{name}: {q:?}");
+            assert!((q[0].volume - area * 0.2).abs() < 1e-9, "{name}: {q:?}");
+            let v = m.slab_mesh(sl[0]).unwrap().volume();
+            assert!((v - area * 0.2).abs() < 1e-9, "{name}: body {v}");
+            let rings = m.slab_view_rings(sl[0]).unwrap().len();
+            assert_eq!(rings, if cut { 2 } else { 1 }, "{name}: plan");
+            assert_eq!(m.shaft_cuts(sh).unwrap().len(), cut as usize, "{name}: cuts");
+            let q = m.slab_quantities(sl[1]).unwrap();
+            assert!((q[0].area - 80.0).abs() < 1e-9, "{name}: the slab above is whole");
+            m.assert_integrity();
+        }
+    }
+
+    /// A ceiling is not a slab: a shaft that only touches it leaves it whole.
+    #[test]
+    fn a_shaft_touching_a_ceiling_does_not_cut_it() {
+        let (mut m, lv, _, t) = three_floors();
+        let c = m
+            .add_ceiling(&CeilingSpec {
+                level: lv[0],
+                slab_type: t,
+                height: 2.0,
+                outer: rect(0., 0., 10., 8.),
+                holes: vec![],
+            })
+            .unwrap();
+        m.add_shaft(&ShaftSpec {
+            level: lv[0],
+            top_level: lv[0],
+            base_offset: 0.0,
+            top_offset: 2.0,
+            ring: rect(2., 2., 4., 3.5),
+        })
+        .unwrap();
+        assert!((m.ceiling_quantities(c).unwrap()[0].1 - 80.0).abs() < 1e-9);
     }
 }
