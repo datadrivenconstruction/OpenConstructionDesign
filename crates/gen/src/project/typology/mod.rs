@@ -514,7 +514,10 @@ fn parse_space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<TSpace> {
     if kind.is_none() {
         errs.push(format!("{at}.kind: the layout kind, one of {}", RoomKind::ASKED.join(", ")));
     }
-    let name = text(&r["name"], &format!("{at}.name"), errs);
+    let name = text(&r["name"], &format!("{at}.name"), errs).map(|n| match kind {
+        Some(k) => n.of_kind(k),
+        None => n,
+    });
     let lim = *super::limits::ROOM_AREA;
     let area = match &r["area"] {
         J::Number(n) => n.as_f64().map(|a| (a, a)),
@@ -720,6 +723,7 @@ impl Model {
                 let area = Num::parse(&r["area"], &format!("{at}.area"), &mut errs);
                 let n = r["count"].as_u64().unwrap_or(1) as u32;
                 let name = if r["name"].is_null() { None } else { text(&r["name"], &format!("{at}.name"), &mut errs) };
+                let name = name.zip(kind).map(|(n, k)| n.of_kind(k));
                 match (kind, area) {
                     (Some(kind), Some(area)) if n >= 1 => rooms.push(UnitRoom { kind, area, count: n, name }),
                     _ => errs.push(format!("{at}: {{kind, area, count >= 1, name?}}")),
