@@ -9,6 +9,7 @@ mod e2e_common;
 use ddc_ai::fake::{self, Script, ScriptedProvider};
 use ddc_ai::mcp::McpCall;
 use ddc_ai::{ImageData, Mode, Part, ToolCalling, ToolOutcome};
+use ddc_app::ai::plan::fingerprint;
 use ddc_app::ai::session::ProposalState;
 use ddc_app::ai::{AiError, UiEvent, UiSession};
 use ddc_app::editor::ops_run::{set_thread_exec, EnvelopeExec, OpsReceipt};
@@ -576,6 +577,21 @@ fn mcp_call(s: &mut UiSession, ed: &mut Editor, name: &str, args: J) -> ToolOutc
     }
 }
 
+/// The audit actor of [`mcp_call`]'s client, the key of its draft.
+const AGENT: &str = "mcp:agent";
+
+/// One queued operation of the agent on its own card: the model and the chat's plan untouched.
+fn assert_queued(s: &mut UiSession, ed: &mut Editor, out: &ToolOutcome, before: u64) {
+    assert!(!out.is_error, "{}", out.text);
+    assert_eq!(parsed(&out.text)["status"], json!("pending_user"), "{}", out.text);
+    assert_eq!(live_hash(&ed.model), before, "nothing without the person's Apply");
+    let top = ed.model.op_top().unwrap();
+    assert!(s.wait_idle(ed, WAIT));
+    assert_eq!(live_hash(&ed.model), before, "nothing arrives later either");
+    assert_eq!(ed.model.op_top().unwrap(), top);
+    assert_eq!(agent_card(s, ed, AGENT).ops.len(), 1);
+}
+
 /// A grid of `n` short walls on the ground level.
 fn wall_grid(ed: &mut Editor, n: usize) {
     let level = ed.level;
@@ -670,33 +686,45 @@ fn an_agent_with_a_token_applies_one_undo_step_and_the_chat_plan_survives() {
     let mut s = start_draft(&mut ed, p.clone());
     turn(&mut s, &mut ed, "go", Mode::Propose);
     let before = live_hash(&ed.model);
+    let chat = plan_of(&s);
     let out = mcp_call(
         &mut s,
         &mut ed,
         "create_elements",
         json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 9], "b": [5, 9]}]}),
     );
-    let reply = parsed(&out.text);
-    assert_eq!(reply["status"], json!("applied"), "{}", out.text);
-    assert_eq!(reply["op_seq"], json!(ed.model.op_top().unwrap()));
+    assert_queued(&mut s, &mut ed, &out, before);
+    assert_eq!(
+        fingerprint(&plan_of(&s).diff),
+        fingerprint(&chat.diff),
+        "the agent's call leaves the chat plan as it was"
+    );
+    let seq = apply_agent_and_check(&mut s, &mut ed, AGENT);
     assert_eq!(count(&ed.model, "wall"), 2);
+    let with_wall = live_hash(&ed.model);
 
     assert!(s.wait_idle(&mut ed, WAIT));
     let plan = plan_of(&s);
-    assert_eq!(
-        plan.items.len(),
-        2,
-        "the chat plan is replayed on the new base"
-    );
+    assert_eq!(plan.items.len(), 2, "the chat plan is replayed on the new base");
+    assert!(plan.items[0].checked && plan.items[0].conflict.is_none());
+    assert_left_out(&plan.items[1], "wall");
     apply_and_check(&mut s, &mut ed);
 
     ed.undo();
+    assert_eq!(live_hash(&ed.model), with_wall, "the agent's step is its own");
     ed.undo();
     assert_eq!(live_hash(&ed.model), before);
     let audit = ed.model.audit_list(0, 100).unwrap();
-    assert!(audit
-        .iter()
-        .any(|e| e.2.event == "apply" && e.2.actor == "mcp:agent"));
+    let applied: Vec<_> = audit.iter().filter(|e| e.2.event == "apply").collect();
+    assert!(applied.iter().any(|e| e.2.op_seq == Some(seq)));
+    assert!(applied.iter().all(|e| e.2.actor == "user"), "only the person applies");
+    let mark = "proposer=agent:agent; approver=user";
+    assert!(applied.iter().any(|e| e.2.op_seq == Some(seq) && e.2.text.as_deref().is_some_and(|t| t.contains(mark))), "{applied:?}");
+    let chat: Vec<_> = applied.iter().filter(|e| e.2.op_seq != Some(seq)).collect();
+    assert!(
+        chat.iter().all(|e| !e.2.text.clone().unwrap_or_default().contains("proposer=agent")),
+        "the chat's step is not the agent's"
+    );
 }
 
 #[test]
@@ -728,16 +756,9 @@ fn the_confirm_policy_leaves_the_batch_for_the_person() {
         "delete_elements",
         json!({"title": "Delete", "target": {"filter": "wall"}}),
     );
-    assert_eq!(
-        parsed(&out.text)["status"],
-        json!("pending_user"),
-        "{}",
-        out.text
-    );
-    assert_eq!(live_hash(&ed.model), before);
-    assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(plan_of(&s).items.len(), 1);
-    apply_and_check(&mut s, &mut ed);
+    assert_queued(&mut s, &mut ed, &out, before);
+    assert!(s.plan().is_none(), "an agent's write is not the chat's plan");
+    apply_agent_and_check(&mut s, &mut ed, AGENT);
 }
 
 #[test]
@@ -783,17 +804,10 @@ fn a_deletion_waits_on_the_card_even_with_auto_apply() {
         "delete_elements",
         json!({"title": "Delete", "target": {"filter": "wall"}}),
     );
-    assert!(!out.is_error, "{}", out.text);
-    assert_eq!(
-        parsed(&out.text)["status"],
-        json!("pending_user"),
-        "{}",
-        out.text
-    );
-    assert_eq!(live_hash(&ed.model), before, "nothing deleted unseen");
-    assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(plan_of(&s).items.len(), 1);
-    apply_and_check(&mut s, &mut ed);
+    assert_queued(&mut s, &mut ed, &out, before);
+    assert!(s.plan().is_none(), "an agent's write is not the chat's plan");
+    assert_eq!(count(&ed.model, "wall"), 1, "nothing deleted unseen");
+    apply_agent_and_check(&mut s, &mut ed, AGENT);
     assert_eq!(count(&ed.model, "wall"), 0);
 }
 
@@ -822,7 +836,6 @@ fn dropping_the_last_item_empties_the_card() {
 #[test]
 fn an_agent_told_busy_never_gets_a_late_apply() {
     let (mut ed, _) = one_wall();
-    // on the main model every agent write waits for the person: busy is a draft's story
     let mut s = start_draft(&mut ed, ScriptedProvider::new(vec![]));
     let before = live_hash(&ed.model);
     let wall = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 9], "b": [5, 9]}]});
@@ -831,32 +844,50 @@ fn an_agent_told_busy_never_gets_a_late_apply() {
         &ed,
         McpCall::new("agent", "create_elements", wall.clone(), tx),
     );
-    // no pump: the UI thread is stuck in a long gesture
+    // no pump: the UI thread is stuck in a long gesture, and the write only queues
     let out = rx.recv_timeout(WAIT).expect("an answer");
-    assert_eq!(parsed(&out.text)["status"], json!("busy"), "{}", out.text);
-
-    assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(
-        live_hash(&ed.model),
-        before,
-        "the agent heard busy: nothing may arrive later"
-    );
+    assert_queued(&mut s, &mut ed, &out, before);
     assert!(!ed.can_undo());
     let audit = ed.model.audit_list(0, 100).unwrap();
-    assert!(audit
-        .iter()
-        .any(|e| e.2.event == "apply" && e.2.status == "busy"));
+    assert!(!audit.iter().any(|e| e.2.event == "apply"), "nothing was applied");
 
-    // the agent repeats itself and the batch lands exactly once
-    let out = mcp_call(&mut s, &mut ed, "create_elements", wall);
-    assert_eq!(
-        parsed(&out.text)["status"],
-        json!("applied"),
-        "{}",
-        out.text
-    );
+    // an agent that stopped waiting: its call is refused and never reaches the draft
+    let (tx, rx) = mpsc::channel();
+    let call = McpCall::new("agent", "create_elements", wall.clone(), tx);
+    assert!(call.gate.abandon());
+    s.mcp(&ed, call);
+    let out = rx.recv_timeout(WAIT).expect("an answer");
+    assert!(out.is_error, "{}", out.text);
+    assert_eq!(parsed(&out.text)["status"], json!("refused"), "{}", out.text);
     assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(count(&ed.model, "wall"), 2);
+    assert_eq!(live_hash(&ed.model), before);
+    assert_eq!(agent_card(&mut s, &mut ed, AGENT).ops.len(), 1, "no late operation");
+
+    // an agent told busy: nothing of that call arrives, not even after the group ends
+    let begun = parsed(&mcp_call(&mut s, &mut ed, "changeset_begin", json!({})).text);
+    let group = begun["changeset"].as_str().expect("a group").to_string();
+    let top = ed.model.op_top().unwrap();
+    let out = mcp_call(&mut s, &mut ed, "create_elements", wall);
+    assert!(out.is_error, "{}", out.text);
+    assert_eq!(parsed(&out.text)["status"], json!("busy"), "{}", out.text);
+    mcp_call(&mut s, &mut ed, "changeset_abort", json!({"changeset": group}));
+    assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(live_hash(&ed.model), before, "the agent heard busy: nothing may arrive later");
+    assert_eq!(ed.model.op_top().unwrap(), top);
+    assert_eq!(agent_card(&mut s, &mut ed, AGENT).ops.len(), 1, "no late operation");
+
+    // the agent goes on: its next batch is the second of the draft
+    let next = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 18], "b": [5, 18]}]});
+    let out = mcp_call(&mut s, &mut ed, "create_elements", next);
+    assert_eq!(parsed(&out.text)["status"], json!("pending_user"), "{}", out.text);
+    assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(agent_card(&mut s, &mut ed, AGENT).ops.len(), 2);
+
+    // the person applies: each batch lands exactly once
+    apply_agent_and_check(&mut s, &mut ed, AGENT);
+    assert_eq!(count(&ed.model, "wall"), 3);
+    assert!(s.agent_draft(AGENT).is_none());
+    assert!(s.wait_idle(&mut ed, WAIT));
     assert_copy_is_live(&s, &ed);
 }
 
@@ -875,6 +906,7 @@ fn the_person_cannot_apply_while_an_agent_call_is_running() {
     ]));
     let mut s = start_draft(&mut ed, p.clone());
     turn(&mut s, &mut ed, "go", Mode::Propose);
+    let (before, chat) = (live_hash(&ed.model), plan_of(&s));
     let (tx, rx) = mpsc::channel();
     let args = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 9], "b": [5, 9]}]});
     s.mcp(&ed, McpCall::new("agent", "create_elements", args, tx));
@@ -890,14 +922,11 @@ fn the_person_cannot_apply_while_an_agent_call_is_running() {
         assert!(Instant::now() < until, "no answer from the worker");
         std::thread::sleep(Duration::from_millis(2));
     };
-    assert_eq!(
-        parsed(&out.text)["status"],
-        json!("applied"),
-        "{}",
-        out.text
-    );
-    assert!(s.wait_idle(&mut ed, WAIT));
+    assert_queued(&mut s, &mut ed, &out, before);
+    assert_eq!(fingerprint(&plan_of(&s).diff), fingerprint(&chat.diff));
     apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed.model, "wall"), 1, "the chat's Apply takes no agent's write along");
+    assert!(s.agent_draft(AGENT).is_some(), "the agent's draft still waits");
 }
 
 /// An agent's `ops_propose` card with one new wall, on the main model; returns its id.
