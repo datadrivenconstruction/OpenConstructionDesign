@@ -232,6 +232,13 @@ impl Proposals {
         }
     }
 
+    /// The live model is at `head` with the content the card was previewed on.
+    fn rebase(&mut self, id: u32, head: u64) {
+        if let Some(p) = self.items.iter_mut().find(|p| p.id == id) {
+            p.base_head = head;
+        }
+    }
+
     pub fn reject(&mut self, id: u32) -> bool {
         match self
             .items
@@ -533,8 +540,12 @@ impl Core {
         self.send_cards();
     }
 
-    pub(super) fn settle_proposal(&mut self, id: u32, to: ProposalState) {
-        self.proposals.settle(id, to);
+    pub(super) fn settle_proposal(&mut self, id: u32, to: ProposalState, rebase: Option<u64>) {
+        if self.proposals.settle(id, to) {
+            if let Some(head) = rebase {
+                self.proposals.rebase(id, head);
+            }
+        }
         self.send_cards();
     }
 
