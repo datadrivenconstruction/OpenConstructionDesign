@@ -1385,6 +1385,7 @@ impl EditorApp {
         }
         let th = &self.sh.theme;
         let w = 600.0f32.min(area.width() - 24.0);
+        let pad = 24.0f32;
         if w < 320.0 {
             return;
         }
@@ -1437,187 +1438,196 @@ impl EditorApp {
                 (area.center().x - w / 2.0).round(),
                 (area.top() + (area.height() * 0.14).clamp(24.0, 120.0)).round(),
             ))
+            // on a low window the card moves up, then scrolls: the bars round the canvas stay free
+            .constrain_to(area)
             .show(ctx, |ui| {
+                use crate::ui_kit::KitScroll as _;
+                let max_h = (area.height() - 2.0 * (pad + 1.0)).max(0.0);
                 egui::Frame::new()
                     .fill(th.c("bg.elevated"))
                     .stroke(egui::Stroke::new(1.0, th.c("border.overlay")))
                     .corner_radius(th.radius("lg"))
                     .shadow(th.shadow(3))
-                    .inner_margin(egui::Margin::same(24))
+                    .inner_margin(egui::Margin::same(pad as i8))
                     .show(ui, |ui| {
-                        ui.set_width(w - 48.0);
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.label(
-                            RichText::new(crate::brand::PRODUCT)
-                                .font(th.font(Role::Heading))
-                                .color(th.c("text.primary")),
-                        );
-                        ui.add_space(4.0);
-                        ui.label(
-                            RichText::new(lead.as_str())
-                                .font(th.font(Role::Body))
-                                .color(th.c("text.secondary")),
-                        );
-                        ui.add_space(16.0);
-                        let gap = 8.0;
-                        let tw = ((w - 48.0) - 2.0 * gap) / 3.0;
-                        // a caption wraps inside its tile; the tiles share one height
-                        let subs: Vec<_> = tiles
-                            .iter()
-                            .map(|(_, _, sub)| {
-                                ui.painter().layout(
-                                    sub.clone(),
-                                    th.font(Role::Caption),
-                                    th.c("text.secondary"),
-                                    tw - 24.0,
-                                )
-                            })
-                            .collect();
-                        let sub_h = subs.iter().map(|g| g.size().y).fold(0.0, f32::max);
-                        let tile_h = (64.0 + sub_h + 12.0).max(88.0);
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = gap;
-                            for (((id, icon, keys), title, _), sub) in tiles.iter().zip(subs) {
+                        ui.set_width(w - 2.0 * pad);
+                        let scroll = egui::ScrollArea::vertical()
+                            .max_height(max_h)
+                            .min_scrolled_height(max_h);
+                        scroll.kit_show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 0.0;
+                            ui.label(
+                                RichText::new(crate::brand::PRODUCT)
+                                    .font(th.font(Role::Heading))
+                                    .color(th.c("text.primary")),
+                            );
+                            ui.add_space(4.0);
+                            ui.label(
+                                RichText::new(lead.as_str())
+                                    .font(th.font(Role::Body))
+                                    .color(th.c("text.secondary")),
+                            );
+                            ui.add_space(16.0);
+                            let gap = 8.0;
+                            let tw = (ui.available_width() - 2.0 * gap) / 3.0;
+                            // a caption wraps inside its tile; the tiles share one height
+                            let subs: Vec<_> = tiles
+                                .iter()
+                                .map(|(_, _, sub)| {
+                                    ui.painter().layout(
+                                        sub.clone(),
+                                        th.font(Role::Caption),
+                                        th.c("text.secondary"),
+                                        tw - 24.0,
+                                    )
+                                })
+                                .collect();
+                            let sub_h = subs.iter().map(|g| g.size().y).fold(0.0, f32::max);
+                            let tile_h = (64.0 + sub_h + 12.0).max(88.0);
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = gap;
+                                for (((id, icon, keys), title, _), sub) in tiles.iter().zip(subs) {
+                                    let (r, resp) = ui.allocate_exact_size(
+                                        egui::vec2(tw, tile_h),
+                                        egui::Sense::click(),
+                                    );
+                                    let t = ui.ctx().animate_bool_with_time(
+                                        resp.id,
+                                        resp.hovered(),
+                                        ui.style().animation_time,
+                                    );
+                                    let border =
+                                        th.c("border.subtle").lerp_to_gamma(th.c("accent"), t * 0.8);
+                                    ui.painter().rect(
+                                        r,
+                                        th.radius("md"),
+                                        th.hover_fill().gamma_multiply(t),
+                                        egui::Stroke::new(1.0, border),
+                                        egui::StrokeKind::Inside,
+                                    );
+                                    let px = ddc_ui::theme::icon_size::MD;
+                                    let ic = egui::Rect::from_min_size(
+                                        r.min + egui::vec2(12.0, 12.0),
+                                        egui::Vec2::splat(px),
+                                    );
+                                    self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
+                                    let tg = widgets::elide(
+                                        ui,
+                                        title,
+                                        th.font(Role::BodyStrong),
+                                        th.c("text.primary"),
+                                        tw - 24.0,
+                                    );
+                                    ui.painter().galley(
+                                        r.min + egui::vec2(12.0, 44.0),
+                                        tg,
+                                        th.c("text.primary"),
+                                    );
+                                    ui.painter().galley(
+                                        r.min + egui::vec2(12.0, 64.0),
+                                        sub,
+                                        th.c("text.secondary"),
+                                    );
+                                    if !keys.is_empty() {
+                                        widgets::paint_keycaps(
+                                            ui.painter(),
+                                            th,
+                                            egui::pos2(r.right() - 10.0, r.top() + 22.0),
+                                            keys,
+                                        );
+                                    }
+                                    if resp
+                                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                        .clicked()
+                                    {
+                                        fire.push(id.clone());
+                                        close = true;
+                                    }
+                                }
+                            });
+                            ui.add_space(12.0);
+                            ui.horizontal(|ui| {
+                                if ui.link(tutorial.as_str()).clicked() {
+                                    fire.push("help.tutorial".into());
+                                    close = true;
+                                }
+                                ui.label(RichText::new("·").color(th.c("text.disabled")));
+                                if ui.link(start_wall.as_str()).clicked() {
+                                    fire.push("arch.wall".into());
+                                    close = true;
+                                }
+                            });
+                            ui.add_space(16.0);
+                            ui.label(
+                                RichText::new(recent_title.as_str())
+                                    .font(th.font(Role::Caption))
+                                    .color(th.c("text.secondary")),
+                            );
+                            ui.add_space(6.0);
+                            if recent.is_empty() {
+                                ui.label(
+                                    RichText::new(recent_empty.as_str())
+                                        .font(th.font(Role::Body))
+                                        .color(th.c("text.disabled")),
+                                );
+                            }
+                            for path in recent.iter().take(4) {
                                 let (r, resp) = ui.allocate_exact_size(
-                                    egui::vec2(tw, tile_h),
+                                    egui::vec2(ui.available_width(), 28.0),
                                     egui::Sense::click(),
                                 );
-                                let t = ui.ctx().animate_bool_with_time(
-                                    resp.id,
-                                    resp.hovered(),
-                                    ui.style().animation_time,
-                                );
-                                let border =
-                                    th.c("border.subtle").lerp_to_gamma(th.c("accent"), t * 0.8);
-                                ui.painter().rect(
-                                    r,
-                                    th.radius("md"),
-                                    th.hover_fill().gamma_multiply(t),
-                                    egui::Stroke::new(1.0, border),
-                                    egui::StrokeKind::Inside,
-                                );
-                                let px = ddc_ui::theme::icon_size::MD;
-                                let ic = egui::Rect::from_min_size(
-                                    r.min + egui::vec2(12.0, 12.0),
-                                    egui::Vec2::splat(px),
-                                );
-                                self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
-                                let tg = widgets::elide(
-                                    ui,
-                                    title,
-                                    th.font(Role::BodyStrong),
-                                    th.c("text.primary"),
-                                    tw - 24.0,
-                                );
-                                ui.painter().galley(
-                                    r.min + egui::vec2(12.0, 44.0),
-                                    tg,
-                                    th.c("text.primary"),
-                                );
-                                ui.painter().galley(
-                                    r.min + egui::vec2(12.0, 64.0),
-                                    sub,
-                                    th.c("text.secondary"),
-                                );
-                                if !keys.is_empty() {
-                                    widgets::paint_keycaps(
-                                        ui.painter(),
-                                        th,
-                                        egui::pos2(r.right() - 10.0, r.top() + 22.0),
-                                        keys,
-                                    );
-                                }
-                                if resp
-                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                    .clicked()
-                                {
-                                    fire.push(id.clone());
+                                widgets::paint_state(ui, th, r, &resp, false);
+                                welcome_recent_row(ui, th, r, path);
+                                let resp = resp.on_hover_text(path.as_str());
+                                if resp.clicked() {
+                                    if crate::project::is_project_file(std::path::Path::new(path)) {
+                                        self.project_ui.open_request = Some(path.into());
+                                    } else {
+                                        self.import_path = path.clone();
+                                        fire.push("mgr.import_cad".into());
+                                    }
                                     close = true;
                                 }
                             }
-                        });
-                        ui.add_space(12.0);
-                        ui.horizontal(|ui| {
-                            if ui.link(tutorial.as_str()).clicked() {
-                                fire.push("help.tutorial".into());
-                                close = true;
-                            }
-                            ui.label(RichText::new("·").color(th.c("text.disabled")));
-                            if ui.link(start_wall.as_str()).clicked() {
-                                fire.push("arch.wall".into());
-                                close = true;
-                            }
-                        });
-                        ui.add_space(16.0);
-                        ui.label(
-                            RichText::new(recent_title.as_str())
-                                .font(th.font(Role::Caption))
-                                .color(th.c("text.secondary")),
-                        );
-                        ui.add_space(6.0);
-                        if recent.is_empty() {
-                            ui.label(
-                                RichText::new(recent_empty.as_str())
-                                    .font(th.font(Role::Body))
-                                    .color(th.c("text.disabled")),
+                            ui.add_space(20.0);
+                            let (r, _) = ui.allocate_exact_size(
+                                egui::vec2(ui.available_width(), 1.0),
+                                egui::Sense::hover(),
                             );
-                        }
-                        for path in recent.iter().take(4) {
-                            let (r, resp) = ui.allocate_exact_size(
-                                egui::vec2(ui.available_width(), 28.0),
-                                egui::Sense::click(),
+                            ui.painter().hline(
+                                r.x_range(),
+                                r.center().y,
+                                egui::Stroke::new(1.0, th.c("border.subtle")),
                             );
-                            widgets::paint_state(ui, th, r, &resp, false);
-                            welcome_recent_row(ui, th, r, path);
-                            let resp = resp.on_hover_text(path.as_str());
-                            if resp.clicked() {
-                                if crate::project::is_project_file(std::path::Path::new(path)) {
-                                    self.project_ui.open_request = Some(path.into());
-                                } else {
-                                    self.import_path = path.clone();
-                                    fire.push("mgr.import_cad".into());
+                            ui.add_space(12.0);
+                            let (r, _) = ui.allocate_exact_size(
+                                egui::vec2(ui.available_width(), 20.0),
+                                egui::Sense::hover(),
+                            );
+                            // keycap hints, left to right
+                            let mut x = r.left();
+                            for (keys, what) in hints {
+                                let p = ui.painter();
+                                let kw = widgets::keycaps_width(p, th, keys);
+                                let tg = p.layout_no_wrap(
+                                    what,
+                                    th.font(Role::Caption),
+                                    th.c("text.secondary"),
+                                );
+                                let tw = tg.size().x;
+                                // a hint that does not fit whole is left out, never cut
+                                if x + kw + 4.0 + tw > r.right() {
+                                    break;
                                 }
-                                close = true;
+                                widgets::paint_keycaps(p, th, egui::pos2(x + kw, r.center().y), keys);
+                                p.galley(
+                                    egui::pos2(x + kw + 4.0, r.center().y - tg.size().y / 2.0),
+                                    tg,
+                                    th.c("text.secondary"),
+                                );
+                                x += kw + 4.0 + tw + 16.0;
                             }
-                        }
-                        ui.add_space(20.0);
-                        let (r, _) = ui.allocate_exact_size(
-                            egui::vec2(ui.available_width(), 1.0),
-                            egui::Sense::hover(),
-                        );
-                        ui.painter().hline(
-                            r.x_range(),
-                            r.center().y,
-                            egui::Stroke::new(1.0, th.c("border.subtle")),
-                        );
-                        ui.add_space(12.0);
-                        let (r, _) = ui.allocate_exact_size(
-                            egui::vec2(ui.available_width(), 20.0),
-                            egui::Sense::hover(),
-                        );
-                        // keycap hints, left to right
-                        let mut x = r.left();
-                        for (keys, what) in hints {
-                            let p = ui.painter();
-                            let kw = widgets::keycaps_width(p, th, keys);
-                            let tg = p.layout_no_wrap(
-                                what,
-                                th.font(Role::Caption),
-                                th.c("text.secondary"),
-                            );
-                            let tw = tg.size().x;
-                            // a hint that does not fit whole is left out, never cut
-                            if x + kw + 4.0 + tw > r.right() {
-                                break;
-                            }
-                            widgets::paint_keycaps(p, th, egui::pos2(x + kw, r.center().y), keys);
-                            p.galley(
-                                egui::pos2(x + kw + 4.0, r.center().y - tg.size().y / 2.0),
-                                tg,
-                                th.c("text.secondary"),
-                            );
-                            x += kw + 4.0 + tw + 16.0;
-                        }
+                        });
                     });
             });
         if close {
