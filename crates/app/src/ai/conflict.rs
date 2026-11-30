@@ -5,8 +5,9 @@
 //! a hit item follow it. The rest replays as it was; a replay whose result moved without a hit is
 //! a gap in the sets and turns into a conflict as well.
 
-use super::plan::PlanItem;
+use super::plan::{replaced_key, PlanItem, PlanState};
 use super::readset::{model_table, ReadSet};
+use super::sets::{Key, Sets};
 use ddc_ai::refusal::{self, RefusalCode};
 use ddc_model::Changes;
 use rusqlite::Connection;
@@ -40,10 +41,15 @@ const SHOWN: usize = 8;
 impl Conflict {
     /// For the card and the agent: `conflict: plan_conflict …` with what changed.
     pub fn text(&self) -> String {
+        self.text_with(None)
+    }
+
+    /// [`Conflict::text`], naming a key of the item that another element holds now.
+    pub fn text_with(&self, replaced: Option<Key>) -> String {
         if let Some(d) = self.via {
             return via_text(d);
         }
-        let what = if self.all {
+        let mut what = if self.all {
             "project settings changed".to_string()
         } else {
             let kind = match self.kind {
@@ -63,6 +69,9 @@ impl Conflict {
             names.extend(self.tables.iter().map(|t| format!("table {t}")));
             format!("{kind} meanwhile: {}", names.join(", "))
         };
+        if let Some(k) = replaced {
+            what.push_str(&format!("; element was changed or replaced: {}", k.text()));
+        }
         let rows: Vec<String> = self.rows.iter().map(|(t, id)| format!("{t}:{id}")).collect();
         plan_conflict(&[], &rows, &what)
     }
@@ -80,6 +89,14 @@ pub fn plan_conflict(items: &[u32], rows: &[String], what: &str) -> String {
         r = r.arg("rows", rows.join(","));
     }
     refusal::wire(&r)
+}
+
+/// Holds the hit items with their reason; `sets` are the ones checked against the new copy.
+pub fn hold(st: &mut PlanState, hit: Vec<(u32, Conflict)>, sets: &Sets) {
+    for (id, c) in hit {
+        let taken = st.items.iter().find(|i| i.id == id).and_then(|i| replaced_key(&i.op, sets));
+        st.held.insert(id, c.text_with(taken));
+    }
 }
 
 /// The conflict of an item built on a conflicting one.

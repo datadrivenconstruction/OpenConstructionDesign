@@ -241,9 +241,7 @@ impl Core {
                         let hit = crate::ai::conflict::conflicts(&self.plan.items, &ch, &|t, id| {
                             crate::ai::conflict::row_gone(conn, t, id)
                         });
-                        for (id, c) in hit {
-                            self.plan.held.insert(id, c.text());
-                        }
+                        crate::ai::conflict::hold(&mut self.plan, hit, &self.sets);
                         plan::replay_checked(
                             &mut self.plan,
                             &mut self.ed,
