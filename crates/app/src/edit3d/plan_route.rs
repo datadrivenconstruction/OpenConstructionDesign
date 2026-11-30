@@ -84,9 +84,11 @@ pub fn ghost(ed: &Editor, z0: f64, base_z: Option<f64>) -> Option<(Vec<super::pi
     Some((ts, x, None))
 }
 
-/// Points the running modify session has collected.
+/// Points the person has clicked in the running modify session: the center a rotation starts
+/// with (the selection's own, or put under the cursor with Space) is not one of them.
 pub fn points(ed: &Editor) -> usize {
-    crate::interact::sessions::modify::tool(ed).map_or(0, |t| t.pts.len())
+    let own = |t: &crate::modify_tools::ModTool| usize::from(t.op == crate::modify_tools::Op::Rotate);
+    crate::interact::sessions::modify::tool(ed).map_or(0, |t| t.pts.len().saturating_sub(own(t)))
 }
 
 /// A pointer for the first point of a modify session: its work plane runs through the point of
