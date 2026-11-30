@@ -918,36 +918,95 @@ pub(crate) fn spread_nodes(runs: &mut [&mut GRun]) {
 /// stretch, the point farthest from the other nodes on the line, so every piece keeps room
 /// for its fittings and what tapped the stretch still lies on the line.
 pub(crate) fn join_collinear(runs: &mut [&mut GRun]) {
-    let straight = |r: &GRun| r.points.len() == 2;
+    join_collinear_counted(runs);
+}
+
+/// The common line of two straight runs of one system: origin, direction and the two stretches.
+fn collinear(ri: &GRun, rj: &GRun) -> Option<(V3, V3, [f64; 2], [f64; 2])> {
+    if ri.sys != rj.sys || ri.points.len() != 2 || rj.points.len() != 2 {
+        return None;
+    }
+    let at = |r: &GRun, k: usize| v3(r.points[k].0, r.points[k].1, r.points[k].2);
+    let (a, b) = ([at(ri, 0), at(ri, 1)], [at(rj, 0), at(rj, 1)]);
+    let d = b[1] - b[0];
+    let u = a[1] - a[0];
+    if u.len() < TOL || d.len() < TOL {
+        return None;
+    }
+    let u = u.normalized();
+    let off = |p: V3| (p - a[0] - u * (p - a[0]).dot(u)).len();
+    if off(b[0]) > TOL || off(b[1]) > TOL {
+        return None;
+    }
+    let t = |p: V3| (p - a[0]).dot(u);
+    let (ia, ib) = (0.0, t(a[1]));
+    let (ja, jb) = (t(b[0]).min(t(b[1])), t(b[0]).max(t(b[1])));
+    (ib.min(jb) - ja.max(ia) > TOL).then_some((a[0], u, [ia, ib], [ja, jb]))
+}
+
+/// Runs by the space cells their boxes cover: runs that share a stretch share a cell. A run's
+/// old cells stay, so a lookup gives every run near the box and maybe some that moved off.
+struct Cells3(HashMap<(i64, i64, i64), Vec<usize>>);
+
+impl Cells3 {
+    fn of(b: &[f64; 6]) -> impl Iterator<Item = (i64, i64, i64)> {
+        const CELL: f64 = 2.0;
+        let c = b.map(|v| (v / CELL).floor() as i64);
+        (c[0]..=c[3]).flat_map(move |x| (c[1]..=c[4]).flat_map(move |y| (c[2]..=c[5]).map(move |z| (x, y, z))))
+    }
+    fn add(&mut self, i: usize, b: &[f64; 6]) {
+        for c in Self::of(b) {
+            let v = self.0.entry(c).or_default();
+            if !v.contains(&i) {
+                v.push(i);
+            }
+        }
+    }
+    fn near(&self, b: &[f64; 6], out: &mut Vec<usize>) {
+        for c in Self::of(b) {
+            out.extend(self.0.get(&c).into_iter().flatten());
+        }
+        out.sort_unstable();
+        out.dedup();
+    }
+}
+
+/// [`join_collinear`]; returns how many pairs of runs it compared.
+fn join_collinear_counted(runs: &mut [&mut GRun]) -> usize {
+    let box_of = |r: &GRun| pbox(&pts(r), 2.0 * TOL);
+    let mut cells = Cells3(HashMap::new());
+    for (i, r) in runs.iter().enumerate() {
+        if r.points.len() == 2 {
+            cells.add(i, &box_of(r));
+        }
+    }
+    let mut tested = 0;
+    // the first later run each run shares a line with; only a joined run's neighbours change
+    let mut partner: Vec<Option<usize>> = vec![None; runs.len()];
+    let mut dirty: Vec<usize> = (0..runs.len()).collect();
+    let mut near = vec![];
     for _ in 0..runs.len() {
-        let mut hit = None;
-        'find: for i in 0..runs.len() {
-            for j in i + 1..runs.len() {
-                let (ri, rj) = (&*runs[i], &*runs[j]);
-                if ri.sys != rj.sys || !straight(ri) || !straight(rj) {
-                    continue;
-                }
-                let (a, b) = (pts(ri), pts(rj));
-                let d = b[1] - b[0];
-                let u = a[1] - a[0];
-                if u.len() < TOL || d.len() < TOL {
-                    continue;
-                }
-                let u = u.normalized();
-                let off = |p: V3| (p - a[0] - u * (p - a[0]).dot(u)).len();
-                if off(b[0]) > TOL || off(b[1]) > TOL {
-                    continue;
-                }
-                let t = |p: V3| (p - a[0]).dot(u);
-                let (ia, ib) = (0.0, t(a[1]));
-                let (ja, jb) = (t(b[0]).min(t(b[1])), t(b[0]).max(t(b[1])));
-                if ib.min(jb) - ja.max(ia) > TOL {
-                    hit = Some((i, j, a[0], u, [ia, ib], [ja, jb]));
-                    break 'find;
+        for i in dirty.drain(..) {
+            partner[i] = None;
+            if runs[i].points.len() != 2 {
+                continue;
+            }
+            near.clear();
+            cells.near(&box_of(&*runs[i]), &mut near);
+            for &j in near.iter().filter(|&&j| j > i) {
+                tested += 1;
+                if collinear(&*runs[i], &*runs[j]).is_some() {
+                    partner[i] = Some(j);
+                    break;
                 }
             }
         }
-        let Some((i, j, o, u, si, sj)) = hit else { return };
+        let hit = partner.iter().enumerate().find_map(|(i, j)| j.map(|j| (i, j)));
+        let Some((i, j)) = hit else { return tested };
+        let Some((o, u, si, sj)) = collinear(&*runs[i], &*runs[j]) else { return tested };
+        for k in [i, j] {
+            cells.near(&box_of(&*runs[k]), &mut dirty);
+        }
         let (lo, hi) = (si[0].min(sj[0]), si[1].max(sj[1]));
         let (o0, o1) = (si[0].max(sj[0]), si[1].min(sj[1]));
         let t = |p: V3| (p - o).dot(u);
@@ -998,7 +1057,13 @@ pub(crate) fn join_collinear(runs: &mut [&mut GRun]) {
             r.points = if up { vec![q(s0), q(s1)] } else { vec![q(s1), q(s0)] };
             r.caps = if up { (c0, c1) } else { (c1, c0) };
         }
+        for k in [i, j] {
+            let b = box_of(&*runs[k]);
+            cells.add(k, &b);
+            cells.near(&b, &mut dirty);
+        }
     }
+    tested
 }
 
 fn depart(p: &[V3], end: usize) -> V3 {
@@ -1981,6 +2046,46 @@ mod layer_tests {
         assert!(loops(SvcSys::Fire, false).is_empty(), "{:?}", loops(SvcSys::Fire, false));
         assert_eq!(loops(SvcSys::Fire, true), vec!["1 loops".to_string()]);
         assert_eq!(loops(SvcSys::Cold, false), vec!["1 loops".to_string()]);
+    }
+
+    /// Every storey with mains along one line, each tapped, and a riser through all.
+    fn stacked_mains(storeys: usize) -> Vec<GRun> {
+        let run = |a: V3, b: V3| pipe_run(SvcSys::Fire, 0, PipeMaterial::Steel, 50, vec![a, b]);
+        let mut runs = vec![];
+        for k in 0..storeys {
+            let z = 3.0 * k as f64;
+            runs.push(run(v3(0.0, 0.0, z), v3(12.0, 0.0, z)));
+            runs.push(run(v3(9.0, 0.0, z), v3(9.0, 3.0, z)));
+            runs.push(run(v3(14.0, 0.0, z), v3(4.0, 0.0, z)));
+            runs.push(run(v3(6.0, 0.0, z), v3(6.0, -3.0, z)));
+            // meets a main that has already been joined to another
+            runs.push(run(v3(11.0, 0.0, z), v3(20.0, 0.0, z)));
+        }
+        runs.push(run(v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 3.0 * storeys as f64)));
+        runs
+    }
+
+    #[test]
+    fn collinear_runs_join_until_none_share_a_stretch() {
+        let mut runs = stacked_mains(4);
+        let mut rs: Vec<&mut GRun> = runs.iter_mut().collect();
+        join_collinear(&mut rs);
+        for i in 0..runs.len() {
+            for j in i + 1..runs.len() {
+                assert!(collinear(&runs[i], &runs[j]).is_none(), "runs {i} and {j} still share a stretch");
+            }
+        }
+    }
+
+    #[test]
+    fn joining_collinear_runs_compares_neighbours_only() {
+        let compared = |n: usize| {
+            let mut runs = stacked_mains(n);
+            let mut rs: Vec<&mut GRun> = runs.iter_mut().collect();
+            join_collinear_counted(&mut rs)
+        };
+        let (a, b) = (compared(5), compared(40));
+        assert!(b <= a * 9, "{a} pairs on 5 storeys, {b} on 40");
     }
 
     #[test]
