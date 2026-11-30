@@ -102,17 +102,21 @@ impl PureRun {
 
     /// Content hash and the count of integrity problems of the scratch copy (slow).
     pub fn deep(&self) -> (u64, usize) {
-        let issues = self.core.ed.model.check_integrity().map(|v| v.len()).unwrap_or(usize::MAX);
+        let m = &self.core.ed.model;
+        let issues = m.check_integrity().expect("integrity check").len();
         // content_hash leaves out view and preference keys by design; a refused call must not
-        // write those either, so the whole meta table is read as well
+        // write those either, so the whole meta table is read as well. A failed read panics:
+        // an empty hash on both sides would let the sweep pass blind.
         let mut meta = String::new();
-        if let Ok(mut st) = self.core.ed.model.sql().prepare("SELECT key, value FROM meta ORDER BY key") {
-            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, rusqlite::types::Value>(1)?)));
-            for (k, v) in rows.into_iter().flatten().flatten() {
-                meta.push_str(&format!("{k}={v:?};"));
-            }
+        let mut st = m.sql().prepare("SELECT key, value FROM meta ORDER BY key").expect("meta read");
+        let rows = st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, rusqlite::types::Value>(1)?)))
+            .expect("meta read");
+        for row in rows {
+            let (k, v) = row.expect("meta row");
+            meta.push_str(&format!("{k}={v:?};"));
         }
-        let content = self.core.ed.model.content_hash().unwrap_or(0);
+        let content = m.content_hash().expect("content hash");
         let fnv = meta.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
         (content.rotate_left(17) ^ fnv, issues)
     }
