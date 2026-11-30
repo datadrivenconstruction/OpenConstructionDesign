@@ -1443,6 +1443,30 @@ mod reach {
         openings_stay_under(&mut f, &walls, "saddle");
     }
 
+    /// A roof of two patches meeting on x = 5, the second with its eaves 2 m higher: walls under
+    /// it, and across the seam, are trimmed like the walls under the low patch. A lone patch at
+    /// that height, meeting nothing, is out of reach.
+    #[test]
+    fn walls_reach_the_raised_patch_of_a_shell_roof_in_pieces() {
+        let patch = |x0: f64, x1: f64, z: [f64; 4]| {
+            let ctrl = vec![v3(x0, 0.0, z[0]), v3(x0, 6.0, z[1]), v3(x1, 0.0, z[2]), v3(x1, 6.0, z[3])];
+            let k = vec![0.0, 0.0, 1.0, 1.0];
+            nurbs::Surface::new(1, 1, k.clone(), k, 2, 2, ctrl, vec![1.0; 4]).unwrap()
+        };
+        let mut f = fix();
+        let walls = vec![f.wall((1.0, 3.0), (4.0, 3.0), 3.0), f.wall((6.0, 3.0), (9.0, 3.0), 3.0), f.wall((3.0, 2.0), (7.0, 4.0), 3.0)];
+        let lone = f.wall((21.0, 3.0), (24.0, 3.0), 3.0);
+        roof_shell(&mut f, patch(0.0, 5.0, [3.0, 3.0, 5.0, 5.0]), ShellSide::Normal);
+        roof_shell(&mut f, patch(5.0, 10.0, [5.0, 5.0, 5.4, 5.4]), ShellSide::Normal);
+        roof_shell(&mut f, patch(20.0, 25.0, [5.0, 5.0, 5.4, 5.4]), ShellSide::Normal);
+        let z = |p: V2| {
+            let t = if p.x < 5.0 { 3.0 + 0.4 * p.x } else { 5.0 + 0.08 * (p.x - 5.0) };
+            (p.x > 0.05 && p.x < 9.95).then_some(t)
+        };
+        check(&f, &walls, "patches", &z);
+        assert!(f.m.wall_top_profile(lone).unwrap().is_none(), "2 m over the wall");
+    }
+
     /// Low museum shell: the ceiling over the wall ring is about 3 m, a little over the heads.
     const MUSEUM_NET: [[f64; 3]; 3] = [[2.6, 3.2, 2.7], [3.6, 4.4, 3.6], [2.7, 3.2, 2.6]];
     const MUSEUM_RING: [(f64, f64); 8] = [(1.0, 3.0), (2.5, 1.0), (5.0, 0.6), (7.5, 1.0), (9.0, 3.0), (7.5, 5.0), (5.0, 5.4), (2.5, 5.0)];
