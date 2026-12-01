@@ -166,6 +166,21 @@ fn appended_builds_keep_their_standing_runs() {
     assert_eq!(a.standing, std::collections::BTreeMap::from([(4, ids[1])]));
 }
 
+#[test]
+fn a_run_on_a_freed_id_starts_without_the_note_of_the_deleted_one() {
+    let (mut m, l, ids) = two_ducts();
+    let last = ids[1];
+    m.set_prop("mep_run", last, "Note", Some((rusqlite::types::Value::Text(format!("n{last}")), ""))).unwrap();
+    m.delete_mep_run(last).unwrap();
+    let b = MepBuild {
+        systems: vec![("Supply".into(), SystemKind::SupplyAir)],
+        runs: vec![(SysRef::New(0), round(l, 0.2, &[(5.0, 0.0, 2.5), (9.0, 0.0, 2.5)]))],
+        ..MepBuild::default()
+    };
+    assert_eq!(m.mep_build(&b).unwrap().runs, [last], "setup: the id is given out again");
+    assert_eq!(hung(&m).0, 0);
+}
+
 /// The write of an importer itself is not refused: whether the place stays is for its merge.
 #[test]
 fn an_import_rewrites_a_pinned_run() {
