@@ -13,7 +13,7 @@ use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs};
 use ddc_model::{
-    Error, FootingSpec, MeasureAnchor, MeasureKind, MeasureSpec, Model, RoomSpec, Spacing, Target,
+    Error, FootingSpec, MeasureAnchor, MeasureKind, MeasureSpec, Model, PadSpec, RoomSpec, Spacing, Target,
     TopoSpec, ViewKey,
 };
 
@@ -129,6 +129,8 @@ pub enum ToolStep {
     AddTerrain(TopoSpec),
     /// The ground of a generated project brought to a new brief.
     EditTerrain { id: i64, spec: TopoSpec },
+    AddPad(PadSpec),
+    EditPad { id: i64, spec: PadSpec },
     AddMeasure(MeasureSpec),
     MassForm { mass: i64, edit: FormEdit },
     TimelineFamily { mass: i64, name: String },
@@ -299,6 +301,11 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
         ToolStep::EditTerrain { id, spec } => {
             m.update_toposolid(*id, spec)?;
+            Ok(vec![])
+        }
+        ToolStep::AddPad(spec) => Ok(vec![("topo_pad", m.add_pad(spec)?)]),
+        ToolStep::EditPad { id, spec } => {
+            m.update_pad(*id, spec)?;
             Ok(vec![])
         }
         ToolStep::AddMeasure(spec) => {

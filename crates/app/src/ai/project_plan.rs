@@ -2523,7 +2523,10 @@ pub fn compile(
     // after every element: a spline wall takes its chords as pieces, the surplus rows go
     let mut spline_recs = kept_splines;
     spline_recs.extend(splines(cx, out, &mut sy, &runs)?);
-    let terrain = terrain_plan::sync(cx, out, &sy.prev.head, spec, p, op, base)?;
+    let terrain = {
+        let floor = types.get(&(Use::GroundSlab, false)).map_or(0.0, |t| t.0.thickness());
+        terrain_plan::sync(cx, out, &sy.prev.head, spec, p, op, floor)?
+    };
     let head = json!({
         "input": op.input,
         "level": op.level,
