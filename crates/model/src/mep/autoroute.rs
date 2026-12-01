@@ -1343,6 +1343,8 @@ impl MepBuild {
             SysRef::New(k) => SysRef::New(k + n),
             r => r,
         };
+        let at = self.runs.len();
+        self.standing.extend(o.standing.into_iter().map(|(i, id)| (i + at, id)));
         self.systems.extend(o.systems);
         self.runs.extend(o.runs.into_iter().map(|(r, s)| (map(r), s)));
         self.links

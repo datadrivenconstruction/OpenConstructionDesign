@@ -112,6 +112,13 @@ impl RunSpec {
             self.points = p.into_iter().map(p3).collect();
         }
     }
+    /// The run as a planned network writes it: its elbows fitted, its slope in the points.
+    pub fn stored(&self) -> RunSpec {
+        let mut s = self.clone();
+        s.fit_bends();
+        s.points = s.pts().into_iter().map(p3).collect();
+        s
+    }
     /// Shortest segment that fits an elbow, m.
     pub fn min_leg(&self) -> f64 {
         2.5 * self.radius(false)
@@ -417,6 +424,38 @@ fn write_run(db: &Connection, s: &RunSpec, id: Option<i64>) -> Result<i64, Error
         ],
     )?;
     Ok(db.last_insert_rowid())
+}
+
+/// Writes a standing run over in place: unlike a replacing insert it drops nothing that refers
+/// to the row.
+fn update_run(db: &Connection, s: &RunSpec, id: i64) -> Result<(), Error> {
+    let (k, w, h) = shape_cols(s.section.shape);
+    let pts: Vec<(f64, f64, f64)> = s.pts().into_iter().map(p3).collect();
+    db.execute(
+        "UPDATE mep_run SET system=?2,level=?3,domain=?4,shape=?5,w=?6,h=?7,wall=?8,\
+         insulation=?9,lining=?10,material=?11,dn=?12,bend=?13,slope=?14,points=?15,cap0=?16,\
+         cap1=?17 WHERE id=?1",
+        params![
+            id,
+            s.system,
+            s.level,
+            s.section.domain.name(),
+            k,
+            w,
+            h,
+            s.section.wall,
+            s.section.insulation,
+            s.section.lining,
+            s.material.map(|m| m.name()),
+            s.dn,
+            s.bend,
+            s.slope,
+            points_text(&pts),
+            s.caps.0 as i64,
+            s.caps.1 as i64
+        ],
+    )?;
+    Ok(())
 }
 
 /// Writes a run without journaling (for importers inside their own operation).
