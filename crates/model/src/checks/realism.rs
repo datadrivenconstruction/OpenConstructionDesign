@@ -294,23 +294,67 @@ fn box_gap(a: &[f64; 6], b: &[f64; 6]) -> f64 {
     s.sqrt()
 }
 
-/// Index pairs of boxes whose gap is at most `tol`, by a sweep along x.
+/// Boxes on 1 m cells; one over too many cells (or not finite) is in `wide`, met by every query.
+#[derive(Default)]
+struct BoxCells {
+    map: HashMap<[i64; 3], Vec<usize>>,
+    wide: Vec<usize>,
+}
+
+const BOX_CELLS_MAX: f64 = 512.0;
+
+impl BoxCells {
+    /// Cells of a box grown by `pad`; `None` when there are too many of them.
+    fn cells(b: &[f64; 6], pad: f64) -> Option<impl Iterator<Item = [i64; 3]>> {
+        let lo: [f64; 3] = std::array::from_fn(|k| (b[k] - pad).floor());
+        let hi: [f64; 3] = std::array::from_fn(|k| (b[k + 3] + pad).floor());
+        let n: f64 = (0..3).map(|k| hi[k] - lo[k] + 1.0).product();
+        let small = |v: &f64| v.abs() < 1e9;
+        if !lo.iter().chain(&hi).all(small) || (0..3).any(|k| hi[k] < lo[k]) || n > BOX_CELLS_MAX {
+            return None;
+        }
+        let (a, z) = (lo.map(|v| v as i64), hi.map(|v| v as i64));
+        Some((a[0]..=z[0]).flat_map(move |x| {
+            (a[1]..=z[1]).flat_map(move |y| (a[2]..=z[2]).map(move |w| [x, y, w]))
+        }))
+    }
+
+    fn add(&mut self, n: usize, b: &[f64; 6]) {
+        match Self::cells(b, 0.0) {
+            Some(c) => c.for_each(|k| self.map.entry(k).or_default().push(n)),
+            None => self.wide.push(n),
+        }
+    }
+
+    /// Numbers of the boxes that may lie within `tol` of `b`, rising; `None`: all may.
+    fn near(&self, b: &[f64; 6], tol: f64) -> Option<Vec<usize>> {
+        let mut v = self.wide.clone();
+        for k in Self::cells(b, tol + 1e-6)? {
+            v.extend(self.map.get(&k).into_iter().flatten());
+        }
+        v.sort_unstable();
+        v.dedup();
+        Some(v)
+    }
+}
+
+/// Index pairs of boxes whose gap is at most `tol`, in the order of a sweep along x.
 pub(super) fn near_pairs(boxes: &[[f64; 6]], tol: f64) -> Vec<(usize, usize)> {
     let mut order: Vec<usize> = (0..boxes.len()).collect();
     order.sort_by(|&a, &b| boxes[a][0].total_cmp(&boxes[b][0]));
     let mut out = vec![];
-    let mut active: Vec<usize> = vec![];
-    for &i in &order {
-        active.retain(|&j| boxes[j][3] + tol >= boxes[i][0]);
-        for &j in &active {
-            if box_gap(&boxes[i], &boxes[j]) <= tol {
+    let mut placed = BoxCells::default();
+    for (n, &i) in order.iter().enumerate() {
+        let found = placed.near(&boxes[i], tol).unwrap_or_else(|| (0..n).collect());
+        for j in found.into_iter().map(|r| order[r]) {
+            if boxes[j][3] + tol >= boxes[i][0] && box_gap(&boxes[i], &boxes[j]) <= tol {
                 out.push((i.min(j), i.max(j)));
                 if out.len() >= MAX_PAIRS {
                     return out;
                 }
             }
         }
-        active.push(i);
+        placed.add(n, &boxes[i]);
     }
     out
 }
@@ -636,9 +680,17 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
         uf[a] = b;
     }
     let mut grounded = vec![false; n];
+    let mut supports = BoxCells::default();
+    for (k, s) in inp.supports.iter().enumerate() {
+        supports.add(k, s);
+    }
+    let on = |b: &[f64; 6], k: usize| box_gap(b, &inp.supports[k]) <= AXIS_TOL;
     for (i, b) in boxes.iter().enumerate() {
-        let on_support = inp.supports.iter().any(|s| box_gap(b, s) <= AXIS_TOL);
-        if b[2] <= ground + GROUND_TOL || on_support {
+        let on_support = || match supports.near(b, AXIS_TOL) {
+            Some(v) => v.into_iter().any(|k| on(b, k)),
+            None => (0..inp.supports.len()).any(|k| on(b, k)),
+        };
+        if b[2] <= ground + GROUND_TOL || on_support() {
             let r = find(&mut uf, i);
             grounded[r] = true;
         }
