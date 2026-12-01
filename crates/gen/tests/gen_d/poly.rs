@@ -169,8 +169,45 @@ fn twisted_tapered_and_stepped_floors_keep_the_core() {
     check_plate(&s, &p, "twisted");
     let st: Vec<_> = p.storeys[..5].iter().map(|x| x.layout.stairs[0].origin).collect();
     assert!(st.windows(2).all(|w| w[0] == w[1]), "the stair moves: {st:?}");
-    assert_eq!(p.roof.edges.len(), p.roof.ring.len());
-    assert!(p.roof.edges.iter().all(Option::is_some));
+    // the stair head may part the hip roof: an edge is outer when the whole roof lies on one
+    // side of it, and every outer edge is an eave
+    let roofs: Vec<_> = std::iter::once(&p.roof).chain(&p.extra_roofs).collect();
+    let pts: Vec<(f64, f64)> = roofs.iter().flat_map(|r| r.ring.iter().copied()).collect();
+    let mut outer = 0.0_f64;
+    for r in &roofs {
+        assert_eq!(r.edges.len(), r.ring.len());
+        for (i, e) in r.edges.iter().enumerate() {
+            let (a, b) = (r.ring[i], r.ring[(i + 1) % r.ring.len()]);
+            let d = (b.0 - a.0, b.1 - a.1);
+            let len = d.0.hypot(d.1);
+            if len < 1e-6 {
+                continue;
+            }
+            let side = |q: &(f64, f64)| (d.0 * (q.1 - a.1) - d.1 * (q.0 - a.0)) / len;
+            if pts.iter().all(|q| side(q) > -1e-5) || pts.iter().all(|q| side(q) < 1e-5) {
+                assert!(e.is_some(), "the outer edge {a:?} {b:?} is no eave");
+                outer += len;
+            }
+        }
+    }
+    // the outline walked by its outermost corners: a gap in the eaves leaves them shorter
+    let first = pts.iter().copied().fold(pts[0], |m, q| if (q.1, q.0) < (m.1, m.0) { q } else { m });
+    let (mut at, mut round, mut closed) = (first, 0.0_f64, false);
+    for _ in 0..=pts.len() {
+        let far = |q: (f64, f64)| (q.0 - at.0).hypot(q.1 - at.1);
+        let next = pts.iter().copied().filter(|&q| far(q) > 1e-5).fold(first, |m, q| {
+            let c = (m.0 - at.0) * (q.1 - at.1) - (m.1 - at.1) * (q.0 - at.0);
+            let l = far(m) * far(q);
+            if far(m) < 1e-5 || c < -1e-6 * l || (c.abs() <= 1e-6 * l && far(q) > far(m)) { q } else { m }
+        });
+        round += far(next);
+        at = next;
+        if (at.0 - first.0).hypot(at.1 - first.1) < 1e-5 {
+            closed = true;
+            break;
+        }
+    }
+    assert!(closed && (outer - round).abs() < 1e-2, "eaves {outer} m of an outline of {round} m");
 }
 
 #[test]
