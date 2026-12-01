@@ -999,6 +999,55 @@ fn join(cl: &mut Cluster, k: usize, d: &RoomDesign) {
 /// Designs the water services into the project. Returns the number of connectors left
 /// unserved.
 pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
+    if !p.storeys.iter().any(|s| s.fit.iter().any(|f| f.stack2.is_some())) {
+        return plumb_with(spec, p, false);
+    }
+    // a room with two stacks gets two clusters only when the network comes out no worse
+    let (mut one, mut two) = (p.clone(), p.clone());
+    let (n1, n2) = (plumb_with(spec, &mut one, false), plumb_with(spec, &mut two, true));
+    let worse = |q: &GProject| {
+        let errs = svc::services_errors(q).iter().filter(|f| ["Cold", "Hot", "Sanitary"].iter().any(|s| f.starts_with(s))).count();
+        (!drained(q), errs + shrinks(q))
+    };
+    let keep = n2 <= n1 && worse(&two) <= worse(&one);
+    *p = if keep { two } else { one };
+    if keep {
+        n2
+    } else {
+        n1
+    }
+}
+
+/// Whether some drain leaves the ground floor's outline below ground: the building drain is laid.
+fn drained(p: &GProject) -> bool {
+    let b = svc::bbox(&p.storeys[0].layout.slab);
+    let out = |q: &(f64, f64, f64)| q.2 < 0.0 && !svc::inside((q.0, q.1), &b);
+    p.services.water.iter().filter(|r| r.sys == SvcSys::Sanitary).any(|r| r.points.iter().any(out))
+}
+
+/// Drains that end on a narrower one past its start.
+fn shrinks(p: &GProject) -> usize {
+    let runs: Vec<&GRun> = p.services.water.iter().filter(|r| r.sys == SvcSys::Sanitary).collect();
+    let dn = |r: &GRun| r.pipe.map_or(0, |x| x.1);
+    let near = |a: (f64, f64, f64), b: (f64, f64, f64)| (a.0 - b.0).hypot(a.1 - b.1).hypot(a.2 - b.2) < 1e-3;
+    let on = |r: &GRun, q: (f64, f64, f64)| {
+        r.points.windows(2).any(|w| {
+            let (a, b) = (w[0], w[1]);
+            let d = (b.0 - a.0, b.1 - a.1, b.2 - a.2);
+            let l2 = d.0 * d.0 + d.1 * d.1 + d.2 * d.2;
+            let t = if l2 > 0.0 { (((q.0 - a.0) * d.0 + (q.1 - a.1) * d.1 + (q.2 - a.2) * d.2) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            near((a.0 + d.0 * t, a.1 + d.1 * t, a.2 + d.2 * t), q)
+        })
+    };
+    let mut n = 0;
+    for a in &runs {
+        let Some(&end) = a.points.last() else { continue };
+        n += runs.iter().filter(|b| !std::ptr::eq(**b, *a) && on(b, end) && !near(b.points[0], end) && dn(a) > dn(b)).count();
+    }
+    n
+}
+
+fn plumb_with(spec: &ProjectSpec, p: &mut GProject, split: bool) -> usize {
     let n_st = p.storeys.len();
     let rooms: Vec<Vec<(Room, Vec<usize>)>> = (0..n_st).map(|k| wet_rooms(p, k)).collect();
     // water connectors of fixtures that stand in no room get no service; they are counted
@@ -1054,7 +1103,7 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
             let top = (e + cz_max, e + hz_max);
             let shafts = &riser_shafts[k];
             // a room with two drain stacks takes two clusters, when they serve it as well as one
-            if let Some(parts) = parted(p, k, room, fx, spec.origin) {
+            if let Some(parts) = parted(p, k, room, fx, spec.origin).filter(|_| split) {
                 let one = seat(&mut space, p, k, &rooms, shafts, (room, fx.as_slice()), &clusters, (None, &[]), top, &pk).map_or(0, |b| b.3);
                 let (m, had) = (space.mark(), clusters.len());
                 let mut busy: Vec<usize> = vec![];
