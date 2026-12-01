@@ -88,6 +88,8 @@ struct Seen {
     tally: (usize, usize, usize),
     card: usize,
     truncated: bool,
+    /// Wall changes the receipt of the Apply counts.
+    receipt: usize,
     real: usize,
     retaken: BTreeMap<String, usize>,
 }
@@ -105,6 +107,11 @@ impl Seen {
             self.real,
             self.retaken
         )
+    }
+
+    /// Every wall the plan deletes and every one it copies.
+    fn walls(&self) -> usize {
+        WALLS * (usize::from(self.real > 0) + usize::from(self.name != "control: delete only"))
     }
 
     fn retook(&self) -> usize {
@@ -187,6 +194,10 @@ fn scenario(name: &'static str, turns: &[&[&str]]) -> Seen {
     for k in real.iter().filter(|k| after.contains_key(**k)) {
         *retaken.entry(k.0.clone()).or_insert(0) += 1;
     }
+    let checked: Vec<u32> = plan.items.iter().filter(|i| i.checked).map(|i| i.id).collect();
+    let receipt = crate::ai::ui::receipt::Receipt::summarize(1, &plan.diff, &checked)
+        .and_then(|r| r.cats.iter().find(|c| c.0 == "wall").map(|c| c.1))
+        .unwrap_or(0);
     let of = |k: RowKind| plan.diff.iter().filter(|e| e.kind == k).count();
     let card = plan
         .diff
@@ -200,6 +211,7 @@ fn scenario(name: &'static str, turns: &[&[&str]]) -> Seen {
         tally: (t.size.deleted, of(RowKind::Changed), t.size.created),
         card,
         truncated: plan.truncated,
+        receipt,
         real: real.len(),
         retaken,
     }
@@ -234,6 +246,7 @@ fn checks_card_and_model_agree() {
     assert!(blocks(&one) && blocks(&two), "the checks of the plan differ\n{all}");
     for s in [&delete, &copy, &first, &one, &two] {
         assert!(s.truncated || s.card == s.real, "the card names other deletions than the model loses\n{all}");
+        assert!(s.truncated || s.receipt == s.walls(), "the receipt counts {} walls\n{all}", s.receipt);
         assert_eq!(s.tally.0, s.real, "the checks count other deletions than the model loses\n{all}");
     }
 }

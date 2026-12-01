@@ -109,6 +109,8 @@ impl Seen {
 /// One tool call through the chat, then Apply as the person does it.
 fn step(ed: &mut Editor, tool: &str, args: J) -> Seen {
     let name = format!("{tool} {args}");
+    let q = "SELECT coalesce(max(seq),0) FROM ai_audit";
+    let audited: i64 = ed.model.sql().query_row(q, [], |r| r.get(0)).unwrap();
     let before = elements(ed);
     let provider = ScriptedProvider::new(vec![
         vec![Script::Tool { name: tool.into(), args }],
@@ -182,8 +184,9 @@ fn step(ed: &mut Editor, tool: &str, args: J) -> Seen {
         .model
         .sql()
         .query_row(
-            "SELECT plan FROM ai_audit WHERE event='tool_write' AND status='ok' AND plan LIKE '%: +%' ORDER BY seq DESC LIMIT 1",
-            [],
+            "SELECT plan FROM ai_audit WHERE event='tool_write' AND status='ok' AND plan LIKE '%: +%' AND seq>?1 \
+             ORDER BY seq DESC LIMIT 1",
+            [audited],
             |r| r.get(0),
         )
         .unwrap();
