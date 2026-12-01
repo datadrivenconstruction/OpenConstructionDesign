@@ -361,7 +361,7 @@ impl Brief {
             Kind::BoilerHouse if self.duty_kw.is_none() => {
                 Err("a boiler house needs its heat output: duty_kw, or e.g. \"2 MW\" in the text".into())
             }
-            Kind::PumpingStation | Kind::WaterTreatment | Kind::ProcessLine if self.flow_m3h.is_none() => Err(format!(
+            Kind::PumpingStation | Kind::WaterTreatment if self.flow_m3h.is_none() => Err(format!(
                 "a {} needs its flow: flow_m3h, or e.g. \"120 m3/h\" in the text",
                 self.kind.name().replace('_', " ")
             )),

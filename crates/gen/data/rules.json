@@ -1285,6 +1285,7 @@
     {"id": "plant.station.surge_s", "group": "plant", "unit": "s", "min": 2, "max": 60, "default": 10, "why": "Seconds of flow the surge vessel holds. Design choice."},
     {"id": "plant.process.batch_h", "group": "plant", "unit": "h", "min": 0.5, "max": 12, "default": 2, "why": "Hours of flow one reactor batch holds. Design choice."},
     {"id": "plant.process.fill", "group": "plant", "unit": "ratio", "min": 0.5, "max": 0.9, "default": 0.75, "why": "Share of the reactor volume a batch fills. Design choice."},
+    {"id": "plant.process.flow", "group": "plant", "unit": "m3/h", "min": 1, "max": 1000, "default": 10, "why": "Flow of a process line when the brief gives none. Design choice."},
     {"id": "plant.process.t_feed", "group": "plant", "unit": "C", "min": 5, "max": 60, "default": 20, "why": "Temperature of the product as fed. Design choice."},
     {"id": "plant.process.t_hot", "group": "plant", "unit": "C", "min": 40, "max": 140, "default": 80, "why": "Temperature the reactor heats the product to. Design choice."},
     {"id": "plant.process.t_out", "group": "plant", "unit": "C", "min": 10, "max": 60, "default": 30, "why": "Temperature the cooler brings the product to. Design choice."},

@@ -683,7 +683,7 @@ fn distillation(t: &mut Topo, q: f64, q_d: f64) -> Result<Distil, String> {
 }
 
 fn process_line(t: &mut Topo, b: &Brief) -> Result<(), String> {
-    let q = b.flow_m3h.unwrap_or_default();
+    let q = b.flow_m3h.unwrap_or_else(|| rule("plant.process.flow"));
     let (t_feed, t_hot, t_out) = (rule("plant.process.t_feed"), rule("plant.process.t_hot"), rule("plant.process.t_out"));
     let (cw_in, cw_dt) = (rule("plant.process.cw_in"), rule("plant.process.cw_dt"));
     let (ts, tr) = (rule("plant.heat.t_supply"), rule("plant.heat.t_return"));
@@ -706,6 +706,10 @@ fn process_line(t: &mut Topo, b: &Brief) -> Result<(), String> {
         let rt_out = t.noz(rt, "OUT", Svc::Pr, q / nft as f64, Spot::Back, Level::Low, &[Want::Iso]);
         t.drain(rt, "DRN", Spot::Back, Level::Low, 0.0);
         feeds.push((rt, rt_in, rt_out));
+    }
+    if b.flow_m3h.is_none() {
+        let tag = t.eqs[feeds[0].0].tag.clone();
+        t.why(&tag, "plant.process.flow", "plant_flow", vec![("tag", tag.clone()), ("q", s2(q))]);
     }
     let pt = t.tank(EqKind::Tank, "product_tank", q_p * rule("plant.process.tank_hold"), "plant.process.tank_hold");
     let pt_in = t.noz(pt, "IN", Svc::Pr, q_p, Spot::Top, Level::High, &[]);

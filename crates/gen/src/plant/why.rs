@@ -21,6 +21,7 @@ pub const EN: &[(&str, &str)] = &[
     ("plant_pumps", "{group}: {duty} duty and {standby} standby pumps"),
     ("plant_pump_motor", "{tag}: {q} m3/h at {head} m takes {shaft} kW at the shaft, motor {kw} kW"),
     ("plant_pump_split", "{flow} m3/h shared by {duty} duty pumps of at most {max} m3/h each from {tag}"),
+    ("plant_flow", "{tag}: the brief gives no flow, so the line takes {q} m3/h"),
     ("plant_tank", "{tag}: {vol} m3 holds {hold} h of flow"),
     ("plant_storage_tank", "{tag}: {d} m wide, {h} m shell, {vol} m3 under a cone roof rising {rise} m"),
     ("plant_tank_nozzles", "{tag}: {n} nozzles DN {dn} at {z} m and a manway of {md} m"),
