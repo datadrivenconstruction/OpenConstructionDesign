@@ -403,10 +403,8 @@ impl Model {
         Ok(Some(r))
     }
 
-    /// Every (table, id, material) of [`CHECKED`], empty materials included, and the parts of
-    /// components whose material names a look (table `comp`). Tables this file does not have are
-    /// skipped.
-    pub fn material_uses(&self) -> Result<Vec<(&'static str, i64, String)>, Error> {
+    /// The rows of [`CHECKED`] only: cheap, no component meshes are built.
+    fn element_uses(&self) -> Result<Vec<(&'static str, i64, String)>, Error> {
         let mut out = vec![];
         for (table, sql) in CHECKED {
             let exists: bool = self.db.query_row(
@@ -424,6 +422,14 @@ impl Model {
                 out.push((table, id, m.unwrap_or_default()));
             }
         }
+        Ok(out)
+    }
+
+    /// Every (table, id, material) of [`CHECKED`], empty materials included, and the parts of
+    /// components whose material names a look (table `comp`). Tables this file does not have are
+    /// skipped.
+    pub fn material_uses(&self) -> Result<Vec<(&'static str, i64, String)>, Error> {
+        let mut out = self.element_uses()?;
         // component parts that name a look: a boiler or a pump is steel, a tank is another look
         let comps: bool = self.db.query_row(
             "SELECT count(*) > 0 FROM sqlite_master WHERE type='table' AND name='comp'",
@@ -463,7 +469,7 @@ impl Model {
     pub fn material_gaps(&self) -> Result<Vec<MaterialGap>, Error> {
         let mut seen: HashMap<String, bool> = HashMap::new();
         let mut out = vec![];
-        for (table, id, material) in self.material_uses()? {
+        for (table, id, material) in self.element_uses()? {
             let ok = match seen.get(&material) {
                 Some(&ok) => ok,
                 None => {
