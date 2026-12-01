@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Which stored element a planned one is. Each pairs with one at most, by the strongest reason
-//! that names it alone: the same intent, then the same place, then the same key. Two candidates
-//! alike are no match: the planned one is new, the stored one goes and the card names it.
+//! that names it alone: the same intent, then the same place, then the same key. Keys that are
+//! both known and differ are two elements, and a place is shared only where half of each route
+//! runs on the other. Two candidates alike are no match: the planned one is new, the stored one
+//! goes and the card names it.
 
 use std::collections::{BTreeMap, HashMap};
 
 /// Step of the points taken along a route, and how near a point counts as the same place, m.
 const STEP: f64 = 0.1;
 const NEAR: f64 = 0.1;
+/// The part of either route that has to run on the other one.
+const SHARE: f64 = 0.5;
 /// How near an element without a route stands in the same place, m.
 const SPOT: f64 = 0.001;
 
@@ -72,6 +76,11 @@ fn by_key(old: &[One], new: &[One], free: &[bool], of: &[Option<usize>]) -> Vec<
         .filter_map(|(k, i)| Some((i?, (*news.get(&k)?)?)))
         .filter(|&(i, j)| free[i] && of[j].is_none())
         .collect()
+}
+
+/// Both keys are known and name two elements.
+pub(super) fn differ(a: Option<u64>, b: Option<u64>) -> bool {
+    a.zip(b).is_some_and(|(a, b)| a != b)
 }
 
 /// Points along the route every [`STEP`], ends included.
@@ -147,9 +156,17 @@ fn by_place(old: &[One], new: &[One], free: &[bool], of: &[Option<usize>]) -> Ve
     }
     let a = left(old, |i| free[i]);
     let b = left(new, |j| of[j].is_none());
-    let mut n: BTreeMap<(usize, usize), usize> = BTreeMap::new();
-    count(&a, &grid(&b), &mut |i, j| *n.entry((i, j)).or_default() += 1);
-    count(&b, &grid(&a), &mut |j, i| *n.entry((i, j)).or_default() += 1);
+    let len = |side: &[Side<'_>]| -> BTreeMap<usize, usize> { side.iter().map(|s| (s.0, s.2.len())).collect() };
+    let (la, lb) = (len(&a), len(&b));
+    // how many points of either one stand on the other
+    let mut n: BTreeMap<(usize, usize), (usize, usize)> = BTreeMap::new();
+    count(&a, &grid(&b), &mut |i, j| n.entry((i, j)).or_default().0 += 1);
+    count(&b, &grid(&a), &mut |j, i| n.entry((i, j)).or_default().1 += 1);
+    let shares = |x: usize, of: usize| x as f64 >= SHARE * of as f64;
+    let sure = |i: usize, j: usize| {
+        let (x, y) = n.get(&(i, j)).copied().unwrap_or_default();
+        shares(x, la[&i]) && shares(y, lb[&j]) && !differ(old[i].key, new[j].key)
+    };
     // the best partner of each side with its score; `None` once another one ties with it
     type Best = BTreeMap<usize, (usize, Option<usize>)>;
     let put = |m: &mut Best, at: usize, n: usize, with: usize| {
@@ -161,14 +178,14 @@ fn by_place(old: &[One], new: &[One], free: &[bool], of: &[Option<usize>]) -> Ve
         }
     };
     let (mut ahead, mut back) = (Best::new(), Best::new());
-    for ((i, j), n) in n {
-        put(&mut ahead, i, n, j);
-        put(&mut back, j, n, i);
+    for ((i, j), (x, y)) in &n {
+        put(&mut ahead, *i, x + y, *j);
+        put(&mut back, *j, x + y, *i);
     }
     ahead
         .into_iter()
         .filter_map(|(i, (_, j))| j.map(|j| (i, j)))
-        .filter(|(i, j)| back.get(j).is_some_and(|b| b.1 == Some(*i)))
+        .filter(|(i, j)| back.get(j).is_some_and(|b| b.1 == Some(*i)) && sure(*i, *j))
         .collect()
 }
 
