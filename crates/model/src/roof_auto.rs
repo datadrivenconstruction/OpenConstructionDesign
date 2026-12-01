@@ -151,31 +151,35 @@ fn context_of(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
     }
 }
 
+/// Parameters of the surface point above (x, y) by Newton from a start, or nothing.
+fn newton(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, [mut u, mut v]: [f64; 2], steps: usize) -> Option<[f64; 2]> {
+    let (u0, u1) = sf.domain_u();
+    let (v0, v1) = sf.domain_v();
+    for _ in 0..steps {
+        let d = sf.derivs(u, v, 1);
+        let (fx, fy) = (d[0][0].x - x, d[0][0].y - y);
+        if (fx * fx + fy * fy).sqrt() <= 1e-9 {
+            return Some([u, v]);
+        }
+        let (a, b, c, e) = (d[1][0].x, d[0][1].x, d[1][0].y, d[0][1].y);
+        let det = a * e - b * c;
+        if !(det.abs() > 1e-12) {
+            return None;
+        }
+        let (nu, nv) = ((u - (e * fx - b * fy) / det).clamp(u0, u1), (v - (a * fy - c * fx) / det).clamp(v0, v1));
+        if (nu - u).abs() + (nv - v).abs() < 1e-15 {
+            return None;
+        }
+        (u, v) = (nu, nv);
+    }
+    None
+}
+
 /// Parameters of the surface point above (x, y): Newton from the previous solution, otherwise a global search.
 fn locate(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, prev: Option<[f64; 2]>) -> Option<[f64; 2]> {
     let (u0, u1) = sf.domain_u();
     let (v0, v1) = sf.domain_v();
-    let newton = |[mut u, mut v]: [f64; 2], steps: usize| -> Option<[f64; 2]> {
-        for _ in 0..steps {
-            let d = sf.derivs(u, v, 1);
-            let (fx, fy) = (d[0][0].x - x, d[0][0].y - y);
-            if (fx * fx + fy * fy).sqrt() <= 1e-9 {
-                return Some([u, v]);
-            }
-            let (a, b, c, e) = (d[1][0].x, d[0][1].x, d[1][0].y, d[0][1].y);
-            let det = a * e - b * c;
-            if !(det.abs() > 1e-12) {
-                return None;
-            }
-            let (nu, nv) = ((u - (e * fx - b * fy) / det).clamp(u0, u1), (v - (a * fy - c * fx) / det).clamp(v0, v1));
-            if (nu - u).abs() + (nv - v).abs() < 1e-15 {
-                return None;
-            }
-            (u, v) = (nu, nv);
-        }
-        None
-    };
-    if let Some(uv) = prev.and_then(|p| newton(p, 12)) {
+    if let Some(uv) = prev.and_then(|p| newton(sf, x, y, p, 12)) {
         return Some(uv);
     }
     if let Some(uv) = sf.at_plan(x, y, 1e-6) {
@@ -189,8 +193,11 @@ fn locate(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, prev: Option<[f64; 2]>)
     (0..=SEEDS)
         .flat_map(|i| (0..=SEEDS).map(move |j| (i, j)))
         .map(|(i, j)| [u0 + (u1 - u0) * i as f64 / SEEDS as f64, v0 + (v1 - v0) * j as f64 / SEEDS as f64])
-        .find_map(|s| newton(s, 30))
+        .find_map(|s| newton(sf, x, y, s, 30))
 }
+
+/// How close to the surface edge a stretch ends, m.
+const EDGE: f64 = 1e-5;
 
 /// The shell underside along the wall axis as continuous stretches: sampled at a step of at most
 /// 0.1 m; gaps outside the surface, outside the trim and on steep spots (near-horizontal normal) break a stretch.
@@ -201,10 +208,11 @@ fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
     let n = ((len / 0.1).ceil() as usize).clamp(2, 600);
     let (u0, u1) = sh.surf.domain_u();
     let (v0, v1) = sh.surf.domain_v();
-    let probe = |f: f64, prev: Option<[f64; 2]>| -> Option<([f64; 2], f64)> {
+    type Find<'a> = &'a dyn Fn(f64, f64) -> Option<[f64; 2]>;
+    let probe = |f: f64, find: Find<'_>| -> Option<([f64; 2], f64)> {
         let p = a + (b - a) * f;
         let inside = p.x >= sh.bb[0] - 1e-6 && p.x <= sh.bb[2] + 1e-6 && p.y >= sh.bb[1] - 1e-6 && p.y <= sh.bb[3] + 1e-6;
-        let uv = if inside { locate(&sh.surf, p.x, p.y, prev) } else { None }?;
+        let uv = if inside { find(p.x, p.y) } else { None }?;
         let q = [(uv[0] - u0) / (u1 - u0), (uv[1] - v0) / (v1 - v0)];
         if !sh.trim.keeps(q) {
             return None;
@@ -218,13 +226,14 @@ fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
         Some((uv, sh.z0 + sh.surf.point(uv[0], uv[1]).z + dz))
     };
     // the end of a stretch between a sample on the surface and its neighbour off it, so that the
-    // patches of one roof leave no slot between their last samples
+    // patches of one roof leave no slot between their last samples. The point sought lies within a
+    // step of a known one: Newton from there, never the global search, which costs most off the surface
     let edge = |mut on: f64, mut off: f64, uv: [f64; 2]| -> Option<(f64, f64)> {
         let mut last = None;
         let mut near = uv;
-        for _ in 0..40 {
+        while (on - off).abs() * len > EDGE {
             let m = (on + off) / 2.0;
-            match probe(m, Some(near)) {
+            match probe(m, &|x, y| newton(&sh.surf, x, y, near, 12)) {
                 Some((q, z)) => {
                     (on, near) = (m, q);
                     last = Some((m * len, z));
@@ -239,7 +248,7 @@ fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
     let mut run: Vec<(f64, f64)> = vec![];
     let mut prev: Option<[f64; 2]> = None;
     for i in 0..=n {
-        match probe(at(i), prev) {
+        match probe(at(i), &|x, y| locate(&sh.surf, x, y, prev)) {
             Some((uv, z)) => {
                 if prev.is_none() && i > 0 {
                     run.extend(edge(at(i), at(i - 1), uv));
@@ -264,7 +273,6 @@ fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
     }
     runs
 }
-
 
 /// Roofs (id, plane elevation) without building shapes.
 fn bases(db: &Connection) -> Result<Vec<(i64, f64)>, Error> {
