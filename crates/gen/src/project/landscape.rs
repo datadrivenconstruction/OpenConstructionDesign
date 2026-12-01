@@ -537,15 +537,13 @@ pub fn lay(
     let tile = num(&["lawn", "tile"]);
     let half = tile / 2.0;
     let free = band + clear + cfg.bed + (half + pad / 2.0) * std::f64::consts::SQRT_2;
-    let (nx, ny) = (((phi.0 - plo.0) / tile) as i64, ((phi.1 - plo.1) / tile) as i64);
+    // from the inner line of the hedge: a grid from the plot's edge loses its first row and column
+    let inset = edge + 0.5;
+    let (nx, ny) = (((phi.0 - plo.0 - 2.0 * inset) / tile + 1e-9) as i64, ((phi.1 - plo.1 - 2.0 * inset) / tile + 1e-9) as i64);
     let mut lawn = vec![];
     for i in 0..nx {
         for j in 0..ny {
-            let q = (plo.0 + tile * (i as f64 + 0.5), plo.1 + tile * (j as f64 + 0.5));
-            let (inner_lo, inner_hi) = ((plo.0 + edge + 0.5, plo.1 + edge + 0.5), (phi.0 - edge - 0.5, phi.1 - edge - 0.5));
-            if q.0 - half < inner_lo.0 || q.1 - half < inner_lo.1 || q.0 + half > inner_hi.0 || q.1 + half > inner_hi.1 {
-                continue;
-            }
+            let q = (plo.0 + inset + tile * (i as f64 + 0.5), plo.1 + inset + tile * (j as f64 + 0.5));
             let w = back(q);
             if built_on(l, w) || to_outline(l, w) < free || near_path(w, half + pad / 2.0) {
                 continue;
