@@ -351,11 +351,13 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         ModelStep::Comps { specs, .. } => m.add_components(specs)?,
         ModelStep::SteelConns { specs, .. } => match m.add_steel_conns(specs) {
             Ok(ids) => ids,
-            // one by one only to name the node that cannot be built; the plan rolls back
-            Err(Error::Invalid(_)) => specs
-                .iter()
-                .map(|s| add_one(m, &NewResolved::SteelConn(s.clone())))
-                .collect::<Result<_, _>>()?,
+            // only the first refused node is added alone, to name it; the plan rolls back
+            Err(Error::Invalid(e)) => {
+                if let Some(s) = m.steel_conn_first_refused(specs)? {
+                    add_one(m, &NewResolved::SteelConn(s.clone()))?;
+                }
+                return Err(Error::Invalid(e));
+            }
             Err(e) => return Err(e),
         },
         ModelStep::Add { elem, .. } => vec![add_one(m, elem)?],

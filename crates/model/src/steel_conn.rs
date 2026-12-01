@@ -991,6 +991,38 @@ impl Model {
         self.insert_conns(ss)
     }
 
+    /// The first of `ss` a batch add refuses for itself (not for a twin in the batch).
+    pub fn steel_conn_first_refused<'a>(&self, ss: &'a [SteelConnSpec]) -> Result<Option<&'a SteelConnSpec>, Error> {
+        let built = conn_members(&self.db)?;
+        let (idx, have) = (index(&built), have(&self.db, None)?);
+        let bad = ss.iter().find(|s| spec_check_on(&self.db, &idx, &have, s).is_err());
+        CHECKED.with(|c| c.borrow_mut().clear());
+        Ok(bad)
+    }
+
+    /// Those of `ss` a batch add takes and their own checks pass, one per member set, and why
+    /// the first of the others is left out.
+    pub fn steel_conn_placeable(&self, ss: Vec<SteelConnSpec>) -> Result<(Vec<SteelConnSpec>, Option<String>), Error> {
+        let built = conn_members(&self.db)?;
+        let (idx, have) = (index(&built), have(&self.db, None)?);
+        let mut seen: HashSet<Vec<(String, i64)>> = HashSet::new();
+        let (mut out, mut why) = (vec![], None);
+        for s in ss {
+            let fault = match spec_check_on(&self.db, &idx, &have, &s) {
+                Err(e) => Some(e.to_string()),
+                Ok(()) if !sound(&idx, &s) => Some(format!("{}: its own checks find an error", s.kind.key())),
+                Ok(()) if !seen.insert(sorted(&s.members)) => Some(format!("{}: a second node of the same members", s.kind.key())),
+                Ok(()) => None,
+            };
+            match fault {
+                Some(f) => why = why.or(Some(f)),
+                None => out.push(s),
+            }
+        }
+        CHECKED.with(|c| c.borrow_mut().clear());
+        Ok((out, why))
+    }
+
     /// A connection at every free node whose members are all `ours` (a frame just placed): the
     /// candidates of the members around the frame only, so a second frame in the model costs
     /// what the first did. Specs that would be refused (no build on these members, a member set

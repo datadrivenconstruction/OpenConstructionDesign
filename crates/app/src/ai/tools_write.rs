@@ -728,6 +728,7 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         _ => return Err("members must be a list".into()),
     };
     let mut sheet = None;
+    let mut left_out = 0;
     let items: Vec<NewElem> = if refs.is_empty() {
         let level = match &a["level"] {
             J::Null => None,
@@ -737,6 +738,15 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             c.ed.model.steel_conn_candidates(kind, level).map_err(|e| e.to_string())?;
         if found.is_empty() {
             return Err("no free node of that type: every one already has a connection (run_generator places them itself for a steel_frame with joints, e.g. a lattice tower at detail 2 or 3; list steel_conn to see them)".into());
+        }
+        // a node that cannot be built must not cost the others theirs
+        let asked = ddc_geom::steel::Params::parse(&params)?;
+        let n = found.len();
+        let found = found.into_iter().map(|s| ddc_model::SteelConnSpec { params: asked.clone(), ..s }).collect();
+        let (found, why) = c.ed.model.steel_conn_placeable(found).map_err(|e| e.to_string())?;
+        left_out = n - found.len();
+        if found.is_empty() {
+            return Err(why.unwrap_or_else(|| "no node can be built".into()));
         }
         found
             .into_iter()
@@ -782,6 +792,9 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     o.put("item", &json!(r.id));
     o.put("created", &J::from(r.created));
     o.put("status", &json!("not_checked"));
+    if left_out > 0 {
+        o.put("left_out", &json!(left_out));
+    }
     if let Some(s) = sheet {
         o.put("detailing", &s);
     }
