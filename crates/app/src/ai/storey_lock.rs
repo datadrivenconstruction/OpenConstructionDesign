@@ -75,7 +75,7 @@ fn texts(m: &Model, sql: &str, id: i64) -> Result<Vec<String>, ddc_model::Error>
 
 /// Lowest and highest point of a run's stored points.
 fn rise(points: &str) -> Option<(f64, f64)> {
-    let z = points.split(';').filter_map(|p| p.split_whitespace().nth(2)?.parse::<f64>().ok());
+    let z = points.split(';').filter_map(|p| ddc_model::parse_invariant(p.split_whitespace().nth(2)?));
     z.fold(None, |acc: Option<(f64, f64)>, z| Some(acc.map_or((z, z), |(lo, hi)| (lo.min(z), hi.max(z)))))
 }
 
