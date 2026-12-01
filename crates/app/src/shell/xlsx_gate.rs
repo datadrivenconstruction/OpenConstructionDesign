@@ -122,8 +122,15 @@ pub fn tick(ui: &mut egui::Ui, r: &Report, lang: Lang, lines: &(Vec<String>, usi
     let ru = lang == Lang::Ru;
     let th = ddc_ui::theme::of(ui.ctx());
     let t = crate::tr_lang(ru, "xlw.mass_delete_confirm", &[("list", &deleted_list(r, lang))]);
-    ddc_ui::widgets::checkbox(ui, &th, confirm, &t);
     let sec = th.c("text.secondary");
+    if ddc_ui::widgets::checkbox_width(ui, &th, &t) <= ui.available_width() {
+        ddc_ui::widgets::checkbox(ui, &th, confirm, &t);
+    } else {
+        // a caption wider than the row: the list wraps on lines of its own, nothing is cut
+        let head = crate::tr_lang(ru, "xlw.mass_delete_confirm", &[("list", "")]);
+        ddc_ui::widgets::checkbox(ui, &th, confirm, head.trim_end());
+        ui.label(deleted_list(r, lang));
+    }
     for line in &lines.0 {
         ui.label(RichText::new(line).color(sec));
     }

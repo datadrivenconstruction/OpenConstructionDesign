@@ -941,6 +941,21 @@ pub(super) fn value_cell(shown: String, is_length: bool, muted: bool) -> Cell {
     c
 }
 
+/// A chip with this count and label starts a new row of a wrapping line when it does not fit the
+/// rest of the current one; true when it fits a row whole, so its texts need not wrap.
+pub(super) fn chip_fits(ui: &mut egui::Ui, n: usize, label: &str, icon: bool) -> bool {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let w = |t: String| ui.painter().layout_no_wrap(t, font.clone(), Color32::PLACEHOLDER).size().x.ceil();
+    let gap = ui.spacing().item_spacing.x;
+    let badge = if icon { ddc_ui::theme::icon_size::SM + gap } else { 0.0 };
+    let need = 2.0 * (space::MD + stroke::HAIRLINE) + badge + w(n.to_string()) + gap + w(label.to_string());
+    let row = ui.max_rect().width();
+    if need > ui.available_size_before_wrap().x && need <= row {
+        ui.end_row();
+    }
+    need <= row
+}
+
 /// Toggle chip with the count of its kind; (clicked, rect). A zero count is muted and inert.
 fn chip(
     ui: &mut egui::Ui,
@@ -955,6 +970,11 @@ fn chip(
     let on = on && n > 0;
     let fill = if on { col.gamma_multiply(0.12) } else { Color32::TRANSPARENT };
     let line = Stroke::new(stroke::HAIRLINE, col.gamma_multiply(if on { 0.6 } else { 0.3 }));
+    let whole = chip_fits(ui, n, label, kind.is_some());
+    let text = |t: RichText| {
+        let l = egui::Label::new(t).selectable(false);
+        if whole { l.extend() } else { l }
+    };
     let r = egui::Frame::new()
         .fill(fill)
         .stroke(line)
@@ -965,8 +985,8 @@ fn chip(
             if let Some(k) = kind {
                 ddc_ui::diff_kind::badge(ui, k, a);
             }
-            ui.add(egui::Label::new(RichText::new(n.to_string()).strong().color(a)).selectable(false));
-            ui.add(egui::Label::new(RichText::new(label).color(b)).selectable(false));
+            ui.add(text(RichText::new(n.to_string()).strong().color(a)));
+            ui.add(text(RichText::new(label).color(b)));
         });
     let rect = r.response.rect;
     if n == 0 {
