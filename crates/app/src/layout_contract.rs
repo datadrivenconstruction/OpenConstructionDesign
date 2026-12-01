@@ -7389,6 +7389,15 @@ fn sb_overflow(
         let Some(row) = ctx.read_response(row_id) else {
             // level, warnings and messages exist only in some states of the bar
             assert!(!SB_ALWAYS.contains(&salt), "{tag}: {salt} is not in the more menu");
+            // the menu is still open: the next click on "more" would close it
+            run(vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+            run(vec![]);
             continue;
         };
         assert!(win.contains_rect(row.rect), "{tag}: row {salt} {:?} leaves the window", row.rect);
