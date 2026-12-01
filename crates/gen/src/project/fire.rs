@@ -1227,6 +1227,9 @@ fn smoke_lobbies_of(spec: &ProjectSpec, st: &mut PStorey) -> usize {
     built
 }
 
+/// Shortest wall the plan check accepts (`check.rs` MIN_WALL), m: cuts leave no piece below it.
+const SHORTEST: f64 = 0.2;
+
 /// Cuts every straight inner wall that runs on past a room of `rings` at the corners of that
 /// room, so the stretch along the room is a wall of its own and can be rated. The stretch keeps
 /// the wall's index, the rest become new walls at the end; openings and wall-hosted fixtures go
@@ -1259,10 +1262,11 @@ fn cut_at_outlines(l: &mut crate::GLayout, rings: &[Vec<P>]) {
         let mut ts: Vec<f64> = spans
             .iter()
             .flat_map(|s| [s.0, s.1])
-            .filter(|&t| t > ON && t < len - ON && !spanned(t) && !held(t))
+            .filter(|&t| t > SHORTEST && t < len - SHORTEST && !spanned(t) && !held(t))
             .collect();
         ts.sort_by(f64::total_cmp);
-        ts.dedup_by(|a, b| (*a - *b).abs() < ON);
+        // no piece shorter than a wall may be (a corner just past the stair would leave a stub)
+        ts.dedup_by(|a, b| (*a - *b).abs() < SHORTEST);
         if ts.is_empty() {
             continue;
         }
