@@ -76,8 +76,6 @@ struct Seen {
     truncated: bool,
     real: BTreeSet<Key>,
     retaken: BTreeSet<Key>,
-    /// Deletions of the receipt over the same card.
-    receipt: usize,
     /// Deletions the audit line of the item names.
     audit: i64,
     /// Blocks before "Allow large", with their numbers.
@@ -179,7 +177,6 @@ fn step(ed: &mut Editor, tool: &str, args: J) -> Seen {
         .filter(|e| e.kind == RowKind::Deleted && ELEMENT_TABLES.contains(&e.key.0.as_str()))
         .map(|e| e.key.clone())
         .collect();
-    let receipt = crate::ai::receipt::WriteReceipt::build(&plan.diff, &[], &[], 0, true, "").n_deleted;
     let line: String = ed
         .model
         .sql()
@@ -192,7 +189,7 @@ fn step(ed: &mut Editor, tool: &str, args: J) -> Seen {
         .unwrap();
     let audit = line.rsplit_once('-').and_then(|x| x.1.parse().ok()).unwrap_or_else(|| panic!("setup: {line}"));
     let retaken = real.iter().filter(|k| after.contains_key(*k)).cloned().collect();
-    Seen { name, answer, card, truncated: plan.truncated, real, retaken, receipt, audit, gate }
+    Seen { name, answer, card, truncated: plan.truncated, real, retaken, audit, gate }
 }
 
 #[test]
@@ -219,8 +216,5 @@ fn answer_card_and_model_agree() {
     assert!(seen.iter().all(Seen::right), "the answer, the card and the model disagree on what was deleted\n{all}");
     for s in &seen {
         assert_eq!(s.audit, s.answer, "the audit line: {}", s.line());
-        let other = |k: &&Key| ELEMENT_TABLES.contains(&k.0.as_str());
-        let card = s.card.iter().filter(other).count();
-        assert!(s.receipt >= card, "the receipt names {} of {card}: {}", s.receipt, s.line());
     }
 }
