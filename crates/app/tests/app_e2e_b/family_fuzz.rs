@@ -611,7 +611,11 @@ impl Fuzz {
         };
         // a design refusal (hosted elements and the like) must refuse and change nothing
         let expect_refusal = matches!(cap, Cap::No(_)) && !GAPS.contains(&(self.f.table, name));
-        let v = (self.rng.f(-5.0, 5.0), self.rng.f(-5.0, 5.0));
+        let mut v = (self.rng.f(-5.0, 5.0), self.rng.f(-5.0, 5.0));
+        // copies stand apart: two strips along each other warn rightly, which is not what this seeks
+        if name == "copy" {
+            v.0 += 1000.0 + 40.0 * self.n as f64;
+        }
         let c = (self.rng.f(0.0, 10.0), self.rng.f(0.0, 10.0));
         let ang = self.rng.f(-3.0, 3.0);
         self.mutate(ai, expect_refusal, move |z| {
