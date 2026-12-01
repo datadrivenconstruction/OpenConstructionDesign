@@ -119,7 +119,7 @@ fn fixture(schema: &str) -> String {
     s.extend(fixed.iter().map(|x| x.to_string()));
     s.push(format!(
         "#153=IFCBUILDINGSTOREY('{}',#4,'L2',$,$,#152,$,$,.ELEMENT.,6000.);",
-        g(2)
+        g(3)
     ));
     s.push(format!(
         "#80=IFCSLAB('{}',#4,'S',$,$,#15,#84,$,.FLOOR.);",
