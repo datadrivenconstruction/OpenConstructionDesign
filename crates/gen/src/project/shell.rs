@@ -534,6 +534,12 @@ fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
             pn.planarize(s, sh.planarize as usize, STICK);
             pn.measure();
         }
+        {
+            let mut q = pn.clone();
+            q.planarize(s, 300, STICK);
+            let worst = pn.panels.iter().enumerate().max_by(|a, b| a.1.planarity.total_cmp(&b.1.planarity)).map(|(i, p)| (i, p.planarity, p.nodes.clone()));
+            eprintln!("PROBE shell {} cols{} rows{} raw{:.4} after{:.4} more300 {:.4} stick{STICK} worst {:?} of {}", patch.name, pn.cols, pn.rows, r.raw_gap, pn.max_planarity(), q.max_planarity(), worst, pn.panels.len());
+        }
         r.gap = r.gap.max(pn.max_planarity());
         r.off_surface = r.off_surface.max(pn.off_surface(s));
         r.panels += pn.panels.len();
