@@ -2667,6 +2667,9 @@ pub fn pin(m: &mut Model, pid: &str, at: &PinAt) -> Result<String, String> {
 mod deleted_count_tests;
 
 #[cfg(test)]
+mod deleted_gate_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use ddc_model::TopoSpec;
