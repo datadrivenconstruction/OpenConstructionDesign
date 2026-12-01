@@ -81,7 +81,9 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
 /// The form measures every project has, whichever planner drew it (a plate, a bowed bar):
 /// its curved walls and the roofs whose skeleton closes.
 pub(super) fn form_measures(p: &mut GProject) {
-    let curved: usize = p.storeys.iter().map(|s| curve_walls(&s.layout).len()).sum();
+    // a bowed facade is arc walls already, which the runs of chords leave out
+    let arcs = |l: &crate::GLayout| l.walls.iter().filter(|w| w.role == crate::WallRole::Exterior && w.bulge != 0.0).count();
+    let curved: usize = p.storeys.iter().map(|s| curve_walls(&s.layout).len() + arcs(&s.layout)).sum();
     let roofs = roof::skeleton_ok(p);
     p.metrics.retain(|m| m.0 != "curved_walls" && m.0 != "roof_skeleton");
     p.metrics.push(("curved_walls", curved as f64));
