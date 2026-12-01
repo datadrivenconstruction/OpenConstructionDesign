@@ -267,7 +267,7 @@ fn crowded(room: &Room, spine: Option<usize>, taken: &[(usize, f64)], j: usize, 
 
 /// Devices and luminaires a room needs.
 #[allow(clippy::too_many_arguments)]
-fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps: &[svc::R], spine: Option<usize>, reserved: &[(usize, f64)]) -> Plan {
+fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps: &[svc::R], spine: Option<usize>, reserved: &[(usize, f64)], ducts: &[[f64; 6]]) -> Plan {
     let n = norms();
     let st = &p.storeys[k];
     let res = residential(spec) && room.owner != PRole::Public || spec.traits.one_household;
@@ -467,6 +467,11 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
             let r = ty.3 / 2.0 + lum_clear;
             !terminals.iter().any(|t| svc::hit(t, &[q.0 - r, q.1 - r, q.0 + r, q.1 + r], 0.0))
         };
+        // the drop to a luminaire passes beside the ducts under the carrier
+        let passes = |q: (f64, f64)| {
+            let r = conduit_s() / 2.0 + svc::gap();
+            !ducts.iter().any(|t| svc::hit(&[t[0], t[1], t[3], t[4]], &[q.0 - r, q.1 - r, q.0 + r, q.1 + r], 0.0))
+        };
         let sd = room.sides[j].clone();
         let (na, ni) = match spine {
             Some(_) => (count, 1),
@@ -494,7 +499,18 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
                         .map(|r| (depth * (r as f64 + 0.5) / ni as f64).clamp(dlo.min(depth / 2.0), dhi.max(depth / 2.0)))
                         .collect(),
                 };
-                let ds: Vec<f64> = ds.into_iter().filter(|&d| free(sd.at(s, d))).collect();
+                // one whose drop meets a duct steps across the room to the nearest clear place
+                let (lo, hi) = (dlo.min(depth / 2.0), dhi.max(depth / 2.0));
+                let apart = (depth / ni as f64 - spacing()) / 2.0;
+                let step = |d: f64| {
+                    let n = (apart / lum_shift).max(0.0) as usize;
+                    (0..=n)
+                        .flat_map(|i| [d + i as f64 * lum_shift, d - i as f64 * lum_shift])
+                        .filter(|x| *x >= lo - EPS && *x <= hi + EPS)
+                        .find(|&x| passes(sd.at(s, x)) && free(sd.at(s, x)))
+                        .unwrap_or(d)
+                };
+                let ds: Vec<f64> = ds.into_iter().map(step).filter(|&d| free(sd.at(s, d))).collect();
                 if best.as_ref().is_none_or(|b| ds.len() > b.ds.len()) {
                     best = Some(Col { j, s, ds, ty });
                 }
@@ -825,6 +841,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
             }
         })
         .collect();
+    let over: Vec<Vec<[f64; 6]>> = (0..n_st)
+        .map(|k| ducts.iter().filter(|d| d[5] > p.storeys[k].elevation + svc::ceiling(p, k) && d[2] < zc[k]).copied().collect())
+        .collect();
     let mut space = Space::new(p);
     let mut runs: Vec<GRun> = vec![];
     // devices, rows and rooms the retries leave out, each told in the services check
@@ -930,7 +949,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         let apt_has_hall = |a: u32| rs.iter().any(|r| r.owner == PRole::Apartment(a) && r.kind == RoomKind::Hall);
         // plans need the spine side: circulation children take theirs from the shared wall
         let mut plans: Vec<Option<Plan>> = vec![None; rs.len()];
-        plans[board_room] = Some(plan(spec, p, k, &rs[board_room], f_rel, &fps[k], spine[board_room], &[(fb.j, fb.s), (fb.j, fb.s + riser_off)]));
+        plans[board_room] = Some(plan(spec, p, k, &rs[board_room], f_rel, &fps[k], spine[board_room], &[(fb.j, fb.s), (fb.j, fb.s + riser_off)], &over[k]));
         let mut taken: Vec<Vec<(usize, f64)>> = vec![vec![]; rs.len()];
         let note = |pl: &Plan, taken: &mut Vec<(usize, f64)>| {
             for d in &pl.devs {
@@ -1051,7 +1070,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     }
                     taken[u].push((f.pj, f.ps));
                     taken[v].push((f.cj, f.cs));
-                    let pl = plan(spec, p, k, rv, f_rel, &fps[k], spine[v], &taken[v]);
+                    let pl = plan(spec, p, k, rv, f_rel, &fps[k], spine[v], &taken[v], &over[k]);
                     note(&pl, &mut taken[v]);
                     plans[v] = Some(pl);
                     feed[v] = Some(f);
