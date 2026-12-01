@@ -631,6 +631,23 @@ fn flight(
     None
 }
 
+/// A cut along walls where a corridor or lobby on its lower face meets one on its upper face
+/// along a stretch of the chord: the lower one takes the flight up to the seam.
+fn seam(l: &GLayout, rooms: &[PRoom], c: &GCut, tol: f64) -> Option<usize> {
+    let face = |i: usize| -> Option<(f64, f64, f64)> {
+        let r = &l.rooms[i].polygon;
+        if !joins(rooms[i].kind) || c.crosses(r, tol) {
+            return None;
+        }
+        let (s, e) = r.iter().filter(|q| c.on(**q, tol)).fold((f64::MAX, f64::MIN), |a, q| (a.0.min(c.t(*q)), a.1.max(c.t(*q))));
+        let side = r.iter().map(|q| c.f(*q)).find(|f| f.abs() > tol)?;
+        (e - s > tol).then_some((side, s, e))
+    };
+    let faces: Vec<(usize, (f64, f64, f64))> = (0..l.rooms.len()).filter_map(|i| face(i).map(|f| (i, f))).collect();
+    let meets = |a: &(f64, f64, f64)| faces.iter().any(|(_, b)| b.0 < 0.0 && a.2.min(b.2) - a.1.max(b.1) > tol);
+    faces.iter().find(|(_, a)| a.0 > 0.0 && meets(a)).map(|x| x.0)
+}
+
 /// A lift room on a cut whose two faces along the line each open on a corridor or lobby: the
 /// car takes a door on each face, on its own half-level. Gives the doors still to add.
 fn through(l: &GLayout, rooms: &[PRoom], i: usize, c: &GCut, tol: f64) -> Option<Vec<GOpening>> {
@@ -692,7 +709,11 @@ fn check_cut(spec: &ProjectSpec, p: &GProject, c: &GCut, drop: f64, tol: f64) ->
         }
         let touched = l.rooms.iter().any(|r| r.polygon.iter().any(|q| c.on(*q, tol)));
         if touched && !joined {
-            return Err(format!("{}: no corridor or lobby crosses the cut to join the half-levels", st.name));
+            let i = seam(l, &st.rooms, c, tol)
+                .ok_or_else(|| format!("{}: no corridor or lobby crosses the cut to join the half-levels", st.name))?;
+            flight(spec, l, &l.rooms[i].polygon, c, drop, tol, None).ok_or_else(|| {
+                format!("{}: no room for a half-level flight clear of the doors in {}", st.name, st.rooms[i].number)
+            })?;
         }
         let in_car = |r: &[P]| {
             l.rooms.iter().enumerate().any(|(i, g)| {
@@ -859,10 +880,13 @@ fn layout_flights(spec: &ProjectSpec, p: &GProject, sp: &GSplit, aside: &[u32]) 
         let l = &st.layout;
         let want = aside.contains(&k);
         for c in &sp.cuts {
-            for (i, (gr, pr)) in l.rooms.iter().zip(&st.rooms).enumerate() {
-                if !joins(pr.kind) || !c.crosses(&gr.polygon, sp.tol) {
-                    continue;
-                }
+            let mut at: Vec<usize> =
+                (0..l.rooms.len()).filter(|&i| joins(st.rooms[i].kind) && c.crosses(&l.rooms[i].polygon, sp.tol)).collect();
+            if at.is_empty() {
+                at.extend(seam(l, &st.rooms, c, sp.tol));
+            }
+            for i in at {
+                let (gr, pr) = (&l.rooms[i], &st.rooms[i]);
                 let (f, pl) = flight(spec, l, &gr.polygon, c, sp.drop, sp.tol, want.then_some(room)).ok_or_else(|| {
                     if want {
                         format!(
