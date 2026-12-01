@@ -6,6 +6,7 @@
 //! remains, clear of the furniture, of the door swings and of the space in front of it.
 //! Nothing a dwelling already has is added again.
 
+use super::fit_rules::{Item, Placed, Rules};
 use super::svc::{self, Room, Side, R};
 use super::{GProject, PRole, ProjectSpec, RoomKind};
 use crate::GFixture;
@@ -35,8 +36,40 @@ fn blocked(p: &GProject, k: usize, room: &Room) -> Vec<R> {
     out
 }
 
-/// The appliance box at `s` along side `j` when it and the space in front of it are free.
-fn spot(room: &Room, j: usize, s: f64, taken: &[R]) -> Option<R> {
+/// The space kept in front of the fixtures of the storey.
+fn fronts(p: &GProject, k: usize, rules: &Rules) -> Vec<R> {
+    let band = |f: &GFixture| rules.item_of(f).and_then(|it| Placed::of(it, f).front_band(it));
+    p.storeys[k].layout.fixtures.iter().filter_map(band).collect()
+}
+
+/// The stack a drained appliance joins, in the frame of the placed plan, and its limits.
+struct Branch<'a> {
+    stack: (f64, f64),
+    item: &'a Item,
+    fall: f64,
+    max_drop: f64,
+}
+
+impl Branch<'_> {
+    /// Length along the walls and drop of the branch from a body centre.
+    fn run(&self, at: (f64, f64)) -> (f64, f64) {
+        let l = (at.0 - self.stack.0).abs() + (at.1 - self.stack.1).abs();
+        (l, l * self.fall)
+    }
+
+    fn over(&self, at: (f64, f64)) -> bool {
+        let (l, drop) = self.run(at);
+        l > self.item.drain.map_or(f64::INFINITY, |d| d.max_run) + svc::EPS || drop > self.max_drop + svc::EPS
+    }
+}
+
+fn centre(r: &R) -> (f64, f64) {
+    ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)
+}
+
+/// The appliance box at `s` along side `j` when it and the space in front of it are free and
+/// the box is out of all `fronts`.
+fn spot(room: &Room, j: usize, s: f64, taken: &[R], fronts: &[R]) -> Option<R> {
     let sd: &Side = &room.sides[j];
     if sd.half <= 0.0 || s < 0.0 || s + W > sd.len + svc::EPS || !sd.free(s, s + W, 0.0, 0.0, 0.9) {
         return None;
@@ -45,7 +78,8 @@ fn spot(room: &Room, j: usize, s: f64, taken: &[R]) -> Option<R> {
     let front = svc::bbox(&[sd.at(s, W), sd.at(s + W, W + FRONT)]);
     let inside = |r: &R| r[0] >= room.clear[0] - svc::EPS && r[1] >= room.clear[1] - svc::EPS && r[2] <= room.clear[2] + svc::EPS && r[3] <= room.clear[3] + svc::EPS;
     let clear = |r: &R| !taken.iter().any(|t| svc::hit(t, r, -svc::EPS));
-    (inside(&body) && inside(&front) && clear(&body) && clear(&front)).then_some(body)
+    let passable = !fronts.iter().any(|t| svc::hit(t, &body, -svc::EPS));
+    (inside(&body) && inside(&front) && clear(&body) && clear(&front) && passable).then_some(body)
 }
 
 fn dist(a: &R, b: &R) -> f64 {
@@ -54,24 +88,26 @@ fn dist(a: &R, b: &R) -> f64 {
     (dx * dx + dy * dy).sqrt()
 }
 
-/// Puts one appliance in the room, nearest to the `near` boxes when there are any.
-fn put(room: &Room, fam: &'static str, near: &[R], taken: &mut Vec<R>) -> Option<GFixture> {
-    let mut best: Option<(f64, usize, f64, R)> = None;
+/// Puts one appliance in the room, nearest to the `near` boxes when there are any; a spot whose
+/// branch keeps the drain rules goes before one that does not.
+fn put(room: &Room, fam: &'static str, near: &[R], taken: &mut Vec<R>, fronts: &[R], branch: Option<&Branch<'_>>) -> Option<GFixture> {
+    let mut best: Option<(bool, f64, usize, f64, R)> = None;
     for j in 0..4 {
         let len = room.sides[j].len;
         let mut s = 0.0;
         while s + W <= len + svc::EPS {
-            if let Some(b) = spot(room, j, s, taken) {
+            if let Some(b) = spot(room, j, s, taken, fronts) {
                 let score = near.iter().map(|n| dist(n, &b)).fold(f64::INFINITY, f64::min);
                 let score = if score.is_finite() { score } else { 0.0 };
-                if best.as_ref().is_none_or(|x| score < x.0 - svc::EPS) {
-                    best = Some((score, j, s, b));
+                let over = branch.is_some_and(|d| d.over(centre(&b)));
+                if best.as_ref().is_none_or(|x| (x.0 && !over) || (x.0 == over && score < x.1 - svc::EPS)) {
+                    best = Some((over, score, j, s, b));
                 }
             }
             s += 0.05;
         }
     }
-    let (_, j, s, b) = best?;
+    let (_, _, j, s, b) = best?;
     let sd = &room.sides[j];
     taken.push(b);
     let at = sd.at(s + W / 2.0, W / 2.0);
@@ -92,7 +128,8 @@ fn fixtures_in(p: &GProject, k: usize, room: &Room, fam: &str) -> Vec<R> {
 /// records how many appliances the project has. Returns how many were added here.
 pub(crate) fn appliances(spec: &ProjectSpec, p: &mut GProject) -> usize {
     let mut added = 0;
-    if spec.traits.residential {
+    let rules = super::fit_rules::rules_for(spec.furnish.as_ref()).ok().filter(|_| spec.traits.residential);
+    if let Some(rules) = &rules {
         let rooms: Vec<Vec<Room>> = p.storeys.iter().map(svc::rooms).collect();
         // dwellings that have one anywhere in the project, on any storey
         let mut washer: Vec<PRole> = vec![];
@@ -112,7 +149,28 @@ pub(crate) fn appliances(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     }
                     let mut taken = blocked(p, k, room);
                     let near = fixtures_in(p, k, room, if kind == RoomKind::Bath { "Washbasin" } else { "Kitchen Counter" });
-                    if let Some(f) = put(room, "Washing Machine", &near, &mut taken) {
+                    let fronts = fronts(p, k, rules);
+                    let item = rules.item_ix("washer").map(|i| &rules.items[i]).filter(|it| it.drain.is_some());
+                    // the fit keeps the plan's frame, the fixtures are already at the origin
+                    let o = spec.origin;
+                    let fit = p.storeys[k].fit.iter().position(|f| f.room == room.idx);
+                    let stack = fit.and_then(|i| p.storeys[k].fit[i].stack);
+                    let branch = item.zip(stack).map(|(item, s)| Branch {
+                        stack: (s.0 + o.0, s.1 + o.1),
+                        item,
+                        fall: rules.drainage.fall,
+                        max_drop: rules.drainage.max_drop,
+                    });
+                    if let Some(f) = put(room, "Washing Machine", &near, &mut taken, &fronts, branch.as_ref()) {
+                        if let (Some(d), Some(i)) = (&branch, fit) {
+                            let at = centre(&Placed::of(d.item, &f).body);
+                            let (l, drop) = d.run(at);
+                            let fit = &mut p.storeys[k].fit[i];
+                            if d.over(at) {
+                                fit.issues.push(format!("{}: branch {l:.2} m, drop {drop:.3} m past the drain rules", d.item.id));
+                            }
+                            fit.drains.push((d.item.id.clone(), l, drop));
+                        }
                         p.storeys[k].layout.fixtures.push(f);
                         washer.push(room.owner);
                         added += 1;
