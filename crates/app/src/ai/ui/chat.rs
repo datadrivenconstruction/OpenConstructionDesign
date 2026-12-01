@@ -90,6 +90,7 @@ pub fn panel(
     hot: &mut Option<Vec<ElKey>>,
 ) {
     header(ui, st, cx, icons, acts, &cx.cat.t("ai.panel.title"), true);
+    eprintln!("DIAG panel strip={}", header_parts(!st.profiles.is_empty(), st.active_ready()).strip);
     if !header_parts(!st.profiles.is_empty(), st.active_ready()).strip {
         // not connected: no context to show and no other tab to go to, only the connect card
         st.tab = 0;
@@ -363,6 +364,7 @@ fn body(
     let (th, cat) = (cx.th, cx.cat);
     let connect = shows_connect_cta(state, st.log.is_empty());
     let pending = f.plan.as_deref().filter(|p| !p.items.is_empty());
+    eprintln!("DIAG body pending={} connect={connect} state={:?}", pending.is_some(), state);
     // only the connect card when there is no draft to decide on: a plan, or an agent's proposal
     // or draft (an agent over MCP needs no model: its draft is the person's to Apply)
     if connect && pending.is_none() && f.proposals.is_empty() && f.agents.is_empty() {
