@@ -436,9 +436,14 @@
       {"place": "lockers", "sides": "dark", "need": 0},
       {"place": "shelf_s", "sides": "dark", "need": 0}
     ]},
-    "meeting": {"order": 160, "kind": "meeting", "steps": [
+    "meeting_large": {"order": 155, "kind": "meeting", "min_area": "fit.meeting.large_area", "steps": [
       {"place": "board", "sides": "dark", "centred": true, "need": 1},
       {"grid": "table_6", "module": ["fit.meeting.module_large_w", "fit.meeting.module_large_d"], "start": "fit.meeting.start", "max": "fit.meeting.max_tables", "sides": "of:board", "need": 1, "min_area": "fit.meeting.large_area"},
+      {"grid": "table_4", "module": ["fit.meeting.module_w", "fit.meeting.module_d"], "start": "fit.meeting.start_small", "max": "fit.meeting.max_tables", "sides": "of:board", "need": 0},
+      {"windows": ["radiator", "radiator_s"]}
+    ]},
+    "meeting": {"order": 160, "kind": "meeting", "steps": [
+      {"place": "board", "sides": "dark", "centred": true, "need": 1},
       {"grid": "table_4", "module": ["fit.meeting.module_w", "fit.meeting.module_d"], "start": "fit.meeting.start_small", "max": "fit.meeting.max_tables", "sides": "of:board", "need": 1},
       {"windows": ["radiator", "radiator_s"]}
     ]},
