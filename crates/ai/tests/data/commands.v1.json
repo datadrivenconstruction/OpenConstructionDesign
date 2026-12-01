@@ -1162,6 +1162,84 @@
     },
     {
       "destructive": false,
+      "id": "elem_describe",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "description": "Element reference such as wall:12, door:5 or comp:n3 (new in the plan)",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Every parameter of one element of any kind, as the properties panel lists it: name, kind (length, angle, area, volume, number, int, yesno, text, material, choice, type), unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts.",
+      "surface": "all",
+      "text": "api.cmd.elem_describe",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "get_card",
       "input": {
         "additionalProperties": false,
@@ -13139,6 +13217,299 @@
       "surface": "all",
       "text": "api.cmd.set_material",
       "version": 2
+    },
+    {
+      "destructive": true,
+      "id": "elem_set",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Parameter name exactly as elem_describe lists it",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "new_type_name": {
+            "description": "Name of the new type for scope new_type",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "ref": {
+            "description": "Element reference such as wall:12, door:5 or comp:n3 (new in the plan)",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "auto",
+              "all",
+              "new_type"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "value": {
+            "description": "Value as text in the listed unit; empty clears a project parameter",
+            "maxLength": 400,
+            "type": "string"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "ref",
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason.",
+      "surface": "all",
+      "text": "api.cmd.elem_set",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "elem_set_type",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "new_type_name": {
+            "description": "A copy of the current type under this name, for this element only",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "ref": {
+            "description": "Element reference such as wall:12, door:5 or comp:n3 (new in the plan)",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "type": {
+            "description": "Type name or id from elem_describe",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "ref"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.",
+      "surface": "all",
+      "text": "api.cmd.elem_set_type",
+      "version": 1
     },
     {
       "destructive": false,
