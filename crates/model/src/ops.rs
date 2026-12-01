@@ -3,7 +3,7 @@
 //! Operation journal. Design choice: an operation stores inverse SQL commands (JSON) rather than
 //! old/new pairs, so undo is uniform across all tables; row snapshots are taken by `Inv::restore`.
 
-use rusqlite::{params_from_iter, types::Value, Connection, Savepoint, Transaction};
+use rusqlite::{params_from_iter, types::Value, Connection, OptionalExtension, Savepoint, Transaction};
 use serde_json::Value as J;
 
 use crate::{Error, Model};
@@ -493,7 +493,7 @@ impl Model {
             inv
         };
         // what is kept beside a deleted row by its id goes with it
-        let gone = crate::changes::take_gone(&self.tracker);
+        let gone = crate::changes::take_gone(&self.tracker, 0);
         // locks of deleted rows go with them (a reused rowid starts unlocked)
         let inv = if t.any_deleted() {
             pass_ran();
@@ -858,6 +858,35 @@ pub(crate) fn rewind(db: &mut Connection, to: i64) -> Result<(), Error> {
     tx.execute("DELETE FROM op WHERE seq>?1", [to])?;
     tx.commit()?;
     take_kept();
+    Ok(())
+}
+
+/// The end of a step: what the rows it deleted kept beside them goes, unless the row is there
+/// again. The newest entry of the step takes the inverse, so undo runs it first.
+pub(crate) fn settle_gone(
+    db: &mut Connection,
+    tracker: &std::sync::Mutex<crate::changes::Tracker>,
+    before: i64,
+) -> Result<(), Error> {
+    let gone = crate::changes::take_gone(tracker, 1);
+    if gone.is_empty() {
+        return Ok(());
+    }
+    let tx = scope(db)?;
+    let top = tx
+        .query_row("SELECT seq, inv FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1", [before], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        })
+        .optional()?;
+    let Some((seq, old)) = top else { return Ok(()) };
+    let inv = crate::leftover::prune(&tx, &gone)?;
+    if inv.0.is_empty() {
+        return Ok(());
+    }
+    let mut all: Vec<J> = serde_json::from_str(&inv.encode())?;
+    all.append(&mut serde_json::from_str::<Vec<J>>(&old)?);
+    tx.execute("UPDATE op SET inv=?2 WHERE seq=?1", rusqlite::params![seq, J::Array(all).to_string()])?;
+    tx.commit()?;
     Ok(())
 }
 

@@ -219,23 +219,9 @@ const WITH_PROPS: [&str; 33] = [
     "level", "wall_spline", "shaft", "elec_circuit", "freeform", "mass", "truss", "beam_system", "sweep", "soffit",
     "skylight",
 ];
-/// Kinds the IFC import makes: the only place outside the tests that writes `elem_depth`.
-const IMPORTED: [&str; 19] = [
-    "wall", "opening", "curtain_wall", "slab", "room", "grid", "room_sep", "comp", "mep_run", "roof", "ceiling",
-    "iso_footing", "strip_footing", "stair", "railing", "ramp", "solid", "col", "beam",
-];
-
-/// Whether the product writes rows of side table `s` for the kind. A row nobody can write is
-/// not lost: those are printed apart and fail nothing.
+/// Side rows that must go with the element; the others stay (see `leftover`) and are printed apart.
 fn reachable(s: &str, table: &str) -> bool {
-    match s {
-        "prop" => WITH_PROPS.contains(&table),
-        "value_src" => !categories(table).is_empty(),
-        "elem_depth" => IMPORTED.contains(&table),
-        // `set_an_override` has no caller outside the tests yet
-        "an_override" => false,
-        _ => true,
-    }
+    s == "prop" && WITH_PROPS.contains(&table)
 }
 
 /// Categories of a project parameter for the kind (doors and windows are both openings).
@@ -405,7 +391,7 @@ fn over_every_kind(f: impl Fn(&Case, Option<Del>) -> Result<Vec<&'static str>, S
                 let v = match (left.contains(&s), reachable(s, k.table)) {
                     (false, _) => "clean",
                     (true, true) => "LEFT",
-                    (true, false) => "left, no writer",
+                    (true, false) => "left",
                 };
                 *sum.entry((s, v)).or_default() += 1;
                 kinds.entry((s, v)).or_default().insert(k.table);
@@ -476,4 +462,60 @@ fn undo_of_a_delete_brings_every_row_back_under_its_rowid() {
     });
     assert!(control > 0, "the control cells were read");
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+fn note(m: &mut Model, id: i64) -> Vec<String> {
+    m.set_prop("wall", id, "Note", Some((Value::Text("old".into()), ""))).unwrap();
+    rows(m, "prop", "wall", id)
+}
+
+/// A step that deletes an element and makes it again on its id leaves its note, as one operation does.
+#[test]
+fn an_element_made_again_in_the_same_step_keeps_its_note() {
+    for way in ["step", "atomic", "compound", "step in a step"] {
+        let mut c = cx();
+        let s = wall_at(&c, 30.0);
+        let id = c.m.add_wall(&s).unwrap();
+        let had = note(&mut c.m, id);
+        assert_eq!(had.len(), 1);
+        let again = |m: &mut Model| -> R {
+            m.delete_wall(id)?;
+            m.add_wall(&s)
+        };
+        let new = match way {
+            "step" => c.m.step(again).unwrap().0,
+            "atomic" => c.m.atomic("wall_test", again).unwrap(),
+            "compound" => c.m.compound("wall_test", again).unwrap(),
+            _ => c.m.step(|m| m.step(again).map(|x| x.0)).unwrap().0,
+        };
+        assert_eq!(new, id, "{way}: setup: the id is given out again");
+        assert_eq!(rows(&c.m, "prop", "wall", id), had, "{way}");
+        c.m.undo().unwrap();
+        assert_eq!(rows(&c.m, "prop", "wall", id), had, "{way}: undo");
+    }
+}
+
+/// A step that only deletes takes the note along, and one undo brings both back.
+#[test]
+fn a_step_that_deletes_takes_the_note_and_undo_brings_it_back() {
+    for way in ["step", "atomic", "compound"] {
+        let mut c = cx();
+        let s = wall_at(&c, 30.0);
+        let id = c.m.add_wall(&s).unwrap();
+        let had = note(&mut c.m, id);
+        let gone = |m: &mut Model| -> Result<(), Error> {
+            m.delete_wall(id)?;
+            m.add_level("L9", 30.0)?;
+            Ok(())
+        };
+        match way {
+            "step" => c.m.step(gone).map(|_| ()).unwrap(),
+            "atomic" => c.m.atomic("wall_test", gone).unwrap(),
+            _ => c.m.compound("wall_test", gone).unwrap(),
+        }
+        assert!(rows(&c.m, "prop", "wall", id).is_empty(), "{way}");
+        c.m.undo().unwrap();
+        assert!(alive(&c.m, "wall", id), "{way}");
+        assert_eq!(rows(&c.m, "prop", "wall", id), had, "{way}: undo");
+    }
 }
