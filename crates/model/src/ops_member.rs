@@ -471,24 +471,24 @@ mod tests {
             let ops = lattice(levels);
             let n = ops.len();
             let mut ticks = vec![];
-            crate::perf::enable(true);
-            crate::perf::take();
-            let (r, cpu) = crate::perf::cpu_of(|| {
-                m.apply_envelope_with(&env(ops), &mut |d, t| ticks.push((d, t))).unwrap()
+            let ((r, phases), cpu) = crate::perf::cpu_of(|| {
+                crate::perf::scoped(|| {
+                    m.apply_envelope_with(&env(ops), &mut |d, t| ticks.push((d, t))).unwrap()
+                })
             });
             ms.push(cpu);
-            let regens: u64 = crate::perf::take()
+            let regens: u64 = phases
                 .iter()
                 .filter(|p| p.name == "regen.full" || p.name == "regen.partial")
                 .map(|p| p.calls)
                 .sum();
-            crate::perf::enable(false);
             // thread CPU time does not see geom's par_map workers (walls, slabs, views): no such
             // element may be in this load, or a quadratic there would pass unseen
             for t in ["wall", "opening", "slab", "roof", "room"] {
                 assert_eq!(count(&m, t), 0, "{t} rows reach worker threads the CPU clock cannot see");
             }
             assert_eq!(r.created.len(), n);
+            assert!(regens >= 1, "no recompute was recorded");
             assert!(regens < (n / 10) as u64, "{regens} recomputes for {n} members");
             assert_eq!(ticks.last(), Some(&(n, n)));
             assert!(ticks.len() >= 10 && ticks.windows(2).all(|w| w[0].0 < w[1].0), "{ticks:?}");
@@ -497,5 +497,53 @@ mod tests {
             assert_eq!(count(&m, "brace") + count(&m, "beam"), 0, "one undo step");
         }
         assert!(within_linear(&ms), "2x members took {:.0} vs {:.0} cpu units (limit 2.5x)", ms[1], ms[0]);
+    }
+
+    #[test]
+    fn the_recompute_count_ignores_work_on_other_threads() {
+        // other tests recompute while this one measures: only its own thread counts
+        use std::sync::mpsc::channel;
+        const ROUNDS: usize = 80;
+        let _g = crate::perf::test_lock();
+        crate::perf::enable(true);
+        crate::perf::take();
+        let n = lattice(4).len();
+        let own = std::thread::scope(|s| {
+            // made inside the scope: they drop when its body ends or unwinds, before the join
+            let (go_tx, go_rx) = channel::<()>();
+            let (done_tx, done_rx) = channel::<()>();
+            s.spawn(move || {
+                let mut m = Model::open(":memory:").unwrap();
+                m.add_level("L1", 0.0).unwrap();
+                // a closed channel ends it, so a panic on the main side cannot hang the scope
+                while go_rx.recv().is_ok() {
+                    for _ in 0..ROUNDS {
+                        m.apply_envelope_with(&env(lattice(1)), &mut |_, _| {}).unwrap();
+                        m.undo().unwrap();
+                    }
+                    if done_tx.send(()).is_err() {
+                        break;
+                    }
+                }
+            });
+            let mut m = Model::open(":memory:").unwrap();
+            m.add_level("L1", 0.0).unwrap();
+            crate::perf::scoped(|| {
+                go_tx.send(()).unwrap();
+                m.apply_envelope_with(&env(lattice(4)), &mut |_, _| {}).unwrap();
+                done_rx.recv().expect("the other thread panicked");
+            })
+            .1
+        });
+        let global = crate::perf::take();
+        crate::perf::enable(false);
+        let regen = |v: &[crate::perf::Phase]| -> u64 {
+            v.iter().filter(|p| p.name == "regen.full" || p.name == "regen.partial").map(|p| p.calls).sum()
+        };
+        let (own, all) = (regen(&own), regen(&global));
+        assert!(own >= 1, "no recompute was recorded on the measuring thread");
+        // without the scope this sum is what the count would read
+        assert!(all >= own + (n / 10) as u64, "the other thread added too little: {all} vs {own}");
+        assert!(own < (n / 10) as u64, "{own} recomputes for {n} members");
     }
 }

@@ -2,14 +2,22 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Phase timings for benches and timing tests: off until [`enable`], then every [`span`] adds
 //! its wall time and one call to its phase, process-wide; [`take`] reads and clears them.
-//! Off, a span costs one atomic load.
+//! [`scoped`] records only the calling thread's own spans, whatever other threads or the
+//! process-wide switch do. Off, a span costs one atomic load.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use web_time::Instant;
 
 static ON: AtomicBool = AtomicBool::new(false);
 static ACC: Mutex<Vec<Phase>> = Mutex::new(Vec::new());
+/// Threads inside [`scoped`]; keeps the thread-local lookup off the hot path when zero.
+static SCOPES: AtomicUsize = AtomicUsize::new(0);
+
+thread_local! {
+    static OWN: RefCell<Option<Vec<Phase>>> = const { RefCell::new(None) };
+}
 
 /// One phase: name, total wall time in milliseconds, number of spans.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,29 +34,68 @@ pub fn enable(on: bool) {
 
 /// Times the enclosing scope as phase `name` when recording is on.
 #[must_use = "the span measures until it is dropped"]
-pub struct Span(Option<(&'static str, Instant)>);
+pub struct Span(Option<(&'static str, Instant, bool)>);
 
 pub fn span(name: &'static str) -> Span {
-    Span(ON.load(Ordering::Relaxed).then(|| (name, Instant::now())))
+    let global = ON.load(Ordering::Relaxed);
+    let own = SCOPES.load(Ordering::Relaxed) > 0 && OWN.with(|o| o.borrow().is_some());
+    Span((global || own).then(|| (name, Instant::now(), global)))
+}
+
+fn add(acc: &mut Vec<Phase>, name: &'static str, ms: f64) {
+    match acc.iter_mut().find(|p| p.name == name) {
+        Some(p) => {
+            p.ms += ms;
+            p.calls += 1;
+        }
+        None => acc.push(Phase { name, ms, calls: 1 }),
+    }
 }
 
 impl Drop for Span {
     fn drop(&mut self) {
-        let Some((name, t)) = self.0.take() else {
+        let Some((name, t, global)) = self.0.take() else {
             return;
         };
         let ms = t.elapsed().as_secs_f64() * 1000.0;
-        let Ok(mut acc) = ACC.lock() else {
-            return;
-        };
-        match acc.iter_mut().find(|p| p.name == name) {
-            Some(p) => {
-                p.ms += ms;
-                p.calls += 1;
+        if SCOPES.load(Ordering::Relaxed) > 0 {
+            OWN.with(|o| o.borrow_mut().as_mut().map(|v| add(v, name, ms)));
+        }
+        if global {
+            if let Ok(mut acc) = ACC.lock() {
+                add(&mut acc, name, ms);
             }
-            None => acc.push(Phase { name, ms, calls: 1 }),
         }
     }
+}
+
+/// Runs `f` and returns what it recorded on this thread only: spans of other threads, and the
+/// process-wide switch, do not matter. The process-wide totals are fed as before. Scopes nest:
+/// what an inner one recorded is also added to the outer one.
+pub fn scoped<R>(f: impl FnOnce() -> R) -> (R, Vec<Phase>) {
+    struct Guard(Option<Vec<Phase>>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            OWN.with(|o| *o.borrow_mut() = self.0.take());
+            SCOPES.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+    SCOPES.fetch_add(1, Ordering::Relaxed);
+    let mut _g = Guard(OWN.with(|o| o.borrow_mut().replace(Vec::new())));
+    let r = f();
+    let got = OWN.with(|o| o.borrow_mut().replace(Vec::new())).unwrap_or_default();
+    if let Some(outer) = _g.0.as_mut() {
+        for p in &got {
+            match outer.iter_mut().find(|q| q.name == p.name) {
+                Some(q) => {
+                    q.ms += p.ms;
+                    q.calls += p.calls;
+                }
+                None => outer.push(p.clone()),
+            }
+        }
+    }
+    (r, got)
 }
 
 /// The phases recorded since the last call, in first-seen order; clears them.
@@ -134,6 +181,42 @@ mod tests {
         let on = got.iter().find(|p| p.name == "perf.test.on").unwrap();
         assert_eq!(on.calls, 2);
         assert!(on.ms >= 0.0);
+    }
+
+    #[test]
+    fn a_scope_sees_only_its_own_threads_spans() {
+        use std::sync::mpsc::channel;
+        let _g = test_lock();
+        take();
+        enable(true);
+        let (_, got) = std::thread::scope(|s| {
+            // made inside the scope: they drop when its body ends or unwinds, before the join
+            let (go_tx, go_rx) = channel::<()>();
+            let (done_tx, done_rx) = channel::<()>();
+            s.spawn(move || {
+                while go_rx.recv().is_ok() {
+                    for _ in 0..50 {
+                        drop(span("perf.test.other"));
+                    }
+                    if done_tx.send(()).is_err() {
+                        break;
+                    }
+                }
+            });
+            scoped(|| {
+                drop(span("perf.test.own"));
+                go_tx.send(()).unwrap();
+                done_rx.recv().expect("the other thread panicked");
+                let (_, inner) = scoped(|| drop(span("perf.test.own")));
+                assert_eq!(inner.len(), 1);
+            })
+        });
+        enable(false);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!((got[0].name, got[0].calls), ("perf.test.own", 2));
+        let all = take();
+        assert_eq!(all.iter().find(|p| p.name == "perf.test.other").map(|p| p.calls), Some(50));
+        assert_eq!(all.iter().find(|p| p.name == "perf.test.own").map(|p| p.calls), Some(2));
     }
 
     #[test]
