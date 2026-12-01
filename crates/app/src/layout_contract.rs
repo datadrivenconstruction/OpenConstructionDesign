@@ -641,6 +641,19 @@ pub(crate) fn assert_contract(tag: &str, p: &Probe, strict: bool) {
     assert!(bad.is_empty(), "{tag}: {}", bad.join("; "));
 }
 
+/// Every app of a test process keeps its settings in a folder of the process: the first drawn frame writes
+/// `update.txt`, and a command may write prefs. Nothing reads or writes the user's folder.
+pub(crate) fn own_folder() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let dir = std::env::temp_dir().join(format!("ddc_layout_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("APPDATA", &dir);
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+    });
+}
+
 pub(crate) fn app_in(lang: Lang) -> EditorApp {
     // the project's default names in the language under test, not the one this thread had
     let ed = Editor::new_in_memory_in(lang).unwrap();
