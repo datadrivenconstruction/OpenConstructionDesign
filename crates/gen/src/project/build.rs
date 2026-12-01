@@ -651,14 +651,15 @@ fn inner_piece(r: &RoomReq, u0: Mm, u1: Mm, him: Mm) -> Piece {
 /// Segments: 0 south-left, 1 north-left, 2 south-right, 3 north-right. A narrow plan has
 /// its stair in the middle strip and only the two full-width segments 0 and 1.
 /// A deep plan has its halls in segment 1, the whole bay, and the rest south.
-fn assign(units: &[Unit], plan: PlanKind) -> ([Vec<usize>; 4], [Mm; 4]) {
+fn assign(units: &[Unit], plan: PlanKind, split: bool) -> ([Vec<usize>; 4], [Mm; 4]) {
     let mut order: Vec<usize> = (0..units.len()).collect();
     order.sort_by_key(|&i| (std::cmp::Reverse(units[i].len), i));
     let mut segs: [Vec<usize>; 4] = Default::default();
     let mut load = [0; 4];
     // wet strips start at the core, in brief order, on every floor: south-right of a core
     // plan, south from the stair end of a narrow one
-    let wet_seg = if plan == PlanKind::Narrow { 0 } else { 2 };
+    // with room for half-level flights beside the core the strips start at the west end instead
+    let wet_seg = if split || plan == PlanKind::Narrow { 0 } else { 2 };
     for i in (0..units.len()).filter(|&i| units[i].wet) {
         load[wet_seg] += units[i].len;
         segs[wet_seg].push(i);
@@ -672,10 +673,14 @@ fn assign(units: &[Unit], plan: PlanKind) -> ([Vec<usize>; 4], [Mm; 4]) {
         PlanKind::Narrow => &[0, 1],
         PlanKind::Deep => &[0, 2],
     };
-    for i in order
-        .into_iter()
-        .filter(|&i| !units[i].wet && !units[i].hall)
-    {
+    let dry: Vec<usize> = order.into_iter().filter(|&i| !units[i].wet && !units[i].hall).collect();
+    // the longest room of each segment stands beside the core, where the flights go
+    let beside: Vec<(usize, usize)> = if split { dry.iter().copied().zip([2, 3, 0, 1]).collect() } else { vec![] };
+    for &(i, s) in &beside {
+        load[s] += units[i].len;
+        segs[s].push(i);
+    }
+    for &i in &dry[beside.len()..] {
         let mut best = (Mm::MAX, Mm::MAX, 0);
         for &s in allowed {
             let mut l = load;
@@ -691,6 +696,11 @@ fn assign(units: &[Unit], plan: PlanKind) -> ([Vec<usize>; 4], [Mm; 4]) {
         }
         let s = best.2;
         load[s] += units[i].len;
+        segs[s].push(i);
+    }
+    // a west segment ends at the core: its room beside the core comes last
+    for &(i, s) in beside.iter().filter(|b| b.1 < 2) {
+        segs[s].retain(|&j| j != i);
         segs[s].push(i);
     }
     (segs, load)
@@ -866,7 +876,7 @@ fn programs(spec: &ProjectSpec, d: Mm, plan: PlanKind, dn: Mm, room: Mm) -> Resu
     Ok(lists
         .into_iter()
         .map(|units| {
-            let (segs, load) = assign(&units, plan);
+            let (segs, load) = assign(&units, plan, spec.site.split_plan && plan == PlanKind::Core);
             Program { units, segs, load }
         })
         .collect())
@@ -1018,8 +1028,16 @@ fn floor_cells(spec: &ProjectSpec, f: &Frame, p: &Program, next_apt: &mut u32) -
         let used: Mm = list.iter().map(|&i| p.units[i].len).sum();
         let extra = spread(spec, &p.units, list, len - used);
         let mut x = x_start;
-        for (&i, &e) in list.iter().zip(&extra) {
+        let free = len - used - extra.iter().sum::<Mm>();
+        let west = spec.site.split_plan && f.strip.is_none() && f.bay.is_none() && s < 2;
+        let wets = list.iter().take_while(|&&i| p.units[i].wet).count();
+        for (j, (&i, &e)) in list.iter().zip(&extra).enumerate() {
             let u = &p.units[i];
+            // the spare room keeps off the core when the flights stand beside it
+            if west && free > 0 && j == wets {
+                fill_spare(spec, &mut cells, (x, x + free), north, f);
+                x += free;
+            }
             let owner = if u.apartment {
                 *next_apt += 1;
                 PRole::Apartment(*next_apt)
@@ -1632,7 +1650,44 @@ fn bar_or_free(spec: &ProjectSpec) -> Result<GProject, GenError> {
     }
 }
 
+/// Whether a project that asked for split levels and kept one may be drawn again with room for
+/// the half-level flights: band plans of rooms alone, with no pipes or cables and no basement.
+fn may_replan(spec: &ProjectSpec, p: &GProject) -> bool {
+    let (d, sv, s) = (&spec.design, &spec.services, &spec.site);
+    p.site.terrain
+        && p.site.split.is_none()
+        && s.lock_split.unwrap_or(p.site.slope > s.split_slope)
+        && !spec.traits.flats
+        && spec.pins.is_none()
+        && spec.plate.is_none()
+        && spec.hall_depth.is_none()
+        && spec.basements == 0
+        && d.step_at(spec.floors).is_none()
+        && d.curve == 0.0
+        && d.curve_north == 0.0
+        && p.podium.is_none()
+        && !(sv.electrical || sv.water || sv.appliances)
+}
+
 fn build_ruled(spec: &ProjectSpec) -> Result<GProject, GenError> {
+    let mut p = sited(spec)?;
+    if may_replan(spec, &p) {
+        let mut s = spec.clone();
+        s.site.split_plan = true;
+        if let Ok(mut q) = sited(&s) {
+            if let Some(sp) = &mut q.site.split {
+                (sp.plinth_cut, sp.plinth_fill) = (p.site.cut, p.site.fill);
+                p = q;
+            } else {
+                p.site.split_why = q.site.split_why;
+            }
+        }
+    }
+    finished(spec, p)
+}
+
+/// The project drawn and placed on its site, at the brief's origin.
+fn sited(spec: &ProjectSpec) -> Result<GProject, GenError> {
     let mut base = spec.clone();
     base.origin = (0.0, 0.0);
     // the plan is drawn plain and the design applied after, but the structure is the plan's
@@ -1644,7 +1699,8 @@ fn build_ruled(spec: &ProjectSpec) -> Result<GProject, GenError> {
     } else if spec.plate.is_some() {
         super::plate::build(&base)?
     } else if d.massing == super::Massing::Bar && d.step_at(spec.floors).is_none() {
-        bar_or_free(&base)?
+        // the free plan leaves no room for the flights
+        if spec.site.split_plan { build_bar(&base)? } else { bar_or_free(&base)? }
     } else {
         super::massing::compose(spec, &base)?
     };
@@ -1659,6 +1715,11 @@ fn build_ruled(spec: &ProjectSpec) -> Result<GProject, GenError> {
     super::fire::protect_stairs(spec, &mut p);
     super::typology::apply(spec, &mut p);
     super::site::apply(spec, &mut p)?;
+    Ok(p)
+}
+
+/// The rest of the build on the placed project: the origin, the shell and the services.
+fn finished(spec: &ProjectSpec, mut p: GProject) -> Result<GProject, GenError> {
     if spec.origin != (0.0, 0.0) {
         let o = spec.origin;
         p.site.shift(o);
@@ -1959,6 +2020,41 @@ fn build_plan(spec: &ProjectSpec, plan: PlanKind, vent: bool, ends: usize) -> Re
     Ok(p)
 }
 
+/// The corridor doors of the rooms beside the core move to their far ends where a half-level
+/// flight at the core's line would stand in front of them.
+fn doors_off_core(spec: &ProjectSpec, f: &Frame, cells: &[Cell], l: &mut GLayout) {
+    let flight = GStair { shape: Shape::Straight, height: l.height * 0.5, ..stair_def(spec, 0.0) };
+    let Ok(lay) = flight.def().layout() else { return };
+    let reach = lay.tread * lay.risers.saturating_sub(1) as f64 + crate::WallRole::Corridor.thickness();
+    let edge = rule("facade.edge_clear");
+    for c in cells.iter().filter(|c| c.x1 == f.k0 || c.x0 == f.k1) {
+        let y = if c.y1 == f.ds {
+            m(f.ds)
+        } else if c.y0 == f.ds + f.c {
+            m(f.ds + f.c)
+        } else {
+            continue;
+        };
+        let (x0, x1) = (m(c.x0), m(c.x1));
+        for o in l.openings.iter_mut().filter(|o| o.door) {
+            let w = &l.walls[o.wall];
+            if (w.a.1 - y).abs() > 1e-6 || (w.b.1 - y).abs() > 1e-6 || w.b.0 <= w.a.0 {
+                continue;
+            }
+            let at = w.a.0 + o.along;
+            if at < x0 - 1e-6 || at + o.width > x1 + 1e-6 {
+                continue;
+            }
+            let west = c.x1 == f.k0;
+            let near = if west { x1 - (at + o.width) } else { at - x0 };
+            if near <= reach {
+                let to = if west { x0 + edge } else { x1 - edge - o.width };
+                o.along = to - w.a.0;
+            }
+        }
+    }
+}
+
 /// Storey `k`: walls and openings from the tiling, the slab with the stair hole above the
 /// ground, the flight up (from the top too when it runs on to the roof), the shaft, and the grid on the ground floor.
 fn storey(
@@ -1977,6 +2073,9 @@ fn storey(
     let mut l = t.layout;
     l.height = h;
     l.slab = crate::layout::rect(0.0, 0.0, m(f.w), m(f.d));
+    if spec.site.split_plan {
+        doors_off_core(spec, f, cells, &mut l);
+    }
     let xs: Vec<f64> = cuts.iter().map(|&x| m(x)).collect();
     super::fire::fire_walls(spec, &mut l, &xs, (m(f.ds), m(f.ds + f.c)));
     super::fire::open_exits(spec, &mut l, &t.rooms, k);
