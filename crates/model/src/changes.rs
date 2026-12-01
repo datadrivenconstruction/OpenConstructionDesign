@@ -36,6 +36,8 @@ pub(crate) struct Tracker {
     /// Tables written / deleted from in the open transaction (for gating per-op passes).
     tx_tables: HashSet<Arc<str>>,
     tx_deleted: HashSet<Arc<str>>,
+    /// Rows deleted in the open transaction, see [`take_gone`].
+    tx_gone: Vec<RowKey>,
     /// `[start, end)` of the commits that wrote an undo step (an `op` row), oldest first.
     steps: Vec<(u64, u64)>,
     /// Numbers of another tracker (another session of the file) mean nothing here.
@@ -121,6 +123,7 @@ impl Tracker {
         self.tx_tables.insert(t.clone());
         if deleted {
             self.tx_deleted.insert(t.clone());
+            self.tx_gone.push((t.clone(), rowid));
         }
         self.pending.push((t, rowid));
     }
@@ -134,6 +137,7 @@ impl Tracker {
         });
         self.tx_tables.clear();
         self.tx_deleted.clear();
+        self.tx_gone.clear();
         let start = self.head();
         let step = pending.iter().any(|(t, _)| &**t == "op");
         let mut seen: HashSet<&Arc<str>> = HashSet::new();
@@ -170,6 +174,7 @@ impl Tracker {
         self.pending.clear();
         self.tx_tables.clear();
         self.tx_deleted.clear();
+        self.tx_gone.clear();
     }
     fn push(&mut self, t: Arc<str>, rowid: i64) {
         if self.log.len() >= WINDOW {
@@ -396,6 +401,14 @@ pub(crate) fn quiet_since(
 }
 
 /// Same as `Model::tx_touch`, usable while the transaction borrows the connection.
+/// A row: its table and rowid.
+pub(crate) type RowKey = (Arc<str>, i64);
+
+/// Rows deleted in the open transaction since the last call (a row can be there again).
+pub(crate) fn take_gone(t: &Mutex<Tracker>) -> Vec<RowKey> {
+    t.lock().map_or_else(|_| vec![], |mut t| std::mem::take(&mut t.tx_gone))
+}
+
 pub(crate) fn touch_of(t: &Mutex<Tracker>) -> Touch {
     t.lock().map_or_else(
         |_| Touch::default(),

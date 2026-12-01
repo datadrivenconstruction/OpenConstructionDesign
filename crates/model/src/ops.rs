@@ -492,9 +492,12 @@ impl Model {
         } else {
             inv
         };
+        // what is kept beside a deleted row by its id goes with it
+        let gone = crate::changes::take_gone(&self.tracker);
         // locks of deleted rows go with them (a reused rowid starts unlocked)
         let inv = if t.any_deleted() {
             pass_ran();
+            let inv = crate::leftover::prune(&tx, &gone)?.then(inv);
             inv.then(crate::groups::prune_locks(&tx)?)
         } else {
             inv
