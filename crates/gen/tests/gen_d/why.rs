@@ -92,7 +92,7 @@ fn the_critic_answers_with_rules() {
 #[test]
 fn the_critic_keeps_the_persons_choices() {
     use ddc_gen::project::critique::LoopCfg;
-    let spec = json!({"typology": "office", "floors": 3, "design": {"facade": "punched"},
+    let spec = json!({"typology": "office", "floors": 3,
                       "rules": {"site.canopy": false, "layout.refine_rounds": 0}});
     let c = RuleCritic.critique(&spec, &json!({}), &[]).unwrap();
     let ids: Vec<&str> = c.rules.iter().map(|f| f.rule.as_str()).collect();
