@@ -455,25 +455,27 @@ fn cat_index(id: &str) -> usize {
     catalogue().iter().position(|c| c.id == id).unwrap_or(usize::MAX)
 }
 
-/// Marks: `D01`, `W01`, ... one per distinct type in catalogue order and size, so the same
-/// project always gets the same marks whatever storey is read first.
+/// Marks: `D01`, `W01`, ... one per distinct type. Doors count over the project in catalogue
+/// order and size; windows storey by storey from the ground up, each storey its new types in
+/// that order, so a storey never renumbers the windows of the ones under it.
 fn number(p: &mut GProject) {
-    let mut keys: BTreeMap<(usize, i64, i64, i64), String> = BTreeMap::new();
-    let all = |p: &GProject| -> Vec<(usize, i64, i64, i64)> {
-        p.blocks()
-            .flat_map(|(_, st)| st.layout.openings.iter())
-            .filter_map(|o| o.ty.as_ref().map(|t| key(cat_index(&t.catalogue), o)))
-            .collect()
+    let types = |st: &PStorey| -> std::collections::BTreeSet<(usize, i64, i64, i64)> {
+        st.layout.openings.iter().filter_map(|o| o.ty.as_ref().map(|t| key(cat_index(&t.catalogue), o))).collect()
     };
-    for k in all(p) {
-        keys.insert(k, String::new());
+    let door = |k: &(usize, i64, i64, i64)| catalogue().get(k.0).is_none_or(|c| c.door);
+    let mut keys: BTreeMap<(usize, i64, i64, i64), String> = BTreeMap::new();
+    let doors: std::collections::BTreeSet<_> = p.blocks().flat_map(|(_, st)| types(st)).filter(door).collect();
+    for (n, k) in doors.into_iter().enumerate() {
+        keys.insert(k, format!("D{:02}", n + 1));
     }
-    let (mut doors, mut windows) = (0, 0);
-    for (k, mark) in keys.iter_mut() {
-        let door = catalogue().get(k.0).is_none_or(|c| c.door);
-        let n = if door { &mut doors } else { &mut windows };
-        *n += 1;
-        *mark = format!("{}{:02}", if door { 'D' } else { 'W' }, n);
+    let mut windows = 0;
+    for (_, st) in p.blocks() {
+        for k in types(st).into_iter().filter(|k| !door(k)) {
+            keys.entry(k).or_insert_with(|| {
+                windows += 1;
+                format!("W{windows:02}")
+            });
+        }
     }
     for st in p.storeys.iter_mut().chain(p.basements.iter_mut()) {
         for o in &mut st.layout.openings {
