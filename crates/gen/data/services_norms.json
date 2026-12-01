@@ -70,6 +70,8 @@
     "k_doc": "EN 12056-2 table 3: dwellings and offices 0.5, hotels and restaurants 0.7, public toilets 1.0",
     "branch_dn": {"Washbasin": 50, "Shower Tray": 50, "Bathtub": 50, "Washing Machine": 50, "WC": 100, "Urinal": 50, "Sink": 50, "Dishwasher": 50},
     "branch_doc": "DIN 1986-100 / EN 12056-2 branch pipes: washbasin DN 40, bath, shower, sink, dishwasher and washing machine DN 50, WC DN 80 to 100; never below the connector size, so DN 50 and DN 100 here",
+    "branch_len": {"dn": 90, "below": 4.0, "from": 10.0},
+    "branch_len_doc": "DIN 1986-100: longest unvented connection pipe 4 m below DN 90, 10 m from DN 90 (WC)",
     "slope": {"50": 3.0, "100": 2.0},
     "slope_doc": "SP 30.13330.2020 17.3: gradient 0.03 for DN 50, 0.02 for DN 100",
     "vent_above_roof": 0.2,

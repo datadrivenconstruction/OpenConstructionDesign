@@ -208,6 +208,11 @@ impl Norms {
             .unwrap_or(&rows[0])
             .1
     }
+    /// Longest unvented connection pipe of this DN, m.
+    pub fn branch_len(&self, dn: u32) -> f64 {
+        let wide = f64::from(dn) >= self.f(&["drain", "branch_len", "dn"]);
+        self.f(&["drain", "branch_len", if wide { "from" } else { "below" }])
+    }
     pub fn k(&self, use_: &str) -> f64 {
         self.f(&["drain", "k", use_])
     }

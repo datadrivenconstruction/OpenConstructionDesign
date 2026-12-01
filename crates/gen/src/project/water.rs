@@ -531,12 +531,15 @@ type Drains = (Vec<GRun>, f64, Vec<(usize, &'static str)>, f64, bool);
 
 fn drains(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[usize], cl: &Cluster) -> Option<Drains> {
     // a wall waste drops behind its connector; deeper in the wall when that one meets the chases
-    [rule("services.water.waste_off"), rule("services.water.waste_deep")]
-        .into_iter()
-        .find_map(|off| drains_at(space, p, k, room, fx, cl, off))
+    // and first with every connection pipe within its length, then with what there is
+    [true, false].into_iter().find_map(|short| {
+        [rule("services.water.waste_off"), rule("services.water.waste_deep")]
+            .into_iter()
+            .find_map(|off| drains_at(space, p, k, room, fx, cl, off, short))
+    })
 }
 
-fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[usize], cl: &Cluster, waste_off: f64) -> Option<Drains> {
+fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[usize], cl: &Cluster, waste_off: f64, short: bool) -> Option<Drains> {
     let st = &p.storeys[k];
     let e = st.elevation;
     let n = norms();
@@ -769,6 +772,13 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
                 pts.push(v3(join.0, join.1, zj));
                 runs.push(svc::pipe_run(SvcSys::Sanitary, k, pvc, f.dn, pts));
                 links.push((f.fx, f.c.name));
+            }
+            let within = |q: &(usize, (f64, f64), f64), r: &GRun| {
+                let len: f64 = r.points.windows(2).map(|w| ((w[1].0 - w[0].0).powi(2) + (w[1].1 - w[0].1).powi(2) + (w[1].2 - w[0].2).powi(2)).sqrt()).sum();
+                len <= n.branch_len(feet[q.0].dn)
+            };
+            if short && !plan.iter().zip(&runs[1..]).all(|(q, r)| within(q, r)) {
+                continue;
             }
             if space.try_add(&runs, gap) {
                 let du: f64 = feet.iter().map(|f| f.du).sum();
