@@ -643,7 +643,7 @@ fn skip(cx: &mut CompileCx<'_>, table: &str, id: i64, why: &str) {
 
 fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(), PlanError> {
     let id = r.id;
-    eprintln!("TRACEDEL {} {} {}", r.table, id, std::backtrace::Backtrace::force_capture().to_string().lines().filter(|l| l.contains("project_plan::sync") || l.contains("project_plan::delete_gone")).take(2).collect::<Vec<_>>().join(" | "));
+    eprintln!("TRACEDEL {} {}", r.table, id);
     let step = match r.table.as_str() {
         "wall" => ModelStep::Edits(vec![Edit::Delete { table: "wall", id }]),
         "opening" => ModelStep::Edits(vec![Edit::Delete {
@@ -909,6 +909,7 @@ fn delete_gone(
         .collect();
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
     gone.sort_by_key(|g| order(&g.1.table));
+    eprintln!("TRACEGONE {:?}", gone.iter().map(|g| (g.0, g.1.table.as_str())).collect::<Vec<_>>());
     for (rel, r) in gone {
         match row_hash(&cx.ed.model, &r.table, r.id)? {
             None => {}
@@ -1805,6 +1806,16 @@ fn sync_ducts(
         }
     }
     let old_comps: BTreeSet<i64> = sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
+    let systems: Vec<(String, SystemKind)> = std::iter::once(&h.names)
+        .chain(&h.nets)
+        .enumerate()
+        // with a dedicated unit the general extract is the return air, the dedicated one is exhausted
+        .flat_map(|(i, n)| {
+            let out = if i == 0 && !h.nets.is_empty() { SystemKind::ReturnAir } else { SystemKind::ExhaustAir };
+            [(n.0.clone(), SystemKind::SupplyAir), (n.1.clone(), out)]
+        })
+        .collect();
+    runs_in_place(cx, out, sy, &mut gone, &mut open, &runs, &keys, &systems)?;
     for (rel, r) in gone {
         match row_hash(&cx.ed.model, &r.table, r.id)? {
             None => {}
@@ -1823,15 +1834,7 @@ fn sync_ducts(
     // components that stood before keep the links they have
     links.retain(|l| !old_comps.contains(&l.0));
     let build = MepBuild {
-        systems: std::iter::once(&h.names)
-            .chain(&h.nets)
-            .enumerate()
-            // with a dedicated unit the general extract is the return air, the dedicated one is exhausted
-            .flat_map(|(i, n)| {
-                let out = if i == 0 && !h.nets.is_empty() { SystemKind::ReturnAir } else { SystemKind::ExhaustAir };
-                [(n.0.clone(), SystemKind::SupplyAir), (n.1.clone(), out)]
-            })
-            .collect(),
+        systems,
         runs: new_runs.iter().map(|&i| runs[i].clone()).collect(),
         links,
         ..MepBuild::default()
@@ -2107,6 +2110,7 @@ fn sync_mep(
             None => gone.push((rel, r)),
         }
     }
+    runs_in_place(cx, out, sy, &mut gone, &mut open_runs, &build.runs, &run_keys, &build.systems)?;
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
     gone.sort_by_key(|g| order(&g.1.table));
     for (rel, r) in gone {
@@ -2170,6 +2174,72 @@ fn sync_mep(
             sy.fresh.insert(rel);
         }
     }
+    Ok(())
+}
+
+/// Stored runs a revision changed take the planned path of a run of their own system in place,
+/// so the network keeps its ids: only a run with no stored counterpart is built, only a stored
+/// run with no planned one is deleted.
+#[allow(clippy::too_many_arguments)]
+fn runs_in_place(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    sy: &mut Sync,
+    gone: &mut Vec<(u32, Rec)>,
+    open: &mut [bool],
+    runs: &[(ddc_model::SysRef, ddc_model::RunSpec)],
+    keys: &[u64],
+    systems: &[(String, ddc_model::SystemKind)],
+) -> Result<(), PlanError> {
+    use ddc_model::SysRef;
+    let have = cx.ed.model.mep_systems()?;
+    let mut rest = vec![];
+    for (rel, r) in std::mem::take(gone) {
+        let untouched = row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row);
+        if r.table != "mep_run" || !untouched {
+            rest.push((rel, r));
+            continue;
+        }
+        let stored = cx.ed.model.mep_run(r.id)?;
+        let Some(sys) = have.iter().find(|s| s.id == stored.system) else {
+            rest.push((rel, r));
+            continue;
+        };
+        let of_sys = |i: usize| match runs[i].0 {
+            SysRef::Id(id) => id == sys.id,
+            SysRef::New(k) => systems.get(k).is_some_and(|(n, kind)| *n == sys.name && *kind == sys.kind),
+        };
+        let from = stored.points.first().copied().unwrap_or_default();
+        let dist = |i: usize| {
+            let p = runs[i].1.points.first().copied().unwrap_or_default();
+            let level = if runs[i].1.level == stored.level { 0.0 } else { 1e9 };
+            level + (p.0 - from.0).hypot(p.1 - from.1).hypot(p.2 - from.2)
+        };
+        let pick = (0..runs.len())
+            .filter(|&i| open[i] && of_sys(i) && runs[i].1.section.domain == stored.section.domain)
+            .min_by(|&a, &b| dist(a).total_cmp(&dist(b)));
+        let Some(i) = pick else {
+            eprintln!("TRACENOPAIR rel={rel} sys={} {:?} dom={:?} open={}", sys.name, sys.kind, stored.section.domain, open.iter().filter(|o| **o).count());
+            rest.push((rel, r));
+            continue;
+        };
+        open[i] = false;
+        let mut spec = runs[i].1.clone();
+        spec.system = sys.id;
+        spec.fit_bends();
+        push(cx, out, ModelStep::MepRun { id: r.id, spec })?;
+        cx.declared.insert(("mep_run".to_string(), r.id));
+        let rec = Rec {
+            table: r.table,
+            id: r.id,
+            intent: keys[i],
+            row: 0,
+        };
+        sy.recs.insert(rel, rec);
+        sy.fresh.insert(rel);
+    }
+    eprintln!("TRACEINPLACE left={} open={} systems={:?}", rest.len(), open.iter().filter(|o| **o).count(), systems);
+    *gone = rest;
     Ok(())
 }
 
