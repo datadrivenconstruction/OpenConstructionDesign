@@ -117,12 +117,22 @@ fn clear_of_site(c: &Core, pid: &str, p: &ddc_gen::project::GProject, input: &J)
     if bad.is_empty() {
         return Ok(());
     }
-    let free = block::extent(p).map_or(String::new(), |(lo, _)| {
-        let (ox, oy) = (input["origin"][0].as_f64().unwrap_or(0.0), input["origin"][1].as_f64().unwrap_or(0.0));
-        // rounded away from the others: a nearest tenth could fall short of the distance
-        let x = ((east + need - (lo.0 - ox)) * 10.0).ceil() / 10.0;
-        format!(", such as origin [{x:.1}, {oy:.1}] east of every project")
-    });
+    let free = block::extent(p)
+        .and_then(|(lo, _)| {
+            let (ox, oy) = (input["origin"][0].as_f64().unwrap_or(0.0), input["origin"][1].as_f64().unwrap_or(0.0));
+            // rounded away from the others: a nearest tenth could fall short of the distance
+            let x = ((east + need - (lo.0 - ox)) * 10.0).ceil() / 10.0;
+            let y = (oy * 10.0).round() / 10.0;
+            // built there: on the model's terrain the place changes the building and its distance
+            let mut moved = input.clone();
+            moved["origin"] = json!([x, y]);
+            let b = project_plan::build(&project_plan::with_model_terrain(&c.ed.model, &moved)).ok()?;
+            let clear = site_projects(c, &[pid]).iter().all(|(_, q)| {
+                block::clearance(&b.project, q, &input["rules"]).is_ok_and(|k| k.holds() && !k.overlaps())
+            });
+            clear.then(|| format!(", such as origin [{x:.1}, {y:.1}] east of every project"))
+        })
+        .unwrap_or_default();
     Err(format!(
         "{pid} is not drafted: {}. Give it an origin clear of the others{free}, or draft the buildings together with generate_block; rules.block.spacing and block.sun_ratio in the spec set the distance",
         bad.join("; ")
