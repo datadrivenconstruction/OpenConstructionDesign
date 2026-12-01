@@ -471,6 +471,34 @@ fn span(ring: &[P], c: &GCut, tol: f64) -> Option<(P, P)> {
     Some((lo, hi))
 }
 
+/// Least clear height over a flight, m.
+const HEADROOM: f64 = 2.0;
+
+/// Holes of the slab over block `k`.
+fn holes_above(p: &GProject, k: u32) -> Vec<Vec<P>> {
+    let layout = match slots::floor_of(k, p.basements.len()) {
+        Some(slots::Floor::Storey(i)) => p.storeys.get(i + 1),
+        Some(slots::Floor::Basement(0)) => p.storeys.first(),
+        Some(slots::Floor::Basement(b)) => p.basements.get(b - 1),
+        None => None,
+    };
+    layout.map(|s| s.layout.slab_holes.clone()).unwrap_or_default()
+}
+
+/// Whether a part of the flight, its foot at the origin and its head on the upper half-level,
+/// stands on the lower half-level under the slab above, which there is `drop` lower than on the
+/// upper, with less than `HEADROOM` clear and no hole in that slab. `above` is the storey height
+/// and the holes of the slab over it.
+fn under_slab(s: &GStair, c: &GCut, drop: f64, above: (f64, &[Vec<P>]), tol: f64) -> bool {
+    let Ok(lay) = s.def().layout() else { return false };
+    let run = lay.tread * lay.risers.saturating_sub(1) as f64;
+    (0..=8).any(|i| {
+        let t = i as f64 / 8.0;
+        let q = (s.origin.0 - c.low.0 * run * t, s.origin.1 - c.low.1 * run * t);
+        c.f(q) > tol && above.0 - drop * t < HEADROOM && !above.1.iter().any(|h| inside(q, h))
+    })
+}
+
 /// The half-level flight in a corridor or lobby on a cut, as wide as the room clear of its
 /// walls; with `aside`, the plan room (width, depth) a platform lift takes beside it, the
 /// flight narrowing to leave it and the platform standing on the lower floor at the step.
@@ -485,6 +513,7 @@ fn flight(
     drop: f64,
     tol: f64,
     aside: Option<(f64, f64)>,
+    above: (f64, &[Vec<P>]),
 ) -> Option<(GStair, Option<GFixture>)> {
     let (a, b) = span(room, c, tol)?;
     let len = (b.0 - a.0).hypot(b.1 - a.1);
@@ -564,7 +593,7 @@ fn flight(
             let st = make(origin);
             let Some(ring) = stair_ring(&st) else { continue };
             let apart = platform.as_ref().is_none_or(|f| !inside(f.at, &ring));
-            if within(&ring) && clear_of(&ring) && apart {
+            if within(&ring) && clear_of(&ring) && apart && !under_slab(&st, c, drop, above, tol) {
                 return Some((st, platform));
             }
         }
@@ -616,8 +645,9 @@ fn through(l: &GLayout, rooms: &[PRoom], i: usize, c: &GCut, tol: f64) -> Option
 /// door on each face) across it, a flight in each of those, a corridor wherever rooms meet
 /// the cut, no door, window, hole, shaft or stair on it.
 fn check_cut(spec: &ProjectSpec, p: &GProject, c: &GCut, drop: f64, tol: f64) -> Result<(), String> {
-    for (_, st) in p.blocks() {
+    for (k, st) in p.blocks() {
         let l = &st.layout;
+        let holes = holes_above(p, k);
         let car = |i: usize| st.rooms[i].kind == RoomKind::Lift && through(l, &st.rooms, i, c, tol).is_some();
         let mut joined = false;
         for (i, (gr, pr)) in l.rooms.iter().zip(&st.rooms).enumerate() {
@@ -627,7 +657,7 @@ fn check_cut(spec: &ProjectSpec, p: &GProject, c: &GCut, drop: f64, tol: f64) ->
             if !joins(pr.kind) {
                 return Err(format!("{}: room {} would stand on both half-levels", st.name, pr.number));
             }
-            flight(spec, l, &gr.polygon, c, drop, tol, None)
+            flight(spec, l, &gr.polygon, c, drop, tol, None, (st.height, &holes))
                 .ok_or_else(|| format!("{}: no room for a half-level flight clear of the doors in {}", st.name, pr.number))?;
             joined = true;
         }
@@ -798,13 +828,14 @@ fn layout_flights(spec: &ProjectSpec, p: &GProject, sp: &GSplit, aside: &[u32]) 
     let (mut flights, mut platforms) = (vec![], vec![]);
     for (k, st) in p.blocks() {
         let l = &st.layout;
+        let holes = holes_above(p, k);
         let want = aside.contains(&k);
         for c in &sp.cuts {
             for (i, (gr, pr)) in l.rooms.iter().zip(&st.rooms).enumerate() {
                 if !joins(pr.kind) || !c.crosses(&gr.polygon, sp.tol) {
                     continue;
                 }
-                let (f, pl) = flight(spec, l, &gr.polygon, c, sp.drop, sp.tol, want.then_some(room)).ok_or_else(|| {
+                let (f, pl) = flight(spec, l, &gr.polygon, c, sp.drop, sp.tol, want.then_some(room), (st.height, &holes)).ok_or_else(|| {
                     if want {
                         format!(
                             "site.platform_width: {} {}: no room for a {} m platform lift beside a flight of site.split_flight_min",
@@ -1182,6 +1213,10 @@ pub(in super::super) fn audit(spec: &ProjectSpec, p: &GProject, sp: &GSplit, fai
                     st.name, lay.riser, sp.drop
                 ));
             }
+            let holes = holes_above(p, k);
+            if sp.cuts.iter().any(|c| under_slab(s, c, sp.drop, (st.height, &holes), sp.tol)) {
+                fail.push(format!("site.split_slope: {}: a half-level flight stands under a slab with no opening", st.name));
+            }
             let ring = stair_ring(s).unwrap_or_default();
             let held = l.rooms.iter().zip(&st.rooms).any(|(gr, pr)| {
                 joins(pr.kind) && ring.iter().all(|q| inside(*q, &gr.polygon) || dist_ring(*q, &gr.polygon) <= sp.tol)
@@ -1198,5 +1233,25 @@ pub(in super::super) fn audit(spec: &ProjectSpec, p: &GProject, sp: &GSplit, fai
     let lost = barrier_free(p);
     if !lost.is_empty() {
         fail.push(format!("site.split_lift: no barrier-free way to an entrance from {}", lost.join(", ")));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn flight_at(x: f64) -> GStair {
+        GStair { origin: (x, 0.0), angle: std::f64::consts::PI, shape: Shape::Straight, width: 1.2, max_riser: 0.18, landing: 1.2, height: 1.5 }
+    }
+
+    #[test]
+    fn a_flight_under_the_lower_slab_needs_an_opening() {
+        let c = GCut { a: (0.0, -5.0), b: (0.0, 5.0), low: (1.0, 0.0), at: 0.0 };
+        let hole = vec![(-1.0, -2.0), (9.0, -2.0), (9.0, 2.0), (-1.0, 2.0)];
+        let foot_low = flight_at(4.0);
+        assert!(under_slab(&foot_low, &c, 1.5, (3.0, &[]), 1e-6), "the head under a slab 1.5 m over it");
+        assert!(!under_slab(&foot_low, &c, 1.5, (3.0, &[hole]), 1e-6), "a hole over it");
+        assert!(!under_slab(&foot_low, &c, 1.5, (4.0, &[]), 1e-6), "2.5 m clear");
+        assert!(!under_slab(&flight_at(0.0), &c, 1.5, (3.0, &[]), 1e-6), "the flight rises on the upper side");
     }
 }
