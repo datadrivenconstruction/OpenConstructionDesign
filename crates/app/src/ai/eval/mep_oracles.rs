@@ -71,6 +71,12 @@ fn is_equipment(c: &Comp, re: &regex::Regex, ports: &HashSet<i64>) -> bool {
     ports.contains(&c.id) || re.is_match(&c.family) || re.is_match(&c.category)
 }
 
+/// The system a run belongs to: its name when the model has one (paths A and B of one kind
+/// are two systems), else its kind.
+fn net<'a>(f: &'a Facts, r: &'a Run) -> &'a str {
+    f.run_net.get(&r.id).map_or(r.system.as_str(), |n| n.as_str())
+}
+
 /// Runs joined into parts: per system, the lists of run ids of every part, biggest first.
 pub fn parts(f: &Facts) -> BTreeMap<String, Vec<Vec<i64>>> {
     let runs = &f.runs;
@@ -80,7 +86,7 @@ pub fn parts(f: &Facts) -> BTreeMap<String, Vec<Vec<i64>>> {
     for (i, r) in runs.iter().enumerate() {
         for (_, p) in ends(r) {
             for j in ix.near(p, TOUCH) {
-                if j != i && runs[j].system == r.system {
+                if j != i && net(f, &runs[j]) == net(f, r) {
                     dsu.union(i, j);
                 }
             }
@@ -94,7 +100,7 @@ pub fn parts(f: &Facts) -> BTreeMap<String, Vec<Vec<i64>>> {
     let mut by: BTreeMap<String, BTreeMap<usize, Vec<i64>>> = BTreeMap::new();
     for (i, r) in runs.iter().enumerate() {
         let root = dsu.find(i);
-        by.entry(r.system.clone()).or_default().entry(root).or_default().push(r.id);
+        by.entry(net(f, r).to_string()).or_default().entry(root).or_default().push(r.id);
     }
     by.into_iter()
         .map(|(s, m)| {
@@ -213,8 +219,9 @@ impl Oracle for Mep {
                 }
                 if let Some(min) = num(p, "system_min") {
                     exp += &format!(", at least {min} system(s)");
-                    if (by.len() as f64) < min {
-                        bad.push(format!("{} system(s)", by.len()));
+                    let kinds = f.runs.iter().map(|r| r.system.as_str()).collect::<std::collections::BTreeSet<_>>().len();
+                    if (kinds as f64) < min {
+                        bad.push(format!("{kinds} system(s)"));
                     }
                 }
                 let mut shown = format!("{} system(s), {} run(s)", by.len(), f.runs.len());

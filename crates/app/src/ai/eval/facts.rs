@@ -176,6 +176,8 @@ pub struct Facts {
     pub slab_z: Vec<f64>,
     pub mtypes: HashMap<i64, (String, String, String)>,
     pub systems: Vec<String>,
+    /// Run id to the name of its system: paths A and B share a kind but are two systems.
+    pub run_net: HashMap<i64, String>,
     pub port_comps: HashSet<i64>,
     pub curved_walls: i64,
     /// Vault roofs: an extruded profile of four or more points that rises (an arch), not a flat or gable extrusion.
@@ -418,13 +420,13 @@ impl Facts {
             f.systems = rows(db, "SELECT kind FROM mep_system", |r| r.get::<_, String>(0))?;
         }
         if f.has("mep_run") {
-            let sys: HashMap<i64, String> = if f.has("mep_system") {
-                rows(db, "SELECT id, kind FROM mep_system", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
-                    .into_iter()
-                    .collect()
+            let named: Vec<(i64, String, String)> = if f.has("mep_system") {
+                rows(db, "SELECT id, kind, name FROM mep_system", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?
             } else {
-                HashMap::new()
+                vec![]
             };
+            let sys: HashMap<i64, String> = named.iter().map(|(i, k, _)| (*i, k.clone())).collect();
+            let net: HashMap<i64, String> = named.into_iter().map(|(i, _, n)| (i, n)).collect();
             let list = rows(
                 db,
                 "SELECT id, system, level, domain, shape, w, h, dn, slope, points, cap0, cap1 FROM mep_run",
@@ -443,6 +445,9 @@ impl Facts {
                 },
             )?;
             for (id, s, level, domain, shape, whs, dn, pts, caps) in list {
+                if let Some(n) = net.get(&s) {
+                    f.run_net.insert(id, n.clone());
+                }
                 f.runs.push(Run {
                     id,
                     system: sys.get(&s).cloned().unwrap_or_default(),
