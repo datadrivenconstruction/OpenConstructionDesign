@@ -26,6 +26,7 @@ use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod dc_plan;
+mod terrain_plan;
 mod timber_plan;
 
 /// `prop.kind` of the stored projects.
@@ -129,7 +130,7 @@ pub fn build_on(m: &Model, input: &J) -> Result<Built, String> {
     build(&with_model_terrain(m, input))
 }
 
-/// `site.terrain: "model"` becomes the survey points of the model's first toposolid, moved
+/// `site.terrain: "model"` becomes the survey points of the first toposolid no project made, moved
 /// into the brief's frame (before `origin`); the stored input keeps `"model"`, so a rebuild
 /// reads the terrain as it is then. No toposolid leaves the word for the reader to refuse.
 pub fn with_model_terrain(m: &Model, input: &J) -> J {
@@ -137,7 +138,7 @@ pub fn with_model_terrain(m: &Model, input: &J) -> J {
     if input["site"]["terrain"].as_str() != Some("model") {
         return input.clone();
     }
-    let Some(id) = m.toposolids().ok().and_then(|t| t.first().map(|x| x.0)) else {
+    let Some(id) = terrain_plan::by_hand(m).ok().and_then(|t| t.first().copied()) else {
         return input.clone();
     };
     let o = (input["origin"][0].as_f64().unwrap_or(0.0), input["origin"][1].as_f64().unwrap_or(0.0));
@@ -2522,6 +2523,7 @@ pub fn compile(
     // after every element: a spline wall takes its chords as pieces, the surplus rows go
     let mut spline_recs = kept_splines;
     spline_recs.extend(splines(cx, out, &mut sy, &runs)?);
+    let terrain = terrain_plan::sync(cx, out, &sy.prev.head, spec, p, op, base)?;
     let head = json!({
         "input": op.input,
         "level": op.level,
@@ -2529,6 +2531,7 @@ pub fn compile(
         "own_levels": own.iter().collect::<Vec<_>>(),
         "splines": spline_recs,
         "shell": shell_head,
+        "terrain": terrain,
     });
     let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
     write_values(cx, out, &mut sy, spec, params_changed, &op.pid, &head, &keys)

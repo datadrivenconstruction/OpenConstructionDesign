@@ -332,6 +332,7 @@ fn delete(m: &mut Model, table: &str, id: i64) -> Result<(), Error> {
         "grid" => m.delete_grid(id),
         "strip_footing" => m.delete_struct("strip_footing", id),
         "level" => m.delete_level(id),
+        "toposolid" => m.delete_toposolid(id),
         other => Err(Error::Invalid(format!("cannot delete from {other}"))),
     }
 }

@@ -127,6 +127,8 @@ pub enum ToolStep {
     AddRooms(Vec<RoomSpec>),
     Footings { columns: Vec<i64>, spec: FootingSpec },
     AddTerrain(TopoSpec),
+    /// The ground of a generated project brought to a new brief.
+    EditTerrain { id: i64, spec: TopoSpec },
     AddMeasure(MeasureSpec),
     MassForm { mass: i64, edit: FormEdit },
     TimelineFamily { mass: i64, name: String },
@@ -295,6 +297,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             .map(|id| ("iso_footing", id))
             .collect()),
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
+        ToolStep::EditTerrain { id, spec } => {
+            m.update_toposolid(*id, spec)?;
+            Ok(vec![])
+        }
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
         }
