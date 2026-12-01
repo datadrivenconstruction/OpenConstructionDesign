@@ -159,6 +159,7 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
                 } else if v.is_some() {
                     others.push((q, t.clone()));
                 }
+                eprintln!("PROBE_T {} {t:?} L{layer} vp{v:?} h{h:.2} r{rot:.0} p[{:.2},{:.2}]", s.number, pos[0], pos[1]);
             }
         }
         let mut note = |rep: &mut DsetReport, a: &([[f64; 2]; 4], String), b: &String| {
@@ -177,6 +178,7 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
             }
             for d in &others {
                 if quads_hit(&tags[i].0, &d.0, 0.05) {
+                    eprintln!("PROBE_HIT {} {:?} {:?} / {:?} {:?}", s.number, tags[i].1, tags[i].0, d.1, d.0);
                     note(&mut rep, &tags[i], &d.1);
                 }
             }
