@@ -254,7 +254,10 @@ pub fn candidates(ctx: &SnapCtx, cursor: V2) -> Vec<Snap> {
     let r = ctx.radius;
     let mut out: Vec<(Snap, f64)> = vec![];
     let mut angle = None;
-    let mut push = |p: V2, kind: SnapKind| {
+    // the outline being drawn catches its own points only within a third of the segment, so a
+    // small outline (or a far zoom) never swallows the next corner into an earlier one
+    let own_r = ctx.from.map_or(r, |f| r.min((cursor - f).len() / 3.0));
+    let mut push_in = |p: V2, kind: SnapKind, r: f64| {
         let d = (p - cursor).len();
         if d <= r && p.x.is_finite() && p.y.is_finite() {
             out.push((Snap { p, kind }, d));
@@ -263,9 +266,10 @@ pub fn candidates(ctx: &SnapCtx, cursor: V2) -> Vec<Snap> {
     let segs = ctx
         .walls
         .iter()
-        .map(|w| (w.a, w.b, w.half))
-        .chain(ctx.draft.windows(2).map(|s| (s[0], s[1], 0.0)));
-    for (a, b, half) in segs.clone() {
+        .map(|w| (w.a, w.b, w.half, r))
+        .chain(ctx.draft.windows(2).map(|s| (s[0], s[1], 0.0, own_r)));
+    for (a, b, half, r) in segs {
+        let mut push = |p: V2, kind: SnapKind| push_in(p, kind, r);
         push(a, SnapKind::Endpoint);
         push(b, SnapKind::Endpoint);
         push((a + b) * 0.5, SnapKind::Midpoint);
@@ -297,7 +301,7 @@ pub fn candidates(ctx: &SnapCtx, cursor: V2) -> Vec<Snap> {
         }
     }
     for &p in ctx.draft {
-        push(p, SnapKind::Endpoint);
+        push_in(p, SnapKind::Endpoint, own_r);
     }
     if let Some(f) = ctx.from {
         let v = cursor - f;
@@ -341,9 +345,10 @@ pub fn candidates(ctx: &SnapCtx, cursor: V2) -> Vec<Snap> {
     }
     if ctx.grid > 0.0 {
         let g = ctx.grid;
-        push(
+        push_in(
             v2((cursor.x / g).round() * g, (cursor.y / g).round() * g),
             SnapKind::Grid,
+            r,
         );
     }
     out.extend(angle);
