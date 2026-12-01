@@ -512,6 +512,35 @@ mod tests {
         assert!(!r.held_partial && r.applied.is_some(), "{r:?}");
     }
 
+    /// The plan of a long run is not lost: a refused call among many leaves the rest, its reason
+    /// goes back to the model, and the step limit still asks for the final report.
+    #[test]
+    fn a_refused_step_and_the_step_limit_lose_no_finished_part() {
+        let mut script = long_run(30);
+        script[1] = vec![Script::Tool {
+            name: "create_elements".into(),
+            args: json!({"title": "Bad", "cat": "wall", "zzz_extra_key": 1,
+                "items": [{"a": [0, 10], "b": [5, 10]}]}),
+        }];
+        let p = ScriptedProvider::new(script);
+        let mut ed = editor();
+        let r = run(&mut ed, &req(p.clone(), false));
+        assert_eq!((r.limit, r.failed.as_deref()), (Some("steps"), None), "{r:?}");
+        assert!(r.blocked.is_empty(), "a refused call blocks nothing: {r:?}");
+        assert!(r.items.len() >= 19 && !r.items.iter().any(|t| t == "Bad"), "{:?}", r.items);
+        let asked = p.requests();
+        let parts = |i: usize| asked[i].messages.iter().flat_map(|m| m.parts.iter()).collect::<Vec<_>>();
+        let last = parts(asked.len() - 1);
+        assert!(
+            (0..asked.len()).any(|i| parts(i).iter().any(|x| matches!(x, ddc_ai::Part::ToolResult { content, is_error: true, .. } if content.contains("zzz_extra_key")))),
+            "the reason of the refusal reaches the model"
+        );
+        assert!(
+            last.iter().any(|x| matches!(x, ddc_ai::Part::Text(t) if t.starts_with("This is your last step"))),
+            "the step limit asks for the final report"
+        );
+    }
+
     #[test]
     fn unlimited_and_auto_continue_finish_what_the_stock_limits_cut() {
         let mut ed = editor();
