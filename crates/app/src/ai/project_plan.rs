@@ -2773,6 +2773,9 @@ pub fn pin(m: &mut Model, pid: &str, at: &PinAt) -> Result<String, String> {
 }
 
 #[cfg(test)]
+mod revise_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use ddc_model::TopoSpec;

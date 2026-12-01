@@ -165,3 +165,13 @@ fn appended_builds_keep_their_standing_runs() {
     a.append(MepBuild { standing: [(1, ids[1])].into(), ..revised(l, &ids) });
     assert_eq!(a.standing, std::collections::BTreeMap::from([(4, ids[1])]));
 }
+
+/// The write of an importer itself is not refused: whether the place stays is for its merge.
+#[test]
+fn an_import_rewrites_a_pinned_run() {
+    let (mut m, _, ids) = two_ducts();
+    m.pin(&[("mep_run", ids[0])]).unwrap();
+    let mut s = m.mep_run(ids[0]).unwrap();
+    s.points = vec![(0.0, 1.0, 2.5), (5.0, 1.0, 2.5)];
+    super::replace_mep_run(&m.db, ids[0], &s).unwrap();
+}
