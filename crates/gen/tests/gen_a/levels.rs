@@ -66,8 +66,10 @@ fn each_stair_rises_the_height_of_its_own_storey() {
     // the 8 m storey needs more risers than a 3.6 m one, the equal storeys the same number
     assert!(risers[0] > risers[1], "{risers:?}");
     assert_eq!(risers[1], risers[2], "{risers:?}");
-    // the top storey has no stair above it
-    assert!(p.storeys[3].layout.stairs.is_empty());
+    // the top storey's stairs run on to the roof only by fire.stair_to_roof, at its own height
+    let top = &p.storeys[3];
+    assert_eq!(top.layout.stairs.is_empty(), !ddc_gen::project::fire::stairs_to_roof(&s));
+    assert!(top.layout.stairs.iter().all(|g| g.height == top.height), "the top flights rise the top storey");
 }
 
 #[test]
@@ -208,4 +210,24 @@ fn the_duct_band_of_a_tall_level_hangs_under_its_own_ceiling() {
         }
     }
     assert!(seen || p.hvac.ducts.is_empty(), "the 10 m level's ducts hang near its own ceiling");
+}
+
+#[test]
+fn zprobe_lv() {
+    let mut o = String::new();
+    for v in [tall_ground(), tall_theatre(), json!({"typology": "office", "floors": 3, "storey_heights": [14.0, 4.0, 4.0], "floor_height": 4.0, "services": true})] {
+        let (s, p) = built(&v);
+        o += &format!("\n{v}\n plate {} structure {:?} fw {:?} fd {:?} grid {}\n", s.plate.is_some(), s.design.structure, s.footprint, p.storeys[0].layout.slab.len(), s.grid);
+        for (k, st) in p.storeys.iter().enumerate() {
+            o += &format!(" st{k} h{} cols {} stairs {} holes {} rooms {}\n", st.height, st.layout.columns.len(), st.layout.stairs.len(), st.layout.slab_holes.len(), st.layout.rooms.len());
+        }
+        for r in p.services.elec.iter().chain(&p.services.water) {
+            let flat = r.points.windows(2).all(|w| (w[0].2 - w[1].2).abs() < 1e-9);
+            if flat && r.points.iter().any(|q| q.2 < p.storeys[r.storey].elevation - 0.5) {
+                o += &format!(" low {:?} st{} z{:.2} n{}\n", r.sys, r.storey, r.points[0].2, r.points.len());
+            }
+        }
+        for m in &p.metrics { if m.0.contains("col") || m.0.contains("bay") { o += &format!(" {}={}\n", m.0, m.1); } }
+    }
+    panic!("{o}");
 }
