@@ -151,6 +151,7 @@ const STRUCTURAL: [&str; 11] = ["0", "1", "2", "3", "4", "0.0", "1.0", "2.0", "0
 /// named physical constants of the services.
 const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ("lift.rs", "1e-6", "geometric tolerance"),
+    ("dc/plant.rs", "2", "most battery cabinets in one line: three read as a rack row"),
     ("sprinkler.rs", "60.0", "seconds in a minute"),
     ("sprinkler.rs", "1e-6", "float tolerance"),
     ("fire_check.rs", "1e-6", "float tolerance"),
