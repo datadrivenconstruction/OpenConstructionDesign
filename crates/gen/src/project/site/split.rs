@@ -685,8 +685,8 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
     if p.podium.is_some() {
         return Err("a podium keeps one level: its storeys step back over it".into());
     }
-    if !p.hvac.ducts.is_empty() || sv.electrical || sv.water || sv.appliances {
-        return Err("ducts, pipes and cables run along whole storeys: split levels need the services off".into());
+    if sv.electrical || sv.water || sv.appliances {
+        return Err("pipes and cables run along whole storeys: split levels need the services off".into());
     }
     let Some(g) = p.storeys.first() else {
         return Err("no storey".into());
@@ -995,6 +995,7 @@ pub(in super::super) fn provide(spec: &ProjectSpec, p: &mut GProject, sp: &mut G
             return Err(format!("{}: {n} slab pieces and flights, at most {}", st.name, slots::SPLIT_PER_STOREY));
         }
     }
+    step_ducts(p, sp);
     Ok(())
 }
 
@@ -1026,6 +1027,35 @@ impl Graph {
     fn join(&mut self, a: usize, b: usize) {
         let (x, y) = (self.root(a), self.root(b));
         self.up[x] = y;
+    }
+}
+
+/// Air ducts drawn before the levels parted: points on a lower half-level drop with it, and a
+/// run across a cut takes a vertical jog on the cut.
+fn step_ducts(p: &mut GProject, sp: &GSplit) {
+    for d in &mut p.hvac.ducts {
+        let mut out: Vec<(f64, f64, f64)> = Vec::with_capacity(d.points.len());
+        for (j, &q) in d.points.iter().enumerate() {
+            let low = sp.is_low((q.0, q.1));
+            if j > 0 {
+                let a = d.points[j - 1];
+                if sp.is_low((a.0, a.1)) != low {
+                    let hit = sp.cuts.iter().find_map(|c| {
+                        let (fa, fb) = (c.f((a.0, a.1)), c.f((q.0, q.1)));
+                        (fa * fb < 0.0).then(|| fa / (fa - fb))
+                    });
+                    if let Some(t) = hit {
+                        let x = (a.0 + (q.0 - a.0) * t, a.1 + (q.1 - a.1) * t);
+                        let z = a.2 + (q.2 - a.2) * t;
+                        let (z0, z1) = if low { (z, z - sp.drop) } else { (z - sp.drop, z) };
+                        out.push((x.0, x.1, z0));
+                        out.push((x.0, x.1, z1));
+                    }
+                }
+            }
+            out.push(if low { (q.0, q.1, q.2 - sp.drop) } else { q });
+        }
+        d.points = out;
     }
 }
 
