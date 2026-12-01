@@ -70,6 +70,15 @@ fn apply_draft_is_the_panels_apply_and_nothing_else_moves_the_model() {
     draft_pick(&mut app, "no-such-row");
     assert_eq!(live_hash(&app.ed.model), before);
 
+    // the card was never on screen: the first pick opens it and writes nothing
+    draft_pick(&mut app, "apply");
+    assert_eq!(live_hash(&app.ed.model), before, "the first pick only opens the card");
+    let ctx = ddc_ui::theme::headless_ctx();
+    app.sh.theme.apply(&ctx);
+    let _ = ctx.run(egui::RawInput::default(), |c| ddc_app::ai::ui::show(&mut app, c));
+    assert_eq!(live_hash(&app.ed.model), before);
+
+    // the second pick applies the card that was shown
     draft_pick(&mut app, "apply");
     assert_ne!(live_hash(&app.ed.model), before, "Apply draft wrote the draft");
 
