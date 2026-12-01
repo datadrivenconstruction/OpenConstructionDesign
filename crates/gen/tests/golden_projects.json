@@ -1,6 +1,6 @@
 {
   "cantilever": {
-    "hash": "5e0f11428dc3eb9d",
+    "hash": "fa90d6011c3ff659",
     "metrics": {
       "air_terminals": 161.0,
       "area.Corridor": 245.7,
@@ -46,7 +46,7 @@
     }
   },
   "data_hotel": {
-    "hash": "735cffd9b94d3fd9",
+    "hash": "37d6b42c6097eab7",
     "metrics": {
       "air_terminals": 632.0,
       "area.Bedroom": 3360.0,
@@ -88,7 +88,7 @@
     }
   },
   "data_mixed_use": {
-    "hash": "f448a8e421748054",
+    "hash": "5310571c0b4ac334",
     "metrics": {
       "air_terminals": 608.0,
       "area.Corridor": 926.28,
@@ -111,7 +111,7 @@
     }
   },
   "data_office": {
-    "hash": "50ab118d9ebfec71",
+    "hash": "ef97aa290d79ff13",
     "metrics": {
       "air_terminals": 270.0,
       "area.Corridor": 387.36,
@@ -134,7 +134,7 @@
     }
   },
   "data_school": {
-    "hash": "759465c993ad2fd0",
+    "hash": "db4ef38d39848b15",
     "metrics": {
       "air_terminals": 294.0,
       "area.Classroom": 2961.19,
@@ -198,7 +198,7 @@
     }
   },
   "office_9": {
-    "hash": "d04017cbcb60ce37",
+    "hash": "a85a4c34231a902e",
     "metrics": {
       "air_terminals": 249.0,
       "area.Corridor": 451.98,
@@ -221,7 +221,7 @@
     }
   },
   "office_court": {
-    "hash": "e1ad63fad4aa4a04",
+    "hash": "e453b8a524de88d4",
     "metrics": {
       "air_terminals": 324.0,
       "area.Corridor": 537.84,
@@ -244,7 +244,7 @@
     }
   },
   "office_l": {
-    "hash": "cc81922a009a098a",
+    "hash": "32cae9c57ab6e00a",
     "metrics": {
       "air_terminals": 218.0,
       "area.Corridor": 358.56,
@@ -267,7 +267,7 @@
     }
   },
   "school_2": {
-    "hash": "e5c42863756f5ffd",
+    "hash": "3539e62eaeff91a5",
     "metrics": {
       "air_terminals": 63.0,
       "area.Classroom": 613.53,
@@ -311,7 +311,7 @@
     }
   },
   "tower_podium": {
-    "hash": "32237839b9666554",
+    "hash": "28e9a62ca135af17",
     "metrics": {
       "air_terminals": 313.0,
       "area.Corridor": 469.8,
