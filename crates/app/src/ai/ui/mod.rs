@@ -558,6 +558,20 @@ pub fn chat_drop_hint(ctx: &egui::Context) -> bool {
     with(|p| p.open && at.zip(p.attach.rect).is_some_and(|(a, r)| r.contains(a)))
 }
 
+/// What the file dialog of export card `i` answers in a later frame: the card is marked saved.
+fn saved_later(i: usize) -> impl FnOnce(&mut EditorApp, Result<bool, String>) + Send + 'static {
+    move |_, r| {
+        with(|st| match r {
+            Ok(true) => match st.log.get_mut(i) {
+                Some(Entry::Export { saved, .. } | Entry::Schedule { saved, .. }) => *saved = true,
+                _ => {}
+            },
+            Ok(false) => {}
+            Err(e) => st.error = Some(AiError::Internal(e)),
+        })
+    }
+}
+
 fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
     PANEL.with(|p| f(&mut p.borrow_mut()))
 }
@@ -1658,9 +1672,10 @@ impl PanelUi {
                         columns,
                         group.as_deref(),
                         opts,
+                        saved_later(i),
                     ) {
-                        Ok(true) => *saved = true,
-                        Ok(false) => {}
+                        Ok(Some(true)) => *saved = true,
+                        Ok(_) => {}
                         Err(e) => self.error = Some(AiError::Internal(e)),
                     }
                 }
@@ -1673,9 +1688,9 @@ impl PanelUi {
             }
             Action::ExportSchedule(i) => {
                 if let Some(Entry::Schedule { made, saved }) = self.log.get_mut(i) {
-                    match consent::export_preset(app, &made.preset, &made.title, None) {
-                        Ok(true) => *saved = true,
-                        Ok(false) => {}
+                    match consent::export_preset(app, &made.preset, &made.title, None, saved_later(i)) {
+                        Ok(Some(true)) => *saved = true,
+                        Ok(_) => {}
                         Err(e) => self.error = Some(AiError::Internal(e)),
                     }
                 }
