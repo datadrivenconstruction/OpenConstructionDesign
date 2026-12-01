@@ -38,6 +38,7 @@ impl Model {
     /// Rows written by running `invs` in order; nothing is kept.
     fn rows_of_inverse(&mut self, invs: &[String]) -> Result<Rows, Error> {
         let since = self.change_head();
+        let _lives = crate::changes::Rewind::new(&self.tracker);
         let tx = scope(&mut self.db)?;
         for inv in invs {
             run_inv(&tx, inv, Some(&*self.tracker))?;
@@ -102,6 +103,7 @@ impl Model {
             return Err(Error::Invalid(format!("revert refused: {check:?}")));
         }
         crate::struct_ext::clear_stash();
+        let lives = crate::changes::Rewind::new(&self.tracker);
         let tx = scope(&mut self.db)?;
         let flagged: Vec<i64> = tx
             .prepare("SELECT seq FROM ai_audit WHERE op_seq=?1 AND op_undone=0")?
@@ -162,6 +164,7 @@ impl Model {
         };
         log(&tx, "revert", 0, meta, &back)?;
         tx.commit()?;
+        lives.keep();
         self.regen.promote(self.change_head());
         self.adopt_struct();
         Ok(())

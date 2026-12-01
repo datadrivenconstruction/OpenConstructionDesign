@@ -336,7 +336,7 @@ pub use bulk::{new_level_ref, Edit};
 pub use find_text::{
     find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,
 };
-pub use changes::{with_row_progress, Changes, ContentMark, EditState};
+pub use changes::{with_row_progress, Changes, ContentMark, EditState, Retaken, ELEMENT_TABLES};
 pub use clip::{
     clip_tables, Clip, ClipHost, ClipInst, ClipRows, ClipText, PasteOpts, PasteReport, PlaceLevel, CLIP_TEXT_MAX,
 };

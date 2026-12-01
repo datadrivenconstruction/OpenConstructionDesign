@@ -441,6 +441,7 @@ pub fn put_stair(db: &Connection, s: &StairSpec, id: Option<i64>) -> Result<i64,
 /// Checked railing insert for importers; with `id` the old row and its vertices are replaced.
 pub fn put_railing(db: &Connection, s: &RailingSpec, id: Option<i64>) -> Result<i64, Error> {
     spec_railing(db, s)?;
+    let _rows = id.map(|_| crate::changes::RowsAs::new(crate::changes::Rows::Same));
     if let Some(old) = id {
         db.execute("DELETE FROM railing_vertex WHERE railing=?1", [old])?;
         db.execute("DELETE FROM railing WHERE id=?1", [old])?;
