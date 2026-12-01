@@ -35,6 +35,10 @@ const CURVE_TURN: f64 = 0.5;
 const CHORD_SAG: f64 = 0.15;
 /// Narrowest room along the facade at full band depth.
 const MIN_ROOM_W: f64 = 2.0;
+/// Experiment key: on by name in the environment, "0" turns it off.
+pub(super) fn sw(k: &str) -> bool {
+    std::env::var(k).map_or(matches!(k, "A_TRACE"), |v| v != "0")
+}
 /// Spare facade shorter than this grows the room before it.
 const SPARE_MIN: f64 = 2.4;
 const SPARE_MAX: f64 = 6.0;
@@ -1113,7 +1117,7 @@ fn plan_floor_with(
         let mut last: Option<usize> = None;
         let mut tucks: Vec<Unit> = vec![];
         loop {
-            if tucks.is_empty() {
+            if tucks.is_empty() && !sw("A_NOCF") {
                 corner_fill(lp, &mut queue, cur, end);
             }
             let Some(item) = queue.front() else { break };
@@ -1134,6 +1138,7 @@ fn plan_floor_with(
                         pl.full(lp, ring, cur, end, u, None)
                     } else {
                         let t = std::mem::take(&mut tucks);
+                        let nt = t.len();
                         match pl.hosted(lp, ring, cur, end, &t, u.clone()) {
                             Some(x) => Some(x),
                             None => {
@@ -1147,6 +1152,7 @@ fn plan_floor_with(
                                             last = Some(z);
                                         }
                                         None => {
+                                            if sw("A_TRACE") { eprintln!("A   LOST of {nt} tucks, at {at:.2} cur {cur:.2} end {end:.2}"); }
                                             ok = false;
                                             break;
                                         }
@@ -1169,11 +1175,16 @@ fn plan_floor_with(
             };
             // on the last loop a stuck item would fail the floor: it takes the facade further on
             let placed = match placed {
-                None if tucks.is_empty() && ring + 1 == rings => {
+                None if (tucks.is_empty() || sw("A_SKIP")) && ring + 1 == rings => {
                     queue.front().and_then(|it| pl.skip_to(lp, ring, cur, end, last, it))
                 }
                 p => p,
             };
+            if sw("A_TRACE") {
+                let it = match queue.front() { Some(Item::Room(r)) => format!("{:?} {:.0}", r.kind, r.area), Some(Item::Entrance) => "Entrance".into(), _ => "flat".into() };
+                let a = placed.map_or(0.0, |p| pl.plan.zones.get(p.1).map_or(0.0, |z| lp.area(z.strip, z.t0, z.t1)));
+                eprintln!("A   k{k} ring{ring} {it}: {cur:.2} -> {:?} zone {a:.1} tucks {} end {end:.2}", placed.map(|p| (p.0 * 100.0).round() / 100.0), tucks.len());
+            }
             match placed {
                 Some((e, z)) => {
                     cur = e;
@@ -1184,6 +1195,7 @@ fn plan_floor_with(
             }
         }
         // small rooms left at the end of the program take full bays
+        if sw("A_TRACE") { eprintln!("A   end tucks {} cur {cur:.2} end {end:.2} left {} queue {}", tucks.len(), end - cur, queue.len()); }
         for s in std::mem::take(&mut tucks) {
             let (e, z) = pl.full(lp, ring, cur, end, s, None).ok_or_else(|| {
                 infeasible(format!("floor {}: the facade is too short for the program", k + 1))
@@ -1861,7 +1873,12 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     let rbs = offset::bands(region, d).map_err(|e| infeasible(format!("floor {fl}: {e}")))?;
     let core = sh.core.filter(|_| spec.has_stair());
-    let mut plan = plan_floor_with(spec, k, &rbs, d, df, core, next_apt, tight)?;
+    if sw("A_TRACE") {
+        eprintln!("A {:?} floors {} k{k} tight {tight} d {d:.2} df {df:.2} c {c:.2} loops {:?} asked {:.0} bands {:.0} core {:?}", spec.typology, spec.floors, rbs.iter().map(|r| r.perimeter.round()).collect::<Vec<_>>(), spec.storey_rooms(k).iter().map(|r| r.area * f64::from(r.count)).sum::<f64>(), rbs.iter().map(|r| Lp::new(r, d, df).area(Strip::Full, 0.0, r.perimeter)).sum::<f64>(), core.map(|c| (c.w, c.band, c.end.as_ref().map(|e| (e.t0, e.t1)), c.shafts.len(), c.cells.clone())));
+    }
+    let plan = plan_floor_with(spec, k, &rbs, d, df, core, next_apt, tight);
+    if sw("A_TRACE") { if let Err(e) = &plan { eprintln!("A  => {e}"); } }
+    let mut plan = plan?;
     // the central core's cells
     let central = core.filter(|c| c.band.is_none());
     let core_first = plan.units.len();

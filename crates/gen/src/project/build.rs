@@ -1551,7 +1551,12 @@ fn shared_parts(spec: &ProjectSpec, f: &Frame, fit: Option<&StairFit>, ds: Mm, p
 /// Builds every storey and the roof; each storey passes the layout validity check.
 /// A core plan first; a given width too narrow for it takes the narrow plan, whose stair
 /// lies in the middle strip, before the brief is refused with the core plan's reason.
-pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
+pub fn build_project(spec0: &ProjectSpec) -> Result<GProject, GenError> {
+    let mut one = spec0.clone();
+    if super::plate::sw("A_LIFT1") {
+        let _ = one.rules.set(super::rules::Layer::Brief, "core.lift_bank_max", 1.0);
+    }
+    let spec = &one;
     let run = |s: &ProjectSpec| super::assembly::with_structure(s.design.structure, super::assembly::project_rating(s), || super::rules::scoped(&s.rules, || build_ruled(s)));
     let mut r = run(spec);
     // a plate too small for the whole bank round its core takes one car fewer at a time
