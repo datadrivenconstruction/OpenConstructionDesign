@@ -119,10 +119,12 @@ fn clear_of_site(c: &Core, pid: &str, p: &ddc_gen::project::GProject, input: &J)
     }
     let free = block::extent(p).map_or(String::new(), |(lo, _)| {
         let (ox, oy) = (input["origin"][0].as_f64().unwrap_or(0.0), input["origin"][1].as_f64().unwrap_or(0.0));
-        format!(" (east of every project: origin [{:.1}, {oy:.1}])", east + need - (lo.0 - ox))
+        // rounded away from the others: a nearest tenth could fall short of the distance
+        let x = ((east + need - (lo.0 - ox)) * 10.0).ceil() / 10.0;
+        format!(", such as origin [{x:.1}, {oy:.1}] east of every project")
     });
     Err(format!(
-        "{pid} is not drafted: {}. Give it an origin [x, y] clear of the others{free}, or draft the buildings together with generate_block; rules.block.spacing and block.sun_ratio in the spec set the distance",
+        "{pid} is not drafted: {}. Give it an origin clear of the others{free}, or draft the buildings together with generate_block; rules.block.spacing and block.sun_ratio in the spec set the distance",
         bad.join("; ")
     ))
 }
