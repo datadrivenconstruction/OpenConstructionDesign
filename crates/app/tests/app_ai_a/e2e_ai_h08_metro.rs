@@ -13,7 +13,7 @@ use serde_json::json;
 fn h08_metro_station_through_the_tools_meets_every_oracle() {
     let mut ed = Editor::new_in_memory().unwrap();
     let args = json!({"title": "Metro station", "why": "island platform 18 m below ground with a concourse above",
-                      "rules": {"station.rail_depth": 18, "station.peak_flow": 18000}});
+                      "rules": {"station.rail_depth": 18, "station.peak_flow": 18000}, "lang": "en"});
     // plan_station alone: box, vaults over the tracks and platform, ground, escalators, lifts, shafts
     let calls = vec![tool("load_tools", json!({"groups": ["station"]})), tool("plan_station", args)];
     let n = calls.len();
@@ -31,7 +31,7 @@ fn station_vault_roofs_sit_on_the_platform_under_the_concourse_slab() {
     use ddc_gen::project::rules::def;
     use ddc_model::RoofKind;
     let mut ed = Editor::new_in_memory().unwrap();
-    let args = json!({"title": "Metro station", "why": "vault check", "rules": {"station.rail_depth": 18}});
+    let args = json!({"title": "Metro station", "why": "vault check", "rules": {"station.rail_depth": 18}, "lang": "en"});
     let (mut s, provider) = run(&mut ed, vec![tool("load_tools", json!({"groups": ["station"]})), tool("plan_station", args)]);
     let res = tool_results(&provider);
     assert!(res.len() == 2 && res.iter().all(|r| !r.1), "{res:?}");
