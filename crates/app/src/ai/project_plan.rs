@@ -1530,9 +1530,9 @@ fn plant_wants(
 }
 
 /// Units of the mechanical design in their own slot block: all but the air handling unit,
-/// which takes the plant slot of the ventilation.
+/// which takes the plant slot of the ventilation, then the dampers.
 fn mech_units(c: &project::mech::model::Content) -> impl Iterator<Item = &project::mech::model::ModelUnit> {
-    c.units.iter().skip(ahus(c))
+    c.units.iter().skip(ahus(c)).chain(&c.dampers)
 }
 
 /// The air handling units lead the units of the design, one per plant slot.
@@ -1554,6 +1554,9 @@ fn mech_types(
     out: &mut Vec<ModelStep>,
     c: &project::mech::model::Content,
 ) -> Result<Vec<i64>, PlanError> {
+    if mech_units(c).count() > slots::MECH_MAX as usize {
+        return Err("the mechanical units are more than their slot block holds".into());
+    }
     let mut fams: BTreeMap<&str, i64> = BTreeMap::new();
     for f in &c.families {
         let id = match cx.ed.model.family_id(&f.name)? {
@@ -1572,8 +1575,8 @@ fn mech_types(
         };
         fams.insert(&f.name, id);
     }
-    let mut ids = Vec::with_capacity(c.units.len());
-    for u in &c.units {
+    let mut ids = Vec::with_capacity(c.units.len() + c.dampers.len());
+    for u in c.units.iter().chain(&c.dampers) {
         let fam = *fams
             .get(u.family.as_str())
             .ok_or_else(|| PlanError(format!("unit {} names no family", u.tag)))?;
@@ -1612,7 +1615,7 @@ fn mech_wants(
     levels: &[i64],
     roof_level: i64,
 ) -> Vec<Want> {
-    let skip = c.units.len() - mech_units(c).count();
+    let skip = ahus(c);
     mech_units(c)
         .enumerate()
         .map(|(j, u)| {

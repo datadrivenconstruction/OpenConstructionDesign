@@ -81,6 +81,8 @@ pub struct Content {
     pub families: Vec<ModelFamily>,
     /// The air handling unit first when there is one.
     pub units: Vec<ModelUnit>,
+    /// Fire and volume dampers on the ducts: placed without ports, the duct runs through them.
+    pub dampers: Vec<ModelUnit>,
     pub ducts: Vec<ModelRun>,
     pub pipes: Vec<ModelRun>,
     /// Ports of the design no run reaches, as `tag port`.
@@ -369,6 +371,15 @@ pub fn content(p: &GProject, m: &Mech) -> Content {
         let kind = out.units.iter().find(|u| u.family == name).map_or(Kind::Ahu, |u| u.kind);
         ModelFamily { def: family_def(&name, kind, &sig), name }
     }).collect();
+    for e in m.air.dampers.iter().filter(|e| matches!(e.kind, Kind::FireDamper | Kind::VolumeDamper)) {
+        let family = format!("HVAC {}", title(e.kind));
+        if !out.families.iter().any(|f| f.name == family) {
+            out.families.push(ModelFamily { def: family_def(&family, e.kind, &[]), name: family.clone() });
+        }
+        let values = [("Length", e.size.0), ("Width", e.size.1), ("Height", e.size.2)].map(|(k, v)| (k.to_string(), v)).to_vec();
+        let ty = format!("{} {}x{}x{}", e.kind.tag(), mm(e.size.0), mm(e.size.1), mm(e.size.2));
+        out.dampers.push(ModelUnit { kind: e.kind, tag: e.tag.clone(), storey: e.storey, family, ty, values, at: e.at, rot: e.rot, links: vec![] });
+    }
     out
 }
 
