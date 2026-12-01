@@ -112,6 +112,13 @@ impl RunSpec {
             self.points = p.into_iter().map(p3).collect();
         }
     }
+    /// The run as a planned network writes it: its elbows fitted, its slope in the points.
+    pub fn stored(&self) -> RunSpec {
+        let mut s = self.clone();
+        s.fit_bends();
+        s.points = s.pts().into_iter().map(p3).collect();
+        s
+    }
     /// Shortest segment that fits an elbow, m.
     pub fn min_leg(&self) -> f64 {
         2.5 * self.radius(false)
