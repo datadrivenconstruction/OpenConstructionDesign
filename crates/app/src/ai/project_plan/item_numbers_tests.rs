@@ -21,10 +21,10 @@ use crate::editor::Editor;
 
 const WAIT: Duration = Duration::from_secs(120);
 
-type Key = (String, i64);
+pub(super) type Key = (String, i64);
 
 /// Every element the card can show, with all cells of its own row.
-fn elements(ed: &Editor) -> BTreeMap<Key, String> {
+pub(super) fn elements(ed: &Editor) -> BTreeMap<Key, String> {
     let mut out = BTreeMap::new();
     for t in ELEMENT_TABLES {
         let mut st = ed.model.sql().prepare(&format!("SELECT * FROM \"{t}\"")).unwrap();
@@ -42,7 +42,7 @@ fn elements(ed: &Editor) -> BTreeMap<Key, String> {
 }
 
 /// The elements the steps delete by name; what the steps made is not asked.
-fn deletes(steps: &[ModelStep]) -> BTreeSet<Key> {
+pub(super) fn deletes(steps: &[ModelStep]) -> BTreeSet<Key> {
     let mut out = BTreeSet::new();
     let mut add = |t: &str, id: i64| {
         out.insert((t.to_string(), id));
