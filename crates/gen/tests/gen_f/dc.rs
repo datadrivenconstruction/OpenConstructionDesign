@@ -132,7 +132,7 @@ fn a_rule_changes_the_design() {
     let (_, _, few) = build(&brief(json!({"dc.racks": 120}), "Data hall"));
     assert_eq!(few.count(Kind::Rack), 120);
     let (s, _, n) = build(&brief(json!({"dc.racks": 600, "dc.gen_spare": 0, "dc.ups_paths": 1}), "Data hall"));
-    assert!(n.redundancy().contains("Not redundant: generators"), "{}", n.redundancy());
+    assert!(n.redundancy().contains("Not redundant: power (UPS paths), generators."), "{}", n.redundancy());
     // one UPS path: path B trays are capped, never fed from path A
     let unfed = n.why.iter().filter(|w| w.key == "dc_no_feed").count();
     assert_eq!(unfed, n.halls.len(), "every hall's path B feeder is capped with its reason");
