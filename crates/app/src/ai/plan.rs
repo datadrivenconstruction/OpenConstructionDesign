@@ -723,6 +723,8 @@ pub struct PlanState {
     /// Freed ids the items took, from the journal of the copy, with the change head each item
     /// was compiled at; read for the items in `steps`.
     pub retaken: HashMap<u32, (u64, ddc_model::Retaken)>,
+    /// Elements gone from the copy with each item, cascades too.
+    pub gone: HashMap<u32, HashSet<ElKey>>,
     pub variants: Vec<VariantInfo>,
     pub variant: u32,
     pub allow_large: bool,
@@ -2139,6 +2141,7 @@ fn replay_with(
     st.declared.clear();
     st.skips.clear();
     st.retaken.clear();
+    st.gone.clear();
     let mut done: HashSet<u32> = HashSet::new();
     let mut slots = std::mem::take(&mut st.slots);
     let units = ed.tool.units;
@@ -2204,6 +2207,7 @@ fn replay_with(
                     own.base = base;
                 }
                 it.sets = Arc::new(own);
+                st.gone.insert(it.id, cx.ed.model.gone_since(head));
                 if it.conflict.is_some() {
                     // the copy has the item's rows: compiled steps go with them, never applied
                     // while the conflict holds the item
@@ -2516,6 +2520,9 @@ pub fn attribute(diff: &mut [ElemDiff], st: &PlanState, ed: &Editor) -> usize {
                 removers.entry(k.clone()).or_insert(by);
             }
         }
+        for k in st.gone.get(id).into_iter().flatten() {
+            removers.entry(k.clone()).or_insert(*id);
+        }
         for k in steps.iter().flat_map(exec::created_keys) {
             creators.insert(k, *id);
         }
@@ -2531,9 +2538,8 @@ pub fn attribute(diff: &mut [ElemDiff], st: &PlanState, ed: &Editor) -> usize {
         // both halves of a reused id: the new element is its creator's, the old one its remover's
         e.item = match (e.kind, creators.get(&e.key).copied()) {
             (RowKind::Created, Some(c)) => Some(c),
-            (RowKind::Deleted, Some(c)) => {
-                removers.get(&e.key).copied().or_else(|| declaring(&e.key, Some(c)))
-            }
+            // what went by a cascade is in no declaration
+            (RowKind::Deleted, c) => removers.get(&e.key).copied().or_else(|| declaring(&e.key, c)),
             _ => declaring(&e.key, None),
         };
         let table = rows::ELEMENT_TABLES.iter().copied().find(|t| *t == e.key.0);
