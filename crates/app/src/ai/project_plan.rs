@@ -1623,6 +1623,22 @@ fn key_map(p: &GProject, building: u32) -> BTreeMap<u32, String> {
             m.insert(block + slots::SLAB, sl.clone());
         }
     }
+    // the other roofs, and the walls, the door and the cover of every stair head
+    for (rel, _, _) in split_roofs(p) {
+        if rel != ROOF_REL {
+            let part = if rel < slots::HEADS { rel - ROOF_REL } else { rel };
+            m.insert(rel, format!("{}/part-{part}", pk.roof));
+        }
+    }
+    for (h, hd) in heads(p).iter().enumerate() {
+        let base = slots::HEADS + h as u32 * slots::HEAD_SLOTS;
+        let head = format!("{}/stair-head-{h}", pk.roof);
+        for j in 0..hd.ring.len() as u32 {
+            m.insert(base + j, format!("{head}/wall-{j}"));
+        }
+        m.insert(base + 4, format!("{head}/door"));
+        m.insert(base + 5, format!("{head}/cover"));
+    }
     m.insert(ROOF_REL, pk.roof);
     m
 }
