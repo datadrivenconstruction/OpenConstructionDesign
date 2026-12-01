@@ -6,7 +6,7 @@
 //! of every lift shaft. Every number is a rule.
 
 use ddc_geom::math::{v3, V3};
-use ddc_geom::mep::PipeMaterial;
+use ddc_geom::mep::{self, PipeMaterial};
 
 use super::rules::rule;
 use super::svc::{self, pipe_run};
@@ -469,6 +469,7 @@ fn sprinklers(p: &mut GProject) {
     svc::add_holes(p, &holes);
     let mut rs: Vec<&mut super::GRun> = p.fire.runs.iter_mut().map(|r| &mut r.run).collect();
     svc::spread_nodes(&mut rs);
+    go_round(p);
     let ports = ports(p);
     let refs: Vec<&super::GRun> = p.fire.runs.iter().map(|r| &r.run).collect();
     // a zone's booster pump passes the water from the zone below through to its riser
@@ -482,6 +483,175 @@ fn sprinklers(p: &mut GProject) {
         .collect();
     let faults = svc::net_faults_through(&refs, &ports, &through);
     p.fire.issues.extend(faults.into_iter().map(|f| f.1));
+}
+
+/// Re-lays every piece of a branch, main or drop that meets a duct, terminal, shaft, column,
+/// other service or another sprinkler run: the cheapest way round in the ceiling void between
+/// the same two points, a drop still rising plumb from its head. Where runs join stays put.
+fn go_round(p: &mut GProject) {
+    use super::mech::detour::{clear, detour_keep, Joined, Keep, Room};
+    use super::mech::geo::{ceiling, dist, grow, overlap, seg_box, soffit, Bx, P3};
+    let gap = svc::gap();
+    let n = p.storeys.len();
+    let mut fixed: Vec<Bx> = svc::obstacles_with(p, true).iter().map(|o| grow(&o.0, gap)).collect();
+    for r in p.services.water.iter().chain(&p.services.elec) {
+        let q = svc::pts(r);
+        fixed.extend(q.windows(2).map(|w| grow(&svc::seg_box(&r.section, w[0], w[1]), gap)));
+    }
+    // the obstacles by plan cell, a head spacing square
+    let cell = rule("fire.head_spacing");
+    let cells = |b: &Bx| {
+        let (i0, j0, i1, j1) = ((b[0] / cell).floor() as i64, (b[1] / cell).floor() as i64, (b[3] / cell).floor() as i64, (b[4] / cell).floor() as i64);
+        (i0..=i1).flat_map(move |x| (j0..=j1).map(move |y| (x, y)))
+    };
+    let mut grid: std::collections::HashMap<(i64, i64), Vec<usize>> = Default::default();
+    for (x, b) in fixed.iter().enumerate() {
+        for c in cells(b) {
+            grid.entry(c).or_default().push(x);
+        }
+    }
+    let near = |b: &Bx| {
+        let mut v: Vec<usize> = cells(b).flat_map(|c| grid.get(&c).into_iter().flatten().copied()).collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    };
+    let half = |r: &super::GRun| {
+        let (w, h) = r.section.envelope().wh();
+        w.max(h) / 2.0
+    };
+    let on = |q: P3, a: P3, b: P3| {
+        let (lo, hi) = ([a.0.min(b.0), a.1.min(b.1), a.2.min(b.2)], [a.0.max(b.0), a.1.max(b.1), a.2.max(b.2)]);
+        [q.0, q.1, q.2].iter().enumerate().all(|(i, v)| *v > lo[i] - svc::TOL && *v < hi[i] + svc::TOL)
+    };
+    for _ in 0..2 {
+        let mut moved = false;
+        for i in 0..p.fire.runs.len() {
+            if p.fire.runs[i].kind == FireRun::Riser || p.fire.runs[i].run.storey >= n || p.fire.runs[i].run.points.len() < 2 {
+                continue;
+            }
+            let mut tried: Vec<(P3, P3)> = vec![];
+            let budget = p.fire.runs[i].run.points.len() * 4;
+            while tried.len() <= budget {
+                let r = p.fire.runs[i].run.clone();
+                let k = r.storey;
+                let (e, top) = (p.storeys[k].elevation, soffit(p, k));
+                let h = half(&r);
+                // the run cut at every point another run ends on it
+                let ends: Vec<P3> = p.fire.runs.iter().enumerate().filter(|(j, o)| *j != i && !o.run.points.is_empty()).flat_map(|(_, o)| [o.run.points[0], o.run.points[o.run.points.len() - 1]]).collect();
+                let mut cut: Vec<(usize, P3)> = vec![];
+                for (s, w) in r.points.windows(2).enumerate() {
+                    let (a, b) = (w[0], w[1]);
+                    let mut at: Vec<P3> = ends.iter().copied().filter(|q| on(*q, a, b) && dist(*q, a) > svc::TOL && dist(*q, b) > svc::TOL).collect();
+                    at.sort_by(|u, v| dist(a, *u).total_cmp(&dist(a, *v)));
+                    at.dedup_by(|u, v| dist(*u, *v) < svc::TOL);
+                    cut.push((s, a));
+                    cut.extend(at.into_iter().map(|q| (s, q)));
+                    if s + 2 == r.points.len() {
+                        cut.push((s, b));
+                    }
+                }
+                let band = (ceiling(p, k) + h + gap, top - h - gap);
+                let sb = bbox(&p.storeys[k].layout.slab);
+                let inset = crate::WallRole::Exterior.thickness() + h;
+                let plan = [sb[0] + inset, sb[1] + inset, sb[2] - inset, sb[3] - inset];
+                let margin = rule("fire.head_spacing") / 2.0;
+                let mut next: Option<(usize, Vec<P3>)> = None;
+                for c in 0..cut.len() - 1 {
+                    let (s, a, b) = (cut[c].0, cut[c].1, cut[c + 1].1);
+                    if [a.2, b.2].iter().any(|z| *z < e || *z > top) || tried.contains(&(a, b)) {
+                        continue;
+                    }
+                    let (x0, x1, y0, y1) = (a.0.min(b.0), a.0.max(b.0), a.1.min(b.1), a.1.max(b.1));
+                    let step = 2.0 * svc::bend_max(&r);
+                    let room = Room {
+                        lo: ((x0 - margin).max(plan[0]).min(x0), (y0 - margin).max(plan[1]).min(y0), band.0.min(a.2).min(b.2)),
+                        hi: ((x1 + margin).min(plan[2]).max(x1), (y1 + margin).min(plan[3]).max(y1), band.1.max(a.2).max(b.2)),
+                        half: h,
+                        step: (step, step),
+                    };
+                    let reach = grow(&[room.lo.0, room.lo.1, room.lo.2, room.hi.0, room.hi.1, room.hi.2], h);
+                    // the boxes about `area`: obstacles, other pieces, and the pieces joined at the ends
+                    let gather = |area: &Bx| {
+                        let mut solid: Vec<Bx> = near(area).into_iter().map(|x| fixed[x]).filter(|x| overlap(x, area, 0.0)).collect();
+                        let mut joined: Vec<Joined> = vec![];
+                        let mut legs = (mep::junction_leg(&r.section), mep::junction_leg(&r.section));
+                        for (j, o) in p.fire.runs.iter().enumerate() {
+                            let ho = half(&o.run);
+                            let pieces: Vec<(P3, P3)> = if j == i {
+                                cut.windows(2).enumerate().filter(|(d, _)| *d != c).map(|(_, w)| (w[0].1, w[1].1)).collect()
+                            } else {
+                                o.run.points.windows(2).map(|w| (w[0], w[1])).collect()
+                            };
+                            for (u, v) in pieces {
+                                let bx = seg_box(u, v, ho, ho);
+                                if !overlap(&bx, area, gap) {
+                                    continue;
+                                }
+                                match [a, b].into_iter().find(|q| on(*q, u, v)) {
+                                    Some(q) => {
+                                        joined.push((bx, q, h + ho + gap));
+                                        let leg = mep::junction_leg(&o.run.section);
+                                        if q == a {
+                                            legs.0 = legs.0.max(leg);
+                                        } else {
+                                            legs.1 = legs.1.max(leg);
+                                        }
+                                    }
+                                    None => solid.push(grow(&bx, gap)),
+                                }
+                            }
+                        }
+                        (solid, joined, legs)
+                    };
+                    // a level piece may keep its own height, the rest of the way lies in the void
+                    let flat = if (a.2 - b.2).abs() < 1e-9 { (band.0.min(a.2), band.1.max(a.2)) } else { band };
+                    let keep = Keep { flat, clip: true };
+                    let (solid, joined, _) = gather(&grow(&seg_box(a, b, h, h), h + gap));
+                    if clear(&[a, b], h, &keep, &solid, &joined) {
+                        continue;
+                    }
+                    let (solid, joined, legs) = gather(&reach);
+                    tried.push((a, b));
+                    let Some(path) = detour_keep(a, b, &room, &keep, &solid, &joined) else { continue };
+                    let path = straight(path);
+                    let pv: Vec<V3> = path.iter().map(|q| v3(q.0, q.1, q.2)).collect();
+                    if mep::route(&pv, &|u| svc::radius(&r, u), legs).is_err() {
+                        continue;
+                    }
+                    next = Some((s, path));
+                    break;
+                }
+                let Some((s, path)) = next else { break };
+                // the way round goes into the run's segment `s`, between its ends
+                let mut out: Vec<P3> = r.points[..=s].to_vec();
+                out.extend(path);
+                out.extend(r.points[s + 1..].iter().copied());
+                out.dedup_by(|u, v| dist(*u, *v) < 1e-9);
+                p.fire.runs[i].run.points = out;
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+}
+
+/// The path without the points in the middle of a straight stretch.
+fn straight(v: Vec<(f64, f64, f64)>) -> Vec<(f64, f64, f64)> {
+    use super::mech::geo::{turn, unit};
+    let mut out: Vec<(f64, f64, f64)> = vec![];
+    for q in v {
+        if out.len() >= 2 {
+            let (a, b) = (out[out.len() - 2], out[out.len() - 1]);
+            if turn(unit(a, b), unit(b, q)) < svc::TOL {
+                out.pop();
+            }
+        }
+        out.push(q);
+    }
+    out
 }
 
 /// A run that starts or ends at the plan point.

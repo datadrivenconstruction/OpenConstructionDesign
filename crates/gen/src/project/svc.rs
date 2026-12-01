@@ -1273,7 +1273,7 @@ fn half(sec: &Section, a: V3, b: V3) -> (f64, f64, f64) {
     }
 }
 
-fn seg_box(sec: &Section, a: V3, b: V3) -> [f64; 6] {
+pub(crate) fn seg_box(sec: &Section, a: V3, b: V3) -> [f64; 6] {
     let (hx, hy, hz) = half(sec, a, b);
     [
         a.x.min(b.x) - hx,

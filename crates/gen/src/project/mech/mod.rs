@@ -6,7 +6,7 @@
 //! every coil, schedules and a schematic. Opt-in by `mep.hvac.system`: at `off` nothing here
 //! runs and every project stays as it was.
 
-mod detour;
+pub(crate) mod detour;
 pub mod ducts;
 pub mod equip;
 pub mod geo;
