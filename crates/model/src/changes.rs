@@ -729,6 +729,16 @@ impl crate::Model {
         }
     }
 
+    /// Elements deleted after `since`, whatever wrote it, whose id is still free. `since` is a
+    /// [`Self::change_head`] of this model object.
+    pub fn gone_since(&self, since: u64) -> HashSet<(String, i64)> {
+        let Ok(t) = self.tracker.lock() else {
+            return HashSet::new();
+        };
+        let gone = t.lives.gone.iter().filter(|(_, at)| **at >= since);
+        gone.map(|((tb, id), _)| (tb.to_string(), *id)).collect()
+    }
+
     /// Element ids that another element took after `since`: the row was deleted, then inserted
     /// again, by whatever operation. Undone steps and rows rewritten in place are not among
     /// them. `since` is a [`Self::change_head`] of this model object.
