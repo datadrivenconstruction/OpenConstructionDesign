@@ -9,5 +9,9 @@
  "ai.issue.material_suggest": "Không có vật liệu tên “{0}” trong dự án: Áp dụng sẽ thêm mới. Có phải ý bạn là “{1}”?",
  "ai.issue.conflict": "Mục này không thể chạy: {0}",
  "ai.issue.too_large": "{0} phần tử sẽ thay đổi, vượt giới hạn {1}. Cần được cho phép",
- "ai.issue.replan_failed": "Không thể tính lại kế hoạch. Đang chụp một bản sao mới của mô hình"
+ "ai.issue.replan_failed": "Không thể tính lại kế hoạch. Đang chụp một bản sao mới của mô hình",
+ "ai.issue.rule_more": "{1} kết quả quy tắc khác sau {0} kết quả đầu không được liệt kê. Chạy kiểm tra trên mô hình để xem tất cả",
+ "ai.apply.running": "Đang áp dụng kế hoạch: đã ghi {rows} hàng, bước {step}/{steps}",
+ "ai.apply.busy": "Đang ghi một lần áp dụng: hãy đợi đến khi xong",
+ "ai.apply.starting": "Đang áp dụng kế hoạch"
 }

@@ -9,5 +9,9 @@
  "ai.issue.material_suggest": "项目中没有名为“{0}”的材质：应用时将新建一个。您是否指的是“{1}”？",
  "ai.issue.conflict": "此条目无法执行：{0}",
  "ai.issue.too_large": "将更改 {0} 个元素，超过 {1} 的限制。需要许可",
- "ai.issue.replan_failed": "无法重新计算计划。正在重新获取模型副本"
+ "ai.issue.replan_failed": "无法重新计算计划。正在重新获取模型副本",
+ "ai.issue.rule_more": "前 {0} 条之后还有 {1} 条规则检查结果未列出。在模型上运行检查以查看全部",
+ "ai.apply.running": "正在应用方案：已写入 {rows} 行，第 {step}/{steps} 步",
+ "ai.apply.busy": "正在写入应用：请等待完成",
+ "ai.apply.starting": "正在应用方案"
 }

@@ -9,5 +9,9 @@
  "ai.issue.material_suggest": "Intet materiale ved navn \"{0}\" i projektet: Anvend ville tilføje et nyt. Mente du \"{1}\"?",
  "ai.issue.conflict": "Dette punkt kan ikke køres: {0}",
  "ai.issue.too_large": "{0} elementer ville ændre sig, over grænsen på {1}. Tilladelse kræves",
- "ai.issue.replan_failed": "Planen kunne ikke genberegnes. En ny kopi af modellen tages"
+ "ai.issue.replan_failed": "Planen kunne ikke genberegnes. En ny kopi af modellen tages",
+ "ai.issue.rule_more": "{1} flere regelfund efter de første {0} vises ikke. Kør kontrollerne på modellen for at se dem alle",
+ "ai.apply.running": "Anvender planen: {rows} rækker skrevet, trin {step} af {steps}",
+ "ai.apply.busy": "En anvendelse skrives: vent til den er færdig",
+ "ai.apply.starting": "Anvender planen"
 }

@@ -15,5 +15,5 @@
  "ai.apply.parts": "Applied {rows} rows in {parts} parts, one undo step",
  "ai.apply.running": "Applying the plan: {rows} rows written, step {step} of {steps}",
  "ai.apply.busy": "An Apply is being written: wait until it is done",
-"ai.apply.starting": "Applying the plan"
+ "ai.apply.starting": "Applying the plan"
 }
