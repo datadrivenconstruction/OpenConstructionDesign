@@ -19,8 +19,11 @@ const ON_LEVEL: &[&str] = &[
 /// Tables with a `level` that hold no element of the storey: quantities, annotations, checks,
 /// and rows read as parts of their element.
 #[cfg(test)]
-const NOT_HELD: &[&str] =
-    &["mass_host", "mass_qty", "dim", "underlay", "viewport", "clash_item", "wall_attach_level"];
+const NOT_HELD: &[&str] = &[
+    "mass_host", "mass_qty", "dim", "underlay", "viewport", "clash_item", "wall_attach_level",
+    // a view listed in the source file (`source::merge`): its `level` is a name, it places no element
+    "src_view",
+];
 
 /// Rows of an element: (table, owner column, table of the owner).
 const PARTS: &[(&str, &str, &str)] = &[
