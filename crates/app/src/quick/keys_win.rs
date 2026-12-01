@@ -302,7 +302,14 @@ fn key_row(
         egui::pos2(left, rect.top()),
         egui::pos2(x.max(left + 1.0), rect.bottom()),
     );
-    let name_w = (area.width() * 0.6).max(1.0);
+    // the category gives way to a long name; a warning or the recording hint keeps its share
+    let share = (area.width() * 0.6).max(1.0);
+    let name_w = if recording || r.clash.is_some() {
+        share
+    } else {
+        let full = widgets::elide(ui, &r.name, th.font(Role::Body), s.text_primary, f32::INFINITY);
+        (full.size().x.ceil() + 1.0).max(share).min(area.width())
+    };
     let name_rect = egui::Rect::from_min_size(area.min, egui::vec2(name_w, row_h));
     widgets::text::paint_in(
         ui,
