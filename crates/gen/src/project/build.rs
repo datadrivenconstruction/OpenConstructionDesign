@@ -1567,6 +1567,20 @@ pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
             break;
         }
     }
+    // a plate no bank fits in the given order may start each floor at another room
+    if spec.plate.is_some() && !spec.traits.flats && matches!(r, Err(GenError::Infeasible(_))) {
+        let bank = super::rules::scoped(&spec.rules, || lift_plan(spec).cars);
+        for cars in (1..=bank.max(1)).rev() {
+            let mut s = spec.clone();
+            if cars < bank && s.rules.set(super::rules::Layer::Brief, "core.lift_bank_max", f64::from(cars)).is_err() {
+                break;
+            }
+            if let Ok(p) = super::plate::turning(|| run(&s)) {
+                r = Ok(p);
+                break;
+            }
+        }
+    }
     // a default flat mix the facade cannot hold sheds its largest flat at a time
     let mut s = spec.clone();
     let mut shed = 0;

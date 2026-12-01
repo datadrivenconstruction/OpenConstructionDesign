@@ -19,6 +19,7 @@ use super::{names, slots, GProject, PRole, PRoof, PRoom, PStorey, Pin, ProjectSp
 use crate::layout::DOOR_H;
 use crate::{GLayout, GOpening, GRoom, GShaft, GStair, GWall, GenError, WallRole};
 use ddc_geom::{v2, V2};
+use std::cell::Cell;
 
 /// Clearance of a cut from a corner and from another cut of the same loop.
 const MARGIN: f64 = 0.3;
@@ -1058,6 +1059,7 @@ fn plan_floor_with(
     core: Option<&Core>,
     next_apt: &mut u32,
     tight: u8,
+    turn: usize,
 ) -> Result<FloorPlan, GenError> {
     let lang = spec.lang;
     let mut items: Vec<Item> = vec![];
@@ -1077,6 +1079,11 @@ fn plan_floor_with(
                 items.push(Item::Room(RoomReq { count: 1, ..r.clone() }));
             }
         }
+    }
+    // the entrance stays first, the rooms after it start further on
+    let rooms = &mut items[usize::from(k == 0)..];
+    if !rooms.is_empty() {
+        rooms.rotate_left(turn % rooms.len());
     }
     let mut pl = Planner { spec, plan: FloorPlan::default(), next_apt };
     let mut lps: Vec<Lp> = rbs.iter().map(|rb| Lp::with_runs(rb, d, df, tight)).collect();
@@ -1838,16 +1845,42 @@ fn plate_band(spec: &ProjectSpec, regions: &[Region]) -> Result<f64, GenError> {
 /// takes the cuts at the bare margin before the storey is refused.
 fn storey(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u32) -> Result<PStorey, GenError> {
     let first = *next_apt;
-    let mut r = storey_with(sh, k, region, slab.clone(), next_apt, 0);
+    let mut r = storey_with(sh, k, region, slab.clone(), next_apt, 0, 0);
     for tight in 1..=2 {
         let Err(e) = r else { break };
         *next_apt = first;
-        r = storey_with(sh, k, region, slab.clone(), next_apt, tight).map_err(|_| e);
+        r = storey_with(sh, k, region, slab.clone(), next_apt, tight, 0).map_err(|_| e);
+    }
+    if !TURNS.with(Cell::get) || sh.spec.traits.flats {
+        return r;
+    }
+    let n = sh.spec.storey_rooms(k).iter().map(|r| r.count as usize).sum::<usize>();
+    for (turn, tight) in (1..n).flat_map(|turn| (0..=2).map(move |tight| (turn, tight))) {
+        let Err(e) = r else { break };
+        *next_apt = first;
+        r = storey_with(sh, k, region, slab.clone(), next_apt, tight, turn).map_err(|_| e);
     }
     r
 }
 
-fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u32, tight: u8) -> Result<PStorey, GenError> {
+thread_local! {
+    static TURNS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `f` with storeys that may start their programme at any of its rooms when the given order fails.
+pub(super) fn turning<T>(f: impl FnOnce() -> T) -> T {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            TURNS.with(|t| t.set(self.0));
+        }
+    }
+    let _reset = Reset(TURNS.with(|t| t.replace(true)));
+    f()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u32, tight: u8, turn: usize) -> Result<PStorey, GenError> {
     let spec = sh.spec;
     let (d, df, c) = (sh.d, sh.df, spec.corridor);
     let fl = k + 1;
@@ -1861,7 +1894,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     let rbs = offset::bands(region, d).map_err(|e| infeasible(format!("floor {fl}: {e}")))?;
     let core = sh.core.filter(|_| spec.has_stair());
-    let mut plan = plan_floor_with(spec, k, &rbs, d, df, core, next_apt, tight)?;
+    let mut plan = plan_floor_with(spec, k, &rbs, d, df, core, next_apt, tight, turn)?;
     // the central core's cells
     let central = core.filter(|c| c.band.is_none());
     let core_first = plan.units.len();
