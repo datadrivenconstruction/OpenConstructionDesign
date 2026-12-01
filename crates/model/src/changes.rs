@@ -136,9 +136,9 @@ impl Lives {
     }
 }
 
-/// Element ids another element took, see [`crate::Model::retaken_since`]. `true`: the element
-/// that had the id was deleted in the same span; `false`: before it.
-pub type Retaken = HashMap<(String, i64), bool>;
+/// Element ids another element took, see [`crate::Model::retaken_since`], with the change head at
+/// which the element that had the id was deleted.
+pub type Retaken = HashMap<(String, i64), u64>;
 
 /// Forgets the births and deletions of a part of the open transaction that was rolled back to
 /// its savepoint: on drop, unless [`Rewind::keep`] was called.
@@ -700,7 +700,7 @@ impl crate::Model {
             .iter()
             .filter_map(|((tb, id), v)| {
                 let (gone, _) = v.iter().find(|(_, born)| *born >= since)?;
-                Some(((tb.to_string(), *id), *gone >= since))
+                Some(((tb.to_string(), *id), *gone))
             })
             .collect()
     }

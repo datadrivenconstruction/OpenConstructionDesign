@@ -67,14 +67,15 @@ impl Receipt {
     pub fn summarize(op_seq: i64, diff: &[ElemDiff], checked: &[u32]) -> Option<Receipt> {
         let mut by: BTreeMap<&str, usize> = BTreeMap::new();
         let mut ids: Vec<ElKey> = Vec::new();
-        let mut seen: HashSet<&ElKey> = HashSet::new();
+        let mut seen: HashSet<(&ElKey, bool)> = HashSet::new();
         let mut n = 0;
         for e in diff {
             let Some(item) = e.item else { continue };
             if !checked.contains(&item) || !ELEMENT_TABLES.contains(&e.key.0.as_str()) {
                 continue;
             }
-            if !seen.insert(&e.key) {
+            // an id taken again is two elements: the one that went and the new one
+            if !seen.insert((&e.key, e.kind == RowKind::Deleted)) {
                 continue;
             }
             n += 1;
