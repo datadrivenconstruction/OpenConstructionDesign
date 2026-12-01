@@ -55,6 +55,7 @@ pub mod plan_read;
 pub mod point;
 pub mod pose;
 pub mod snapshot;
+pub mod storey_lock;
 pub mod preview;
 pub mod project_plan;
 pub mod shell_plan;

@@ -938,6 +938,12 @@ pub struct CompileCx<'a> {
 pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanError> {
     let top = cx.ed.model.op_top()?;
     let saved = cx.slots.clone();
+    // a project's own rebuild works around its locks (`project_plan::revise`)
+    let own = match op {
+        PlanOp::Project(p) => Some(p.pid.as_str()),
+        _ => None,
+    };
+    let locked = super::storey_lock::before(&cx.ed.model, own)?;
     // derived tables once per item, as the Apply recomputes them once (`exec::exec_all`)
     cx.ed.model.hold_derived();
     let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op)));
@@ -946,6 +952,10 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         Ok(r) => r.and_then(|steps| settled.map(|()| steps).map_err(PlanError::from)),
         Err(panic) => std::panic::resume_unwind(panic),
     };
+    let res = res.and_then(|steps| match locked.refusal(&cx.ed.model)? {
+        Some(why) => Err(PlanError(why)),
+        None => Ok(steps),
+    });
     if res.is_err() {
         cx.ed.model.rollback_to(top)?;
         *cx.slots = saved;

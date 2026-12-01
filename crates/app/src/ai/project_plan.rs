@@ -292,6 +292,44 @@ pub fn slot_of(m: &Model, table: &str, id: i64) -> Result<Option<(String, u32)>,
     Ok(None)
 }
 
+/// The storeys a stored project locks whole, each with the level its walls or rooms stand on.
+pub fn locked_storeys(m: &Model) -> Result<Vec<super::storey_lock::Held>, PlanError> {
+    let mut out = vec![];
+    for (pid, head) in stored(m)? {
+        let of_storey = |l: &locks::Lock| match &l.target {
+            locks::Target::Storey(k) => Some((*k, l.label())),
+            _ => None,
+        };
+        let storeys: Vec<(usize, String)> =
+            locks::of_brief(&head["input"])?.iter().filter_map(of_storey).collect();
+        if storeys.is_empty() {
+            continue;
+        }
+        let basements = project::parse_spec(&head["input"]).map(|s| s.basements).unwrap_or(0) as usize;
+        let s = load(m, &pid)?;
+        for (k, label) in storeys {
+            let on = |rel: u32| {
+                let block = slots::locate(rel).map(|l| l.0);
+                block.and_then(|b| slots::floor_of(b, basements)) == Some(slots::Floor::Storey(k))
+            };
+            let level = s
+                .recs
+                .iter()
+                .filter(|(rel, r)| matches!(r.table.as_str(), "wall" | "room") && on(**rel))
+                .find_map(|(_, r)| {
+                    let sql = format!("SELECT level FROM {} WHERE id=?1", r.table);
+                    m.sql().query_row(&sql, [r.id], |x| x.get::<_, i64>(0)).ok()
+                });
+            // with every wall and room of the ground storey gone its level is in the head
+            let level = level.or_else(|| head["level"].as_i64().filter(|_| k == 0));
+            if let Some(level) = level {
+                out.push(super::storey_lock::Held { pid: pid.clone(), label, level });
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// A project id not stored and not in `drafted`.
 pub fn next_pid(m: &Model, drafted: &[String]) -> Result<String, PlanError> {
     let top = stored(m)?

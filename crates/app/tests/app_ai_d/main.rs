@@ -16,3 +16,4 @@ mod e2e_ai_readset;
 mod e2e_ai_rules;
 mod e2e_param_lock;
 mod e2e_roof_walls;
+mod e2e_storey_lock;
