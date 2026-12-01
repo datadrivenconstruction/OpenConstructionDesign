@@ -681,6 +681,7 @@ impl Model {
         }
         let _s = crate::perf::span("model.settle_derived");
         crate::struct_ext::clear_stash();
+        let lives = crate::changes::Rewind::new(&self.tracker);
         let res = (|| -> Result<(), Error> {
             let tx = scope(&mut self.db)?;
             // dimension geometry is still as before the held operations: undo brings it back
@@ -700,6 +701,7 @@ impl Model {
             self.regen = Default::default();
             return res;
         }
+        lives.keep();
         self.regen.promote(self.change_head());
         self.adopt_struct();
         Ok(())
