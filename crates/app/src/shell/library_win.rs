@@ -271,7 +271,8 @@ pub fn show(
                         .response
                         .rect
                     };
-                    pane(ui, SIDE_W, &mut |ui| sources(ui, th, cat, entries, lib));
+                    let side = side_w(ui, th, cat, entries);
+                    pane(ui, side, &mut |ui| sources(ui, th, cat, entries, lib));
                     ui.separator();
                     let mid = (ui.available_width() - DETAILS_W - space::MD).max(CARD_W);
                     let cards = pane(ui, mid, &mut |ui| grid(ui, th, cat, entries, lib));
@@ -284,6 +285,21 @@ pub fn show(
         });
     });
     open
+}
+
+/// Width of the left pane: every source and category name whole beside its count, up to a
+/// third of the dialog.
+fn side_w(ui: &egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry]) -> f32 {
+    let font = th.font(Role::TableCell);
+    let names = Source::ALL
+        .iter()
+        .map(|s| cat.t(s.key()))
+        .chain(entries.iter().map(|e| category_label(cat, e.fam.category.name())));
+    let widest = names
+        .map(|n| ui.painter().layout_no_wrap(n, font.clone(), egui::Color32::WHITE).size().x)
+        .fold(0.0, f32::max);
+    let need = widest + COUNT_W + 2.0 * space::LG + space::SM;
+    need.clamp(SIDE_W, (ui.available_width() / 3.0).max(SIDE_W))
 }
 
 /// Test hook: remembers the list, details and footer rects of the frame.
@@ -533,6 +549,10 @@ fn card(
     let label = card_label(cat, &e.fam);
     note_card(ui.ctx(), &label, rect);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &label));
+    // a card its scroll hides paints nothing and spends no thumbnail
+    if !ui.is_rect_visible(rect) {
+        return resp;
+    }
     let s = th.sem();
     let (fill, line) = if on {
         (s.selection_bg, s.accent)

@@ -10,6 +10,7 @@ use super::{prop_head, prop_rows};
 use super::tree_ux::{self, Target};
 use crate::ai::ui::modes::{self as ai_modes, AiMode};
 use ddc_ui::widgets::shell_kit;
+use crate::ui_kit::KitScroll;
 
 #[path = "browser_sec.rs"]
 pub(crate) mod browser_sec;
@@ -301,7 +302,7 @@ impl EditorApp {
                 egui::ScrollArea::vertical()
                     .id_salt("ddc-browser.scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| {
+                    .kit_show(ui, |ui| {
                         // rows sit edge to edge: one pitch in every section
                         ui.spacing_mut().item_spacing.y = 0.0;
                         let mut row =
