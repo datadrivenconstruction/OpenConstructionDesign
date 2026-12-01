@@ -801,17 +801,6 @@ impl EditorApp {
     }
 
     /// Snapshot scheduled: the working file is written on its own connection in the background, the in-memory model here.
-    #[cfg(test)]
-    pub(crate) fn write_autosave_now(&mut self) {
-        self.write_autosave();
-    }
-
-    /// When the last snapshot was started.
-    #[cfg(test)]
-    pub(crate) fn autosave_started(&self) -> Instant {
-        self.autosave.last_at
-    }
-
     fn write_autosave(&mut self) {
         if crate::ai::apply_job::away() {
             return;
@@ -1674,6 +1663,19 @@ pub(crate) fn layout_recover(app: &mut EditorApp, ctx: &egui::Context) {
     // the crash note reads the autosave folder: none is on disk here
     app.chrome.recover_note = Some(None);
     app.recover_window(ctx);
+}
+
+// after the dialog code: its test reads this file up to the first test-only item
+#[cfg(test)]
+impl EditorApp {
+    pub(crate) fn write_autosave_now(&mut self) {
+        self.write_autosave();
+    }
+
+    /// When the last snapshot was started.
+    pub(crate) fn autosave_started(&self) -> Instant {
+        self.autosave.last_at
+    }
 }
 
 #[cfg(test)]
