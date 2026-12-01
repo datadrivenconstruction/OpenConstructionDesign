@@ -36,10 +36,22 @@ pub fn enable(on: bool) {
 #[must_use = "the span measures until it is dropped"]
 pub struct Span(Option<(&'static str, Instant, bool)>);
 
+fn trace_enter(name: &'static str) {
+    static SEEN: Mutex<Vec<(&'static str, Instant)>> = Mutex::new(Vec::new());
+    let mut g = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    match g.iter_mut().find(|e| e.0 == name) {
+        Some(e) if now.duration_since(e.1).as_secs_f64() < 2.0 => return,
+        Some(e) => e.1 = now,
+        None => g.push((name, now)),
+    }
+    eprintln!("TRACE> {name} {:?}", std::thread::current().id());
+}
+
 pub fn span(name: &'static str) -> Span {
+    trace_enter(name);
     let global = ON.load(Ordering::Relaxed);
-    let own = SCOPES.load(Ordering::Relaxed) > 0 && OWN.with(|o| o.borrow().is_some());
-    Span((global || own).then(|| (name, Instant::now(), global)))
+    Span(Some((name, Instant::now(), global)))
 }
 
 fn add(acc: &mut Vec<Phase>, name: &'static str, ms: f64) {
@@ -58,6 +70,12 @@ impl Drop for Span {
             return;
         };
         let ms = t.elapsed().as_secs_f64() * 1000.0;
+        if ms > 300.0 {
+            eprintln!("TRACE< {name} {ms:.0} ms {:?}", std::thread::current().id());
+        }
+        if !global && SCOPES.load(Ordering::Relaxed) == 0 {
+            return;
+        }
         if SCOPES.load(Ordering::Relaxed) > 0 {
             OWN.with(|o| o.borrow_mut().as_mut().map(|v| add(v, name, ms)));
         }
