@@ -1227,6 +1227,73 @@ fn smoke_lobbies_of(spec: &ProjectSpec, st: &mut PStorey) -> usize {
     built
 }
 
+/// Cuts every straight inner wall that runs on past a room of `rings` at the corners of that
+/// room, so the stretch along the room is a wall of its own and can be rated. The stretch keeps
+/// the wall's index, the rest become new walls at the end; openings and wall-hosted fixtures go
+/// with their stretch. A wall is not cut through an opening.
+fn cut_at_outlines(l: &mut crate::GLayout, rings: &[Vec<P>]) {
+    for i in 0..l.walls.len() {
+        let w = l.walls[i].clone();
+        let len = dist(w.a, w.b);
+        if w.role == WallRole::Exterior || w.bulge != 0.0 || len < ON {
+            continue;
+        }
+        let u = ((w.b.0 - w.a.0) / len, (w.b.1 - w.a.1) / len);
+        let t_of = |q: P| (q.0 - w.a.0) * u.0 + (q.1 - w.a.1) * u.1;
+        let on_line = |q: P| ((q.0 - w.a.0) * u.1 - (q.1 - w.a.1) * u.0).abs() < ON;
+        // the stretches of the wall along an edge of a room
+        let mut spans: Vec<(f64, f64)> = vec![];
+        for r in rings {
+            for k in 0..r.len() {
+                let (p, q) = (r[k], r[(k + 1) % r.len()]);
+                if on_line(p) && on_line(q) {
+                    let (t0, t1) = (t_of(p).min(t_of(q)).max(0.0), t_of(p).max(t_of(q)).min(len));
+                    if t1 - t0 > ON {
+                        spans.push((t0, t1));
+                    }
+                }
+            }
+        }
+        let spanned = |t: f64| spans.iter().any(|s| t > s.0 && t < s.1);
+        let held = |t: f64| l.openings.iter().any(|o| o.wall == i && t > o.along - ON && t < o.along + o.width + ON);
+        let mut ts: Vec<f64> = spans
+            .iter()
+            .flat_map(|s| [s.0, s.1])
+            .filter(|&t| t > ON && t < len - ON && !spanned(t) && !held(t))
+            .collect();
+        ts.sort_by(f64::total_cmp);
+        ts.dedup_by(|a, b| (*a - *b).abs() < ON);
+        if ts.is_empty() {
+            continue;
+        }
+        let at = |t: f64| (w.a.0 + u.0 * t, w.a.1 + u.1 * t);
+        let ends: Vec<f64> = std::iter::once(0.0).chain(ts.iter().copied()).chain([len]).collect();
+        let first = ends.windows(2).position(|e| spanned((e[0] + e[1]) / 2.0)).unwrap_or(0);
+        let base = l.walls.len();
+        // the index of each piece: the stretch along the room keeps the wall's own
+        let ix = |k: usize| if k == first { i } else { base + k - usize::from(k > first) };
+        for (k, e) in ends.windows(2).enumerate() {
+            let a = if k == 0 { w.a } else { at(e[0]) };
+            let b = if k + 2 == ends.len() { w.b } else { at(e[1]) };
+            let piece = GWall { a, b, ..w.clone() };
+            if k == first {
+                l.walls[i] = piece;
+            } else {
+                l.walls.push(piece);
+            }
+        }
+        let piece_of = |t: f64| ts.iter().filter(|&&c| c < t).count();
+        for o in l.openings.iter_mut().filter(|o| o.wall == i) {
+            let k = piece_of(o.along + o.width / 2.0);
+            o.wall = ix(k);
+            o.along -= ends[k];
+        }
+        for f in l.fixtures.iter_mut().filter(|f| f.wall == Some(i)) {
+            f.wall = Some(ix(piece_of(t_of(f.at))));
+        }
+    }
+}
+
 /// Encloses the stair rooms per `egress.protected_stairs`: `none` leaves them open, `enclosed`
 /// rates the walls around every stair room (`fire.stair_rating`, or `fire.stair_rating_tall`
 /// from `fire.tall_storeys` storeys on), `smokeproof` always takes the tall rating. A
@@ -1278,6 +1345,7 @@ pub fn protect_stairs(spec: &ProjectSpec, p: &mut GProject) {
             .filter(|(m, g)| m.kind == RoomKind::Stair || g.name == SMOKE_LOBBY)
             .map(|(_, g)| g.polygon.clone())
             .collect();
+        cut_at_outlines(&mut st.layout, &stairs);
         for w in st.layout.walls.iter_mut() {
             if w.role == WallRole::Exterior || w.bulge != 0.0 {
                 continue;
