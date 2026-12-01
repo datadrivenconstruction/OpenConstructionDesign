@@ -631,6 +631,9 @@ struct Sync {
     fires: BTreeMap<u32, u32>,
     /// Fire resistance in minutes of the doors in rated walls, by slot.
     door_fires: BTreeMap<u32, u32>,
+    /// Free standing components whose slot the project no longer asks for: one of their type
+    /// asked at another slot (a fan that follows the top storey up) moves there in place.
+    spare: Vec<(u32, Rec, i64)>,
 }
 
 fn skip(cx: &mut CompileCx<'_>, table: &str, id: i64, why: &str) {
@@ -855,6 +858,20 @@ fn sync_group(
             continue;
         }
         let Some(r) = prev else {
+            if let Some(r) = take_spare(cx, sy, &w)? {
+                flush(cx, out, sy, &mut run)?;
+                let id = update(cx, out, sy, &w, r.id)?;
+                cx.slots.insert(sy.slot0 + w.rel, id);
+                let rec = Rec {
+                    table: w.table.to_string(),
+                    id,
+                    intent: fnv(&format!("{:?}", w.elem)),
+                    row: 0,
+                };
+                sy.recs.insert(w.rel, rec);
+                sy.fresh.insert(w.rel);
+                continue;
+            }
             run.push(w);
             continue;
         };
@@ -916,8 +933,55 @@ fn delete_gone(
                 skip(cx, &r.table, r.id, why);
                 sy.recs.insert(rel, r);
             }
+            Some(_) if r.table == "comp" => match free_comp_type(cx, r.id)? {
+                Some(ctype) => sy.spare.push((rel, r, ctype)),
+                None => delete(cx, out, &r)?,
+            },
             Some(_) => delete(cx, out, &r)?,
         }
+    }
+    Ok(())
+}
+
+/// The type of a component that stands free (no host), else None.
+fn free_comp_type(cx: &CompileCx<'_>, id: i64) -> Result<Option<i64>, PlanError> {
+    use rusqlite::OptionalExtension;
+    let sql = "SELECT ctype FROM comp WHERE id=?1 AND host_wall IS NULL AND host_slab IS NULL AND host_ceiling IS NULL";
+    Ok(cx.ed.model.sql().query_row(sql, [id], |r| r.get(0)).optional()?)
+}
+
+/// The spare component of `w`'s type nearest its place, taken out of the spares.
+fn take_spare(cx: &mut CompileCx<'_>, sy: &mut Sync, w: &Want) -> Result<Option<Rec>, PlanError> {
+    if w.table != "comp" || sy.spare.is_empty() {
+        return Ok(None);
+    }
+    let NewElem::Comp { host: None, at, .. } = &w.elem else {
+        return Ok(None);
+    };
+    let ModelStep::Comps { specs, .. } = resolve_group(cx, std::slice::from_ref(&w.elem))? else {
+        return Ok(None);
+    };
+    let Some(ctype) = specs.first().map(|c| c.ctype) else {
+        return Ok(None);
+    };
+    let mut best: Option<(usize, f64)> = None;
+    for (i, (_, r, t)) in sy.spare.iter().enumerate() {
+        if *t != ctype {
+            continue;
+        }
+        let xy: (f64, f64) = cx.ed.model.sql().query_row("SELECT x, y FROM comp WHERE id=?1", [r.id], |q| Ok((q.get(0)?, q.get(1)?)))?;
+        let d = (xy.0 - at.0).hypot(xy.1 - at.1);
+        if best.is_none_or(|b| d < b.1) {
+            best = Some((i, d));
+        }
+    }
+    Ok(best.map(|(i, _)| sy.spare.remove(i).1))
+}
+
+/// Spare components no slot took: deleted, as the slots they stood in.
+fn delete_spare(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync) -> Result<(), PlanError> {
+    for (_, r, _) in std::mem::take(&mut sy.spare) {
+        delete(cx, out, &r)?;
     }
     Ok(())
 }
@@ -1804,6 +1868,16 @@ fn sync_ducts(
         }
     }
     let old_comps: BTreeSet<i64> = sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
+    let systems: Vec<(String, SystemKind)> = std::iter::once(&h.names)
+        .chain(&h.nets)
+        .enumerate()
+        // with a dedicated unit the general extract is the return air, the dedicated one is exhausted
+        .flat_map(|(i, n)| {
+            let out = if i == 0 && !h.nets.is_empty() { SystemKind::ReturnAir } else { SystemKind::ExhaustAir };
+            [(n.0.clone(), SystemKind::SupplyAir), (n.1.clone(), out)]
+        })
+        .collect();
+    runs_in_place(cx, out, sy, &mut gone, &mut open, &runs, &keys, &systems)?;
     for (rel, r) in gone {
         match row_hash(&cx.ed.model, &r.table, r.id)? {
             None => {}
@@ -1822,15 +1896,7 @@ fn sync_ducts(
     // components that stood before keep the links they have
     links.retain(|l| !old_comps.contains(&l.0));
     let build = MepBuild {
-        systems: std::iter::once(&h.names)
-            .chain(&h.nets)
-            .enumerate()
-            // with a dedicated unit the general extract is the return air, the dedicated one is exhausted
-            .flat_map(|(i, n)| {
-                let out = if i == 0 && !h.nets.is_empty() { SystemKind::ReturnAir } else { SystemKind::ExhaustAir };
-                [(n.0.clone(), SystemKind::SupplyAir), (n.1.clone(), out)]
-            })
-            .collect(),
+        systems,
         runs: new_runs.iter().map(|&i| runs[i].clone()).collect(),
         links,
         ..MepBuild::default()
@@ -2106,6 +2172,7 @@ fn sync_mep(
             None => gone.push((rel, r)),
         }
     }
+    runs_in_place(cx, out, sy, &mut gone, &mut open_runs, &build.runs, &run_keys, &build.systems)?;
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
     gone.sort_by_key(|g| order(&g.1.table));
     for (rel, r) in gone {
@@ -2169,6 +2236,82 @@ fn sync_mep(
             sy.fresh.insert(rel);
         }
     }
+    Ok(())
+}
+
+/// Stored runs a revision changed take the planned path of a run of their own system in place,
+/// so the network keeps its ids: only a run with no stored counterpart is built, only a stored
+/// run with no planned one is deleted.
+#[allow(clippy::too_many_arguments)]
+fn runs_in_place(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    sy: &mut Sync,
+    gone: &mut Vec<(u32, Rec)>,
+    open: &mut [bool],
+    runs: &[(ddc_model::SysRef, ddc_model::RunSpec)],
+    keys: &[u64],
+    systems: &[(String, ddc_model::SystemKind)],
+) -> Result<(), PlanError> {
+    use ddc_model::SysRef;
+    let mut have = cx.ed.model.mep_systems()?;
+    // a system of the project the revision gives another kind keeps its id and runs
+    let stored: Vec<i64> = gone
+        .iter()
+        .filter(|g| g.1.table == "mep_run")
+        .filter_map(|g| cx.ed.model.mep_run(g.1.id).ok().map(|r| r.system))
+        .collect();
+    for (name, kind) in systems {
+        if let Some(s) = have.iter_mut().find(|s| s.name == *name && s.kind != *kind && stored.contains(&s.id)) {
+            push(cx, out, ModelStep::MepSystemKind { id: s.id, kind: *kind })?;
+            s.kind = *kind;
+        }
+    }
+    let mut rest = vec![];
+    for (rel, r) in std::mem::take(gone) {
+        let untouched = row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row);
+        if r.table != "mep_run" || !untouched {
+            rest.push((rel, r));
+            continue;
+        }
+        let stored = cx.ed.model.mep_run(r.id)?;
+        let Some(sys) = have.iter().find(|s| s.id == stored.system) else {
+            rest.push((rel, r));
+            continue;
+        };
+        let of_sys = |i: usize| match runs[i].0 {
+            SysRef::Id(id) => id == sys.id,
+            SysRef::New(k) => systems.get(k).is_some_and(|(n, kind)| *n == sys.name && *kind == sys.kind),
+        };
+        let from = stored.points.first().copied().unwrap_or_default();
+        let dist = |i: usize| {
+            let p = runs[i].1.points.first().copied().unwrap_or_default();
+            let level = if runs[i].1.level == stored.level { 0.0 } else { 1e9 };
+            level + (p.0 - from.0).hypot(p.1 - from.1).hypot(p.2 - from.2)
+        };
+        let pick = (0..runs.len())
+            .filter(|&i| open[i] && of_sys(i) && runs[i].1.section.domain == stored.section.domain)
+            .min_by(|&a, &b| dist(a).total_cmp(&dist(b)));
+        let Some(i) = pick else {
+            rest.push((rel, r));
+            continue;
+        };
+        open[i] = false;
+        let mut spec = runs[i].1.clone();
+        spec.system = sys.id;
+        spec.fit_bends();
+        push(cx, out, ModelStep::MepRun { id: r.id, spec })?;
+        cx.declared.insert(("mep_run".to_string(), r.id));
+        let rec = Rec {
+            table: r.table,
+            id: r.id,
+            intent: keys[i],
+            row: 0,
+        };
+        sy.recs.insert(rel, rec);
+        sy.fresh.insert(rel);
+    }
+    *gone = rest;
     Ok(())
 }
 
@@ -2347,6 +2490,7 @@ pub fn compile(
         opens: BTreeMap::new(),
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
+        spare: vec![],
     };
     let base = elevation_of(cx, op.level)?;
     let mut levels = vec![op.level];
@@ -2471,6 +2615,7 @@ pub fn compile(
             sync_group(cx, out, &mut sy, g)?;
         }
     }
+    delete_spare(cx, out, &mut sy)?;
     // wings and corner halls each carry their own roof after the main one
     let roof_at = |rel: u32, ring: Vec<(f64, f64)>, offset: f64, r: &ddc_gen::project::PRoof, edges: Vec<Option<f64>>| Want {
         rel,

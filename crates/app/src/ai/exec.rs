@@ -125,6 +125,16 @@ pub enum ModelStep {
         id: i64,
         spec: CompSpec,
     },
+    /// A stored network run takes its revised path in place and keeps its id.
+    MepRun {
+        id: i64,
+        spec: ddc_model::RunSpec,
+    },
+    /// A stored system takes the kind a revision gives it, keeping its runs.
+    MepSystemKind {
+        id: i64,
+        kind: ddc_model::SystemKind,
+    },
     Family {
         def: String,
         overwrite: bool,
@@ -373,6 +383,14 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         }
         ModelStep::Comp { id, spec } => {
             m.update_component(*id, spec)?;
+            vec![]
+        }
+        ModelStep::MepRun { id, spec } => {
+            m.update_mep_run(*id, spec)?;
+            vec![]
+        }
+        ModelStep::MepSystemKind { id, kind } => {
+            m.set_mep_system_kind(*id, *kind)?;
             vec![]
         }
         ModelStep::Family { def, overwrite } => {
