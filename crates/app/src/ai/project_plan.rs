@@ -623,6 +623,12 @@ impl Sync {
     fn row_before(&self, r: &Rec) -> Option<u64> {
         self.before.get(&(r.table.clone(), r.id)).copied()
     }
+
+    /// The row of `r` is an element of this step: the stored one is gone and its id was given
+    /// out again.
+    fn taken(&self, r: &Rec) -> bool {
+        self.recs.values().any(|x| x.id == r.id && x.table == r.table)
+    }
 }
 
 /// Tables whose stored elements are paired with the planned ones by what they are: a slot only
@@ -976,7 +982,8 @@ fn claim(cx: &CompileCx<'_>, sy: &mut Sync, wants: &[Want]) -> Result<Vec<Option
         let alike = intents.contains(&o.intent)
             || o.key.is_some_and(|k| keys.contains(&k))
             || (!o.points.is_empty() && classes.contains(o.class.as_str()));
-        if here && alike && !sy.paired.contains(rel) {
+        let gone = sy.prev.recs.get(rel).is_some_and(|r| sy.taken(r));
+        if here && alike && !gone && !sy.paired.contains(rel) {
             rels.push(*rel);
             old.push(o.clone());
         }
@@ -1001,7 +1008,7 @@ fn same_slot(sy: &Sync, w: &Want, n: &same::One, part: bool) -> bool {
     let Some(o) = sy.stored.as_ref().and_then(|all| all.get(&w.rel)) else {
         return false;
     };
-    let table = sy.prev.recs.get(&w.rel).is_some_and(|r| r.table == w.table);
+    let table = sy.prev.recs.get(&w.rel).is_some_and(|r| r.table == w.table && !sy.taken(r));
     // the plan names another element by the stored one's key
     let named = o.key.is_some_and(|k| n.key != Some(k) && sy.keys.values().any(|x| *x == k));
     let kind = |c: &str| c.split_once('|').map(|x| x.1.to_string());
@@ -1077,7 +1084,7 @@ fn delete_unpaired(
     rel: u32,
     r: Rec,
 ) -> Result<(), PlanError> {
-    if row_hash(&cx.ed.model, &r.table, r.id)?.is_none() {
+    if sy.taken(&r) || row_hash(&cx.ed.model, &r.table, r.id)?.is_none() {
         return Ok(());
     }
     if sy.row_before(&r) == Some(r.row) {

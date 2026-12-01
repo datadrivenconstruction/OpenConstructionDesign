@@ -118,7 +118,7 @@ pub(super) fn sync(
     // a run that is gone (deleted by hand, or with what carried it) is planned anew
     let mut old_runs: Vec<(u32, Rec, RunSpec)> = vec![];
     for (rel, r) in stored(&*sy, &at, "mep_run") {
-        if row_hash(&cx.ed.model, &r.table, r.id)?.is_some() {
+        if !sy.taken(&r) && row_hash(&cx.ed.model, &r.table, r.id)?.is_some() {
             let s = cx.ed.model.mep_run(r.id)?;
             old_runs.push((rel, r, s));
         }
