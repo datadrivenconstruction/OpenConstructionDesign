@@ -226,6 +226,23 @@ fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, item: ScriptItem) -> Result<(u32, J
     Ok((n, changes))
 }
 
+/// Lines of a script's output the model sees first.
+const LOG_HEAD: usize = 20;
+/// Later check, note and audit lines kept after the head.
+const LOG_MARKED: usize = 20;
+
+/// The script's output for the model: the first lines, then later check, note and audit lines
+/// (a section pick cut short says so in a note), and how many lines were left out.
+fn log_out(log: &[String]) -> J {
+    let marked = |l: &String| [" check:", " note:", "audit:"].iter().any(|m| l.contains(m));
+    let mut out: Vec<String> = log.iter().take(LOG_HEAD).cloned().collect();
+    out.extend(log.iter().skip(LOG_HEAD).filter(|l| marked(l)).take(LOG_MARKED).cloned());
+    if out.len() < log.len() {
+        out.push(format!("({} more lines not shown)", log.len() - out.len()));
+    }
+    J::from(out)
+}
+
 fn stats_out(r: &ScriptRun) -> J {
     json!({
         "elements": r.stats.elements,
@@ -311,10 +328,7 @@ pub fn run_script(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     o.put("hash", &json!(r.hash));
     o.put("stats", &stats_out(&r));
     if !r.log.is_empty() {
-        o.put(
-            "log",
-            &J::from(r.log.iter().take(20).cloned().collect::<Vec<_>>()),
-        );
+        o.put("log", &log_out(&r.log));
     }
     Ok(o.finish().into())
 }
@@ -531,6 +545,21 @@ mod tests {
         assert_eq!(join_parts(&mut p, "x", false), Ok(Some("x".to_string())));
         assert!(join_parts(&mut p, &"y".repeat(MAX_JOINED + 1), true).is_err());
         assert_eq!(join_parts(&mut p, "z", false), Ok(Some("z".to_string())), "an error clears the buffer");
+    }
+
+    #[test]
+    fn a_note_after_the_first_lines_of_output_still_reaches_the_model() {
+        let mut log: Vec<String> = (0..30).map(|i| format!("line {i}")).collect();
+        log.push("beam check: ratio 0.91, passes".into());
+        log.push("beam note: the section pick stopped at the largest of 12 sizes".into());
+        let out = log_out(&log);
+        let lines: Vec<&str> = out.as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
+        assert_eq!(lines.len(), 23, "{lines:?}");
+        assert_eq!(lines[0], "line 0");
+        assert!(lines.contains(&"beam note: the section pick stopped at the largest of 12 sizes"));
+        assert_eq!(lines[22], "(10 more lines not shown)");
+        let short = log_out(&log[..3]);
+        assert_eq!(short.as_array().unwrap().len(), 3, "a short output arrives whole");
     }
 }
 
