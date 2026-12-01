@@ -125,6 +125,10 @@ struct Typical {
     what: &'static str,
 }
 
+/// Steel of a bridge's checked structure per m2 of deck above which a design is implausible
+/// for its span class; steel road and foot bridges mostly stay well under it.
+const STEEL_PER_DECK: f64 = 800.0;
+
 /// The `check` table of the info and the log line: what was checked, against which rule,
 /// and the sections.
 #[allow(clippy::too_many_arguments)]
@@ -140,6 +144,7 @@ fn report(
     typ: Typical,
     vib: bool,
     extra: &[String],
+    deck: Option<f64>,
 ) -> LResult<()> {
     let t = lua.create_table()?;
     let mut why: Vec<String> = vec![];
@@ -193,6 +198,15 @@ fn report(
         }
     }
     why.push(format!("proportions: span/depth {ratio:.1}; usual {}-{} for {}", typ.lo, typ.hi, typ.what));
+    if let (Some(area), Some(d)) = (deck.filter(|a| *a > 0.0), d.as_ref().filter(|d| d.failed.is_none())) {
+        let kg = d.mass / area;
+        why.push(format!("steel: {kg:.0} kg/m2 of deck; usual up to {STEEL_PER_DECK:.0}"));
+        if kg > STEEL_PER_DECK {
+            notes.push(format!(
+                "steel {kg:.0} kg/m2 of deck is above the usual {STEEL_PER_DECK:.0}: check the span, the sections and the loads"
+            ));
+        }
+    }
     if ratio < typ.lo || ratio > typ.hi {
         notes.push(format!("span/depth {ratio:.1} is outside the usual {}-{} for {}", typ.lo, typ.hi, typ.what));
     }
@@ -773,7 +787,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     for (i, g) in all.iter_mut().enumerate() {
         g.fixed = user[i].is_some();
     }
-    report(lua, &info, "bridge", &des, &all, &r, defl_rule, ratio, typ, footbridge, &extra)?;
+    report(lua, &info, "bridge", &des, &all, &r, defl_rule, ratio, typ, footbridge, &extra, Some(span * width))?;
     Ok((g, info))
 }
 
@@ -997,7 +1011,7 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
     )];
     extra.extend(joint_lines);
     let typ = Typical { lo: 3.0, hi: 8.0, what: "a cantilever roof truss (overhang/depth at the root)" };
-    report(lua, &info, "stadium_roof", &des, &all, &r, "defl_cantilever", ratio, typ, false, &extra)?;
+    report(lua, &info, "stadium_roof", &des, &all, &r, "defl_cantilever", ratio, typ, false, &extra, None)?;
     Ok((g, info))
 }
 
@@ -1250,6 +1264,6 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
         extra.push("check skipped: columns = none leaves no supports in this block".into());
     }
     let typ = Typical { lo: 12.0, hi: 25.0, what: "a double-layer space frame (short span/depth)" };
-    report(lua, &info, "space_frame", &des, &all, &r, "defl_roof", ratio, typ, false, &extra)?;
+    report(lua, &info, "space_frame", &des, &all, &r, "defl_roof", ratio, typ, false, &extra, None)?;
     Ok((g, info))
 }

@@ -114,6 +114,22 @@ fn check_text_names_each_rule_with_its_reason() {
     }
 }
 
+/// A bridge's check states its steel per m2 of deck, and a note warns above the usual 800.
+#[test]
+fn a_bridge_check_states_steel_per_deck_area_and_warns_when_implausible() {
+    for (call, area) in [(H10, 90.0 * 4.5), ("bridge{kind = 'cable_stayed', span = 80, width = 4}", 80.0 * 4.0)] {
+        let r = ok(&format!(
+            "local g, info = {call}\n{PROBE}for _, l in ipairs(info.check.why) do print('W ' .. l) end\n\
+             for _, l in ipairs(info.check.notes) do print('N ' .. l) end"
+        ));
+        let kg = num(&r, "mass") * 1000.0 / area;
+        let line = format!("W steel: {kg:.0} kg/m2 of deck; usual up to 800");
+        assert!(r.log.iter().any(|l| *l == line), "{call}: no `{line}` in {:?}", r.log);
+        let warned = r.log.iter().any(|l| l.starts_with("N steel ") && l.contains("kg/m2 of deck is above the usual 800"));
+        assert_eq!(warned, kg > 800.0, "{call}: {kg:.0} kg/m2, {:?}", r.log);
+    }
+}
+
 #[test]
 fn stricter_rules_cost_steel_and_deeper_trusses_save_it() {
     let mass = |extra: &str| num(&probe(&format!("bridge{{kind = 'truss', span = 48, bays = 12, depth = 4, width = 4{extra}}}")), "mass");
