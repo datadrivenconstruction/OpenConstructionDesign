@@ -6,7 +6,7 @@
 //! `DDC_QAL_ONLY=mod.,edit.` limits the sweep to id prefixes (local debugging).
 
 use crate::layout_contract::{app_in, driven_ctx, pass_on, viewport_clip, Probe};
-use crate::shell::EditorApp;
+use crate::shell::{fold, EditorApp};
 use ddc_ui::{Lang, Registry};
 use eframe::egui;
 use std::collections::BTreeSet;
@@ -14,6 +14,8 @@ use std::collections::BTreeSet;
 const EPS: f32 = 0.5;
 /// One command's frames take seconds; past this it waits on something that never comes.
 const CMD_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
+/// Passes a bar takes to fold (`pass_on` steps 1/60 s), and one that draws the result.
+const FOLD_FRAMES: usize = (fold::ANIM_S * 60.0) as usize + 2;
 /// Commands that cannot run headless (network, process-wide language swap).
 const SKIP: &[&str] = &["help.check_update", "set.lang"];
 
@@ -59,8 +61,16 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
     let mut app: EditorApp = app_in(lang);
     let (ctx, mut th) = driven_ctx();
     let mut p = step(&mut app, &ctx, &mut th, screen, vec![]);
+    let shown = |a: &EditorApp| fold::shown(&a.prefs, a.chrome.fold.clean, screen.0);
+    let before = shown(&app);
     if let Some(id) = id {
         app.run(id);
+    }
+    // only a command that folds or unfolds a bar waits for the end of that motion
+    if shown(&app) != before {
+        for _ in 0..FOLD_FRAMES {
+            p = step(&mut app, &ctx, &mut th, screen, vec![]);
+        }
     }
     for _ in 0..3 {
         p = step(&mut app, &ctx, &mut th, screen, vec![]);
