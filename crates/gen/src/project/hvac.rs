@@ -2817,8 +2817,7 @@ fn design(
                         x
                     } else {
                         let stub = node_trim(&dn, &[(dj, 0.0), (dr.d, 0.0)]).max(tee_leg((dj, 0.0))) + dn.drop_bend * dr.d + dn.margin;
-                        let mid = f.rooms.iter().find(|r| r.room == dr.room).map_or(t.x, |r| (r.r.0 + r.r.2) / 2.0);
-                        if mid >= t.x { t.x + stub } else { t.x - stub }
+                        stub_x(cx, &sh, f, t.x, dr, stub)
                     };
                     fixtures[k].push(GFixture { scale: 1.0, min_clear: 0.0,
                         family: dr.term.fam,
@@ -3089,14 +3088,39 @@ fn branch_plan(cx: &Ctx, sh: &Shaft, wants: &[Want], taps: &[Tap], k: usize, s: 
             }
             let xd = dr.x.unwrap_or_else(|| {
                 let stub = node_trim(dn, &[(w.d, 0.0), (dr.d, 0.0)]).max(tee_leg((w.d, 0.0))) + dn.drop_bend * dr.d + dn.margin;
-                let mid = f.rooms.iter().find(|r| r.room == dr.room).map_or(t.x, |r| (r.r.0 + r.r.2) / 2.0);
-                if mid >= t.x { t.x + stub } else { t.x - stub }
+                stub_x(cx, sh, f, t.x, dr, stub)
             });
             segs.push(((t.x, dr.y), (xd, dr.y)));
             pts.push((xd, dr.y, dr.d));
         }
     }
     (segs, pts)
+}
+
+/// Where a drop before its branch end stands, `stub` off the branch at `tx`: towards the middle
+/// of its room, or the other way inside the room when that side would leave the zone's window
+/// (the next zone stubs towards the same cut) or run into a duct shaft.
+fn stub_x(cx: &Ctx, sh: &Shaft, f: &Floor, tx: f64, dr: &Drop, stub: f64) -> f64 {
+    let r = f.rooms.iter().find(|r| r.room == dr.room).map(|r| r.r);
+    let mid = r.map_or(tx, |r| (r.0 + r.2) / 2.0);
+    let (wl, wh) = cx.win.unwrap_or((f64::MIN, f64::MAX));
+    let rings: Vec<Rect> = std::iter::once(sh.ring).chain(cx.rings.iter().map(|g| g.0)).collect();
+    let h = dr.d / 2.0;
+    let bad = |x: f64| {
+        let (x0, x1) = (tx.min(x), tx.max(x));
+        x < wl - 1e-9
+            || x > wh + 1e-9
+            || rings.iter().any(|g| x1 + h > g.0 && x0 - h < g.2 && dr.y + h > g.1 && dr.y - h < g.3)
+    };
+    let toward = if mid >= tx { tx + stub } else { tx - stub };
+    let away = 2.0 * tx - toward;
+    let keep = cx.k.wall_keep;
+    let inside = r.is_none_or(|r| away >= r.0 + keep - 1e-9 && away <= r.2 - keep + 1e-9);
+    if bad(toward) && inside && !bad(away) {
+        away
+    } else {
+        toward
+    }
 }
 
 /// A terminal whose room found no tap of its own joins a neighbouring branch of its system on
