@@ -290,4 +290,5 @@ fn zz_probe_poly() {
         if l.columns != m.columns { eprintln!("PROBE c {} vs {}; {:?}", l.columns.len(), m.columns.len(), l.columns.iter().zip(&m.columns).find(|(p, q)| p != q)); }
         if l.shafts != m.shafts { eprintln!("PROBE s {:?} vs {:?}", l.shafts, m.shafts); }
     }
+    panic!("probe end");
 }
