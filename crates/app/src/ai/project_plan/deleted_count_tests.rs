@@ -78,6 +78,10 @@ struct Seen {
     real: BTreeSet<Key>,
     /// Those of `real` whose id stands in the model again, under another element.
     retaken: BTreeSet<Key>,
+    /// Deletions of the receipt over the same card.
+    receipt: usize,
+    /// Deletions the audit line of the item names.
+    audit: i64,
     /// Blocks before "Allow large", with their numbers.
     gate: Vec<String>,
 }
@@ -175,8 +179,19 @@ fn step(ed: &mut Editor, tool: &str, args: J) -> Seen {
         .filter(|e| e.kind == RowKind::Deleted && ELEMENT_TABLES.contains(&e.key.0.as_str()))
         .map(|e| e.key.clone())
         .collect();
+    let receipt = crate::ai::receipt::WriteReceipt::build(&plan.diff, &[], &[], 0, true, "").n_deleted;
+    let line: String = ed
+        .model
+        .sql()
+        .query_row(
+            "SELECT plan FROM ai_audit WHERE event='tool_write' AND status='ok' ORDER BY seq DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let audit = line.rsplit_once('-').and_then(|x| x.1.parse().ok()).unwrap_or_else(|| panic!("setup: {line}"));
     let retaken = real.iter().filter(|k| after.contains_key(*k)).cloned().collect();
-    Seen { name, answer, card, truncated: plan.truncated, real, retaken, gate }
+    Seen { name, answer, card, truncated: plan.truncated, real, retaken, receipt, audit, gate }
 }
 
 #[test]
@@ -201,4 +216,10 @@ fn the_answer_counts_a_deleted_element_whose_id_a_new_one_took() {
     assert!(control.iter().all(|s| s.right()), "control: a plain deletion is counted wrong\n{all}");
     assert!(seen.iter().any(|s| !s.retaken.is_empty()), "setup: no id was taken again\n{all}");
     assert!(seen.iter().all(Seen::right), "the answer, the card and the model disagree on what was deleted\n{all}");
+    for s in &seen {
+        assert_eq!(s.audit, s.answer, "the audit line: {}", s.line());
+        let other = |k: &&Key| ELEMENT_TABLES.contains(&k.0.as_str());
+        let card = s.card.iter().filter(other).count();
+        assert!(s.receipt >= card, "the receipt names {} of {card}: {}", s.receipt, s.line());
+    }
 }
