@@ -11,7 +11,7 @@ use ddc_geom::mep::SystemKind;
 
 use super::circuit::{insert_circuit, CircuitSpec};
 use super::manual::link_port;
-use super::{check_spec, invalid, p3, read_run, write_run, RunSpec};
+use super::{check_spec, invalid, p3, read_run, update_run, write_run, RunSpec};
 use crate::ops::Inv;
 use crate::{Error, Model, OpeningSpec};
 
@@ -176,7 +176,7 @@ impl Model {
                 for (i, s) in specs.iter().enumerate() {
                     if let Some(id) = b.standing.get(&i) {
                         inv = inv.restore(db, "mep_run", "id", *id)?;
-                        write_run(db, s, Some(*id))?;
+                        update_run(db, s, *id)?;
                         changed.push(*id);
                         continue;
                     }
