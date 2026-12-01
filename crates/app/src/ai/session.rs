@@ -811,7 +811,9 @@ impl Core {
             }
         };
         let retaken = self.ed.model.retaken_since(head);
-        let counts = plan::item_counts_since(&self.plan, &steps, &diff, &touched, head, &retaken);
+        let has = |k: &ddc_model::ElKey| plan::stands(&self.ed.model, k);
+        let counts =
+            plan::item_counts_since(&self.plan, &steps, &diff, &touched, head, &retaken, has);
         let made: HashSet<ddc_model::ElKey> =
             steps.iter().flat_map(super::exec::created_keys).collect();
         self.plan.next_item = id;
@@ -941,6 +943,21 @@ impl Core {
         issues
     }
 
+    /// The rows of the card for a diff of the copy with the base.
+    fn card_rows(
+        &self,
+        raw: &ddc_model::ModelDiff,
+        touched: &ddc_model::Changes,
+    ) -> Vec<plan::ElemDiff> {
+        let mut pages = plan::Pages::new(&self.plan, touched);
+        let mut diff = pages.page(raw);
+        // a cut diff does not tell an equal row from one past the limit
+        if !raw.truncated {
+            diff.extend(pages.rest(&self.ed.model));
+        }
+        diff
+    }
+
     /// The plan checks on the copy as it stands after a draft step; empty before a baseline.
     pub fn check_issues(&self) -> Vec<PlanIssue> {
         let Some(b) = self.baseline.as_ref().filter(|_| !self.broken) else {
@@ -950,7 +967,7 @@ impl Core {
         let Ok(raw) = self.ed.model.diff_from(self.copies.base(), &touched, DIFF_LIMIT) else {
             return vec![];
         };
-        let diff = plan::split_reused(plan::group_diff(&raw), &plan::reused_ids(&self.plan));
+        let diff = self.card_rows(&raw, &touched);
         self.plan_checks(b, &diff)
     }
 
@@ -973,7 +990,7 @@ impl Core {
             .diff_from(self.copies.base(), &touched, DIFF_LIMIT)?;
         drop(span);
         let span = ddc_model::perf::span("draft.view.group");
-        let mut diff = plan::split_reused(plan::group_diff(&raw), &plan::reused_ids(&self.plan));
+        let mut diff = self.card_rows(&raw, &touched);
         let secondary = plan::attribute(&mut diff, &self.plan, &self.ed);
         drop(span);
         let mut issues: Vec<PlanIssue> = vec![];

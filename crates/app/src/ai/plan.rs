@@ -2302,11 +2302,11 @@ pub fn item_counts(
     diff: &ModelDiff,
     touched: &ddc_model::Changes,
 ) -> (usize, usize, usize) {
-    item_counts_since(st, steps, diff, touched, 0, &ddc_model::Retaken::new())
+    item_counts_since(st, steps, diff, touched, 0, &ddc_model::Retaken::new(), |_| false)
 }
 
 /// [`item_counts`] with the freed ids the item took; `retaken`: since `head`, where the item
-/// was compiled.
+/// was compiled. `has`: the model has the element now.
 pub fn item_counts_since(
     st: &PlanState,
     steps: &[ModelStep],
@@ -2314,6 +2314,7 @@ pub fn item_counts_since(
     touched: &ddc_model::Changes,
     head: u64,
     retaken: &ddc_model::Retaken,
+    has: impl Fn(&ElKey) -> bool,
 ) -> (usize, usize, usize) {
     let mut own: HashSet<ElKey> = steps.iter().flat_map(exec::created_keys).collect();
     own.extend(retaken.keys().cloned());
@@ -2341,8 +2342,13 @@ pub fn item_counts_since(
             RowKind::Deleted => c.2 += 1,
         }
     }
+    let seen: HashMap<&ElKey, RowKind> = grouped.iter().map(|e| (&e.key, e.kind)).collect();
+    // taken again by an element equal to the one in the base: no row differs
+    for k in retaken.keys().filter(|k| !seen.contains_key(*k) && has(k)) {
+        c.0 += 1;
+        c.2 += usize::from(removed(k));
+    }
     if !touched.all {
-        let seen: HashMap<&ElKey, RowKind> = grouped.iter().map(|e| (&e.key, e.kind)).collect();
         let earlier: HashSet<ElKey> = named_new(st);
         // an element of an earlier item this one deleted and made again
         let again = |k: &&ElKey| removed(*k) && seen.get(*k) == Some(&RowKind::Created);
@@ -2352,6 +2358,7 @@ pub fn item_counts_since(
             .filter(|k| {
                 rows::ELEMENT_TABLES.contains(&k.0.as_str())
                     && !seen.contains_key(*k)
+                    && !has(k)
                     && touched.rows.get(&k.0).is_some_and(|ids| ids.contains(&k.1))
             })
             .count();
@@ -2382,8 +2389,65 @@ pub fn split_reused(diff: Vec<ElemDiff>, reused: &HashSet<ElKey>) -> Vec<ElemDif
     out
 }
 
+/// The card's rows of a diff: both halves of every id the plan took again, of one
+/// whose new row reads equal to the old one too (the diff has no row for it).
+pub struct Pages {
+    reused: HashSet<ElKey>,
+    /// Ids taken again that no page has shown yet.
+    left: std::collections::BTreeSet<ElKey>,
+}
+
+impl Pages {
+    pub fn new(st: &PlanState, touched: &ddc_model::Changes) -> Pages {
+        let left = st
+            .steps
+            .iter()
+            .flat_map(|(id, _)| st.retaken.get(id).into_iter().flat_map(|r| r.1.keys()))
+            .filter(|k| touched.all || touched.rows.get(&k.0).is_some_and(|ids| ids.contains(&k.1)))
+            .cloned()
+            .collect();
+        Pages { reused: reused_ids(st), left }
+    }
+
+    pub fn page(&mut self, raw: &ModelDiff) -> Vec<ElemDiff> {
+        let page = group_diff(raw);
+        for e in &page {
+            self.left.remove(&e.key);
+        }
+        split_reused(page, &self.reused)
+    }
+
+    /// After the last page. A row the whole diff does not show is in the base as it is in `m`,
+    /// or in neither.
+    pub fn rest(self, m: &ddc_model::Model) -> Vec<ElemDiff> {
+        let mut out = vec![];
+        for key in self.left.into_iter().filter(|k| stands(m, k)) {
+            for kind in [RowKind::Deleted, RowKind::Created] {
+                out.push(ElemDiff {
+                    key: key.clone(),
+                    kind,
+                    item: None,
+                    level: None,
+                    label: String::new(),
+                    cells: vec![],
+                });
+            }
+        }
+        out
+    }
+}
+
+/// The element table has the row now.
+pub fn stands(m: &ddc_model::Model, k: &ElKey) -> bool {
+    rows::ELEMENT_TABLES.contains(&k.0.as_str())
+        && m.sql()
+            .query_row(&format!("SELECT 1 FROM \"{}\" WHERE id=?1", k.0), [k.1], |_| Ok(()))
+            .is_ok()
+}
+
 /// A stable, order-free form: the test of "preview equals applied" compares these. A reused id
-/// the card split into gone and new is one changed row again; cell texts as the card shows them.
+/// the card split into gone and new is one changed row again, and none when the rows are equal;
+/// cell texts as the card shows them.
 pub fn fingerprint(
     diff: &[ElemDiff],
 ) -> Vec<(
@@ -2393,6 +2457,7 @@ pub fn fingerprint(
 )> {
     let clean = |s: &Option<String>| s.as_deref().map(super::fmt::visible);
     let mut merged: Vec<ElemDiff> = Vec::with_capacity(diff.len());
+    let mut equal: HashSet<usize> = HashSet::new();
     for e in diff {
         let split = merged
             .last_mut()
@@ -2402,13 +2467,18 @@ pub fn fingerprint(
             for (c, n) in p.cells.iter_mut().zip(&e.cells) {
                 c.after.clone_from(&n.after);
             }
+            if p.cells.is_empty() && e.cells.is_empty() {
+                equal.insert(merged.len() - 1);
+            }
         } else {
             merged.push(e.clone());
         }
     }
     let mut v: Vec<_> = merged
         .iter()
-        .map(|e| {
+        .enumerate()
+        .filter(|(i, _)| !equal.contains(i))
+        .map(|(_, e)| {
             let mut c: Vec<_> = e
                 .cells
                 .iter()
