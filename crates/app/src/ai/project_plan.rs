@@ -631,6 +631,9 @@ struct Sync {
     fires: BTreeMap<u32, u32>,
     /// Fire resistance in minutes of the doors in rated walls, by slot.
     door_fires: BTreeMap<u32, u32>,
+    /// Free standing components whose slot the project no longer asks for: one of their type
+    /// asked at another slot (a fan that follows the top storey up) moves there in place.
+    spare: Vec<(u32, Rec, i64)>,
 }
 
 fn skip(cx: &mut CompileCx<'_>, table: &str, id: i64, why: &str) {
@@ -856,6 +859,20 @@ fn sync_group(
             continue;
         }
         let Some(r) = prev else {
+            if let Some(r) = take_spare(cx, sy, &w)? {
+                flush(cx, out, sy, &mut run)?;
+                let id = update(cx, out, sy, &w, r.id)?;
+                cx.slots.insert(sy.slot0 + w.rel, id);
+                let rec = Rec {
+                    table: w.table.to_string(),
+                    id,
+                    intent: fnv(&format!("{:?}", w.elem)),
+                    row: 0,
+                };
+                sy.recs.insert(w.rel, rec);
+                sy.fresh.insert(w.rel);
+                continue;
+            }
             run.push(w);
             continue;
         };
@@ -918,8 +935,55 @@ fn delete_gone(
                 skip(cx, &r.table, r.id, why);
                 sy.recs.insert(rel, r);
             }
+            Some(_) if r.table == "comp" => match free_comp_type(cx, r.id)? {
+                Some(ctype) => sy.spare.push((rel, r, ctype)),
+                None => delete(cx, out, &r)?,
+            },
             Some(_) => delete(cx, out, &r)?,
         }
+    }
+    Ok(())
+}
+
+/// The type of a component that stands free (no host), else None.
+fn free_comp_type(cx: &CompileCx<'_>, id: i64) -> Result<Option<i64>, PlanError> {
+    use rusqlite::OptionalExtension;
+    let sql = "SELECT ctype FROM comp WHERE id=?1 AND host_wall IS NULL AND host_slab IS NULL AND host_ceiling IS NULL";
+    Ok(cx.ed.model.sql().query_row(sql, [id], |r| r.get(0)).optional()?)
+}
+
+/// The spare component of `w`'s type nearest its place, taken out of the spares.
+fn take_spare(cx: &mut CompileCx<'_>, sy: &mut Sync, w: &Want) -> Result<Option<Rec>, PlanError> {
+    if w.table != "comp" || sy.spare.is_empty() {
+        return Ok(None);
+    }
+    let NewElem::Comp { host: None, at, .. } = &w.elem else {
+        return Ok(None);
+    };
+    let ModelStep::Comps { specs, .. } = resolve_group(cx, std::slice::from_ref(&w.elem))? else {
+        return Ok(None);
+    };
+    let Some(ctype) = specs.first().map(|c| c.ctype) else {
+        return Ok(None);
+    };
+    let mut best: Option<(usize, f64)> = None;
+    for (i, (_, r, t)) in sy.spare.iter().enumerate() {
+        if *t != ctype {
+            continue;
+        }
+        let xy: (f64, f64) = cx.ed.model.sql().query_row("SELECT x, y FROM comp WHERE id=?1", [r.id], |q| Ok((q.get(0)?, q.get(1)?)))?;
+        let d = (xy.0 - at.0).hypot(xy.1 - at.1);
+        if best.is_none_or(|b| d < b.1) {
+            best = Some((i, d));
+        }
+    }
+    Ok(best.map(|(i, _)| sy.spare.remove(i).1))
+}
+
+/// Spare components no slot took: deleted, as the slots they stood in.
+fn delete_spare(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync) -> Result<(), PlanError> {
+    for (_, r, _) in std::mem::take(&mut sy.spare) {
+        delete(cx, out, &r)?;
     }
     Ok(())
 }
@@ -2192,7 +2256,19 @@ fn runs_in_place(
     systems: &[(String, ddc_model::SystemKind)],
 ) -> Result<(), PlanError> {
     use ddc_model::SysRef;
-    let have = cx.ed.model.mep_systems()?;
+    let mut have = cx.ed.model.mep_systems()?;
+    // a system of the project the revision gives another kind keeps its id and runs
+    let stored: Vec<i64> = gone
+        .iter()
+        .filter(|g| g.1.table == "mep_run")
+        .filter_map(|g| cx.ed.model.mep_run(g.1.id).ok().map(|r| r.system))
+        .collect();
+    for (name, kind) in systems {
+        if let Some(s) = have.iter_mut().find(|s| s.name == *name && s.kind != *kind && stored.contains(&s.id)) {
+            push(cx, out, ModelStep::MepSystemKind { id: s.id, kind: *kind })?;
+            s.kind = *kind;
+        }
+    }
     let mut rest = vec![];
     for (rel, r) in std::mem::take(gone) {
         let untouched = row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row);
@@ -2219,7 +2295,7 @@ fn runs_in_place(
             .filter(|&i| open[i] && of_sys(i) && runs[i].1.section.domain == stored.section.domain)
             .min_by(|&a, &b| dist(a).total_cmp(&dist(b)));
         let Some(i) = pick else {
-            eprintln!("TRACENOPAIR rel={rel} sys={} {:?} dom={:?} open={}", sys.name, sys.kind, stored.section.domain, open.iter().filter(|o| **o).count());
+            eprintln!("TRACENOPAIR rel={rel} sys={} {:?} dom={:?} open={} ofsys={} first={:?}", sys.name, sys.kind, stored.section.domain, open.iter().filter(|o| **o).count(), (0..runs.len()).filter(|&i| of_sys(i)).count(), runs.first().map(|r| (r.0, r.1.section.domain)));
             rest.push((rel, r));
             continue;
         };
@@ -2418,6 +2494,7 @@ pub fn compile(
         opens: BTreeMap::new(),
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
+        spare: vec![],
     };
     let base = elevation_of(cx, op.level)?;
     let mut levels = vec![op.level];
@@ -2542,6 +2619,7 @@ pub fn compile(
             sync_group(cx, out, &mut sy, g)?;
         }
     }
+    delete_spare(cx, out, &mut sy)?;
     // wings and corner halls each carry their own roof after the main one
     let roof_at = |rel: u32, ring: Vec<(f64, f64)>, offset: f64, r: &ddc_gen::project::PRoof, edges: Vec<Option<f64>>| Want {
         rel,
