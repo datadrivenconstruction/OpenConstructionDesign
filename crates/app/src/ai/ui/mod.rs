@@ -1295,7 +1295,7 @@ impl PanelUi {
                 let _ = app.ed.model.set_ai_policy(connect::AUTO_CONTINUE_KEY, if on { "1" } else { "0" });
             }
             Action::SetReach(r) => {
-                if connect::set_reach(&app.ed.model, r).is_ok() {
+                if app.ed.set_reach(r).is_ok() {
                     // the next project without a choice of its own starts from this one
                     ddc_ai::limits::set_default_reach(r);
                     app.prefs.ai_reach = r.key().to_string();

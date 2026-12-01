@@ -65,7 +65,7 @@ impl Editor {
         self.undo
             .iter()
             .map(|c| match c {
-                Cmd::Underlay(_) | Cmd::SectionBox(..) => 0,
+                Cmd::Underlay(_) | Cmd::SectionBox(..) | Cmd::Reach(..) => 0,
                 Cmd::Ext(r) => r.n,
                 Cmd::Ops(_, n) => *n as usize,
                 _ => 1,
@@ -86,7 +86,7 @@ impl Editor {
             return false;
         }
         match self.undo.last() {
-            None | Some(Cmd::Underlay(_)) | Some(Cmd::SectionBox(..)) => false,
+            None | Some(Cmd::Underlay(_)) | Some(Cmd::SectionBox(..)) | Some(Cmd::Reach(..)) => false,
             Some(Cmd::Ext(r)) => r.n > 0,
             Some(Cmd::Ops(_, n)) => *n > 0,
             Some(_) => true,
@@ -223,6 +223,19 @@ impl Editor {
     /// Record a finished section box face drag as one undo step (no model operation).
     pub fn push_section_box(&mut self, before: ddc_render::Aabb, after: ddc_render::Aabb) {
         self.push(Cmd::SectionBox(before, after));
+    }
+
+    /// The person's pick of the assistant's mode as one undo step (no model operation). Undo puts
+    /// the mode before it back; picking the stored mode again adds no step.
+    pub fn set_reach(&mut self, r: ddc_ai::limits::Reach) -> Result<(), ddc_model::Error> {
+        use crate::ai::ui::connect;
+        if self.model.ai_policy(connect::MODE_KEY)?.as_deref() == Some(r.key()) {
+            return Ok(());
+        }
+        let before = connect::reach_of(&self.model);
+        connect::set_reach(&self.model, r)?;
+        self.push(Cmd::Reach(before, r));
+        Ok(())
     }
 
     /// Section box that the last undo or redo reached, once.

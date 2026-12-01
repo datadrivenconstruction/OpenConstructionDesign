@@ -117,12 +117,14 @@ fn fresh(f: impl FnOnce() + Send + 'static) {
     }
 }
 
-/// Runs `id`; the model may change in the `may` tables only, with no tool and no undo step.
+/// Runs `id`; the model may change in the `may` tables only, with no tool and, for a
+/// consent command, no undo step.
 fn run(a: &mut EditorApp, id: &str, may: &[&str]) {
     let before = e2e_common::dump_except(&a.ed.model, may);
     assert!(a.run(id), "{id}: run returned false");
     assert!(a.active_command().is_none(), "{id}: a tool stays active");
-    assert!(!a.ed.can_undo(), "{id}: an undo step for a setting");
+    // a limits command is one undo step, `a_limits_command_is_one_undo_step`
+    assert!(id.starts_with("ai.limits.") || !a.ed.can_undo(), "{id}: an undo step for a setting");
     let after = e2e_common::dump_except(&a.ed.model, may);
     assert!(after == before, "{id}: the model changed{}", e2e_common::diff(&after, &before));
     decoys_untouched(id);
@@ -177,6 +179,39 @@ fn limits_large() {
 #[test]
 fn limits_normal() {
     limit_command("ai.limits.normal", Reach::Normal);
+}
+
+/// A limits command is one undo step, also in a project without a mode of its own: undo puts the
+/// mode before it back, redo sets it again, and picking the mode it has adds no step.
+#[test]
+fn a_limits_command_is_one_undo_step() {
+    for (id, want) in [
+        ("ai.limits.unlimited", Reach::Unlimited),
+        ("ai.limits.large", Reach::Large),
+        ("ai.limits.normal", Reach::Normal),
+    ] {
+        for stored in [true, false] {
+            let _own = own(&[connection(HOST)]);
+            fresh(move || {
+                let other = if want == Reach::Large { Reach::Normal } else { Reach::Large };
+                set_default_reach(other);
+                let mut a = app();
+                if stored {
+                    a.ed.model.set_ai_policy(MODE_KEY, other.key()).unwrap();
+                }
+                let depth = a.ed.undo_depth();
+                assert!(a.run(id), "{id}");
+                assert_eq!(a.ed.undo_depth(), depth + 1, "{id}, stored {stored}: one step");
+                assert_eq!(reach_of(&a.ed.model), want, "{id}");
+                a.ed.undo();
+                assert_eq!(reach_of(&a.ed.model), other, "{id}, stored {stored}: undone");
+                a.ed.redo();
+                assert_eq!(reach_of(&a.ed.model), want, "{id}, stored {stored}: redone");
+                assert!(a.run(id), "{id}: the same mode again");
+                assert_eq!(a.ed.undo_depth(), depth + 1, "{id}: no step for nothing");
+            });
+        }
+    }
 }
 
 fn consent(a: &EditorApp, host: &str) -> Option<String> {

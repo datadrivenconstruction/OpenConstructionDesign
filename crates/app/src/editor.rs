@@ -194,6 +194,8 @@ enum Cmd {
     Underlay(crate::drawing::history::Step),
     /// Section box face drag (`view3d::boxdrag`): before, after; no model operation.
     SectionBox(ddc_render::Aabb, ddc_render::Aabb),
+    /// The assistant's mode of the project (`hist::set_reach`): before, after; no model operation.
+    Reach(ddc_ai::limits::Reach, ddc_ai::limits::Reach),
 }
 
 /// A replayable model operation for [`Editor::run_op`].
@@ -1629,6 +1631,22 @@ impl Editor {
             self.put_redo(entry, c);
             return;
         }
+        if let Cmd::Reach(before, _) = &c {
+            match crate::ai::ui::connect::switch_reach(&self.model, *before) {
+                Ok(()) => {
+                    let done = hist::done_text(false, &hist::step_name(&c));
+                    self.say(crate::status::Severity::Info, done);
+                    self.status_cmd = Some("edit.redo");
+                    self.status_entry = Some(entry);
+                    self.put_redo(entry, c);
+                }
+                Err(e) => {
+                    self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.to_string().as_str())]));
+                    self.put_undo(entry, c);
+                }
+            }
+            return;
+        }
         let n = match &c {
             Cmd::Ext(r) => r.n,
             Cmd::Ops(_, n) => *n as usize,
@@ -1758,6 +1776,8 @@ impl Editor {
                 self.box_due = Some(*after);
                 Ok(Cmd::SectionBox(*before, *after))
             }
+            Cmd::Reach(before, after) => crate::ai::ui::connect::switch_reach(&self.model, *after)
+                .map(|()| Cmd::Reach(*before, *after)),
             other => self
                 .sec_redo(other)
                 .or_else(|| self.level_redo(other))

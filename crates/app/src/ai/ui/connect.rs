@@ -339,6 +339,18 @@ pub fn reach_of(m: &Model) -> Reach {
     policy(m, MODE_KEY).and_then(|v| Reach::parse(&v)).unwrap_or_else(ddc_ai::limits::default_reach)
 }
 
+/// The mode undo or redo reached: the project's, and the limits of the session that runs.
+pub(crate) fn switch_reach(m: &Model, r: Reach) -> Result<(), ddc_model::Error> {
+    set_reach(m, r)?;
+    let l = turn_limits(m);
+    crate::ai::with_session(|s| {
+        if let Some(u) = s.as_mut() {
+            u.set_limits(l, r);
+        }
+    });
+    Ok(())
+}
+
 pub fn set_reach(m: &Model, r: Reach) -> Result<(), ddc_model::Error> {
     m.set_ai_policy(MODE_KEY, r.key())
 }
