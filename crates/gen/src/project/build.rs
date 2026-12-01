@@ -1692,6 +1692,7 @@ fn build_ruled(spec: &ProjectSpec) -> Result<GProject, GenError> {
     super::railings::apply(spec, &mut p)?;
     // after the guards, which follow the whole roof edge
     super::fire::open_roof(&mut p);
+    super::anygeo::roof_measure(&mut p);
     fit_slab_holes(&mut p);
     Ok(p)
 }

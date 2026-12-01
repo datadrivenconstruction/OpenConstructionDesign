@@ -87,3 +87,11 @@ pub(super) fn form_measures(p: &mut GProject) {
     p.metrics.push(("curved_walls", curved as f64));
     p.metrics.push(("roof_skeleton", roofs as f64));
 }
+
+/// The closing roofs counted again once the stair heads have parted them, in the metric's place.
+pub(super) fn roof_measure(p: &mut GProject) {
+    let roofs = roof::skeleton_ok(p) as f64;
+    if let Some(m) = p.metrics.iter_mut().find(|m| m.0 == "roof_skeleton") {
+        m.1 = roofs;
+    }
+}
