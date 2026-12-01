@@ -83,7 +83,8 @@ fn boiler_house_brief_gives_a_sound_piped_plant() {
     // 2000 kW + 10 % over 3 boilers: 733 kW rounded up to 750 kW
     assert_eq!(boilers[0].duty[0], ("kw", 750.0));
     let sets = pump_sets(&p);
-    assert_eq!(sets["network_pump"], (1, 1), "{sets:?}");
+    // 2000 kW at 90/70 C is about 88 m3/h, over plant.pump.max_flow 60: two duty pumps and a standby
+    assert_eq!(sets["network_pump"], (2, 1), "{sets:?}");
     assert_eq!(sets["makeup_pump"], (1, 1));
     assert_eq!(sets["boiler_pump"].0 + sets["boiler_pump"].1, 3);
     for kind in [plant::EqKind::Separator, plant::EqKind::Expansion, plant::EqKind::Softener, plant::EqKind::Sump] {
