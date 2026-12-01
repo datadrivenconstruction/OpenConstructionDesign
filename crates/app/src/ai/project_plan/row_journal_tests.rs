@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Which writes make a freed element id another element (`Model::retaken_since`).
+//! Rows the change journal reports as new elements (`Model::retaken_since`).
 
 use ddc_model::{LayerSpec, Model, RailingHost, RailingSpec, WallSpec};
 use rusqlite::params;
@@ -25,7 +25,7 @@ fn taken(m: &Model, since: u64, id: i64) -> Option<u64> {
 }
 
 #[test]
-fn a_deleted_wall_and_a_new_one_in_one_span_or_in_two() {
+fn spans_of_the_journal() {
     let (mut m, w, ids) = model(3);
     let last = ids[2];
     let h0 = m.change_head();

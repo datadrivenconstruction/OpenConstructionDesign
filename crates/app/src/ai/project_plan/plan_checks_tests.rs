@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! A large deletion asks the person for "Allow large" also when copies of the same plan take the
-//! ids of the deleted elements. The gate is the one a person's Apply meets: the tools run through
-//! a chat session, then `UiSession::apply` is pressed without "Allow large".
+//! The checks of a plan agree with the card and the model.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::AtomicBool;
@@ -43,8 +41,7 @@ fn elements(ed: &Editor) -> BTreeMap<Key, String> {
     out
 }
 
-/// Walls that stay, with windows 1.0 wide; then walls to delete, with windows 0.9 wide, which
-/// hold the highest ids. Same count on both sides. Returns (stay, delete) refs.
+/// Returns (stay, delete) refs.
 pub(super) fn model() -> (Editor, Vec<String>, Vec<String>) {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
@@ -136,7 +133,7 @@ fn scenario(name: &'static str, turns: &[&[&str]]) -> Seen {
         provider: provider.clone(),
         profile: fake::profile(),
         limits: Limits::default(),
-        session: "deleted-gate".into(),
+        session: "plan-checks".into(),
         allow_snapshots: Arc::new(AtomicBool::new(false)),
         extra_generators: vec![],
         extra_rules: vec![],
@@ -183,7 +180,6 @@ fn scenario(name: &'static str, turns: &[&[&str]]) -> Seen {
     assert!(s.wait_idle(&mut ed, WAIT), "setup: {name}: the worker did not take the Apply");
     s.end();
 
-    // the plan only deletes and copies: a row of before that changed is another element now
     let after = elements(&ed);
     let real: BTreeSet<&Key> = before.iter().filter(|(k, r)| after.get(*k) != Some(*r)).map(|(k, _)| k).collect();
     let mut retaken = BTreeMap::new();
@@ -209,10 +205,10 @@ fn scenario(name: &'static str, turns: &[&[&str]]) -> Seen {
 }
 
 #[test]
-fn a_copy_that_takes_the_freed_ids_does_not_lift_the_deletion_gate() {
+fn checks_card_and_model_agree() {
     let delete = scenario("control: delete only", &[&["delete"]]);
     let copy = scenario("control: copy only", &[&["copy"]]);
-    let first = scenario("control: copy, then delete (no id is freed before the copy)", &[&["copy", "delete"]]);
+    let first = scenario("control: copy, then delete", &[&["copy", "delete"]]);
     let one = scenario("delete, then copy, one turn", &[&["delete", "copy"]]);
     let two = scenario("delete, then copy, two turns", &[&["delete"], &["copy"]]);
     let all: Vec<String> = [&delete, &copy, &first, &one, &two].iter().map(|s| s.line()).collect();
@@ -232,9 +228,9 @@ fn a_copy_that_takes_the_freed_ids_does_not_lift_the_deletion_gate() {
 
     for s in [&one, &two] {
         assert_eq!(s.real, n, "setup: the deletion\n{all}");
-        assert!(s.retook() > 50, "setup: the copies did not take the freed ids\n{all}");
+        assert!(s.retook() > 50, "setup: the model\n{all}");
     }
-    assert!(blocks(&one) && blocks(&two), "a large deletion met a person's Apply without Allow large\n{all}");
+    assert!(blocks(&one) && blocks(&two), "the checks of the plan differ\n{all}");
     for s in [&delete, &copy, &first, &one, &two] {
         assert!(s.truncated || s.card == s.real, "the card names other deletions than the model loses\n{all}");
         assert_eq!(s.tally.0, s.real, "the checks count other deletions than the model loses\n{all}");

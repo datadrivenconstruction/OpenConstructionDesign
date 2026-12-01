@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The answer of a tool names as many deleted elements as the model really loses, also when a
-//! new element of the same item takes the id of a deleted one. The card agrees with the answer.
+//! The numbers of a tool answer agree with the card and the model.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::AtomicBool;
@@ -76,7 +75,6 @@ struct Seen {
     /// The card shows only the first page of the changes.
     truncated: bool,
     real: BTreeSet<Key>,
-    /// Those of `real` whose id stands in the model again, under another element.
     retaken: BTreeSet<Key>,
     /// Deletions of the receipt over the same card.
     receipt: usize,
@@ -120,7 +118,7 @@ fn step(ed: &mut Editor, tool: &str, args: J) -> Seen {
         provider: provider.clone(),
         profile: fake::profile(),
         limits: Limits::default(),
-        session: "deleted-count".into(),
+        session: "item-numbers".into(),
         allow_snapshots: Arc::new(AtomicBool::new(false)),
         extra_generators: vec![],
         extra_rules: vec![],
@@ -195,7 +193,7 @@ fn step(ed: &mut Editor, tool: &str, args: J) -> Seen {
 }
 
 #[test]
-fn the_answer_counts_a_deleted_element_whose_id_a_new_one_took() {
+fn answer_card_and_model_agree() {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     // the brief as it is written: the critic would change it
@@ -214,7 +212,7 @@ fn the_answer_counts_a_deleted_element_whose_id_a_new_one_took() {
     let control: Vec<&Seen> = seen.iter().filter(|s| !s.real.is_empty() && s.retaken.is_empty()).collect();
     assert!(!control.is_empty(), "setup: no deletion without a retaken id\n{all}");
     assert!(control.iter().all(|s| s.right()), "control: a plain deletion is counted wrong\n{all}");
-    assert!(seen.iter().any(|s| !s.retaken.is_empty()), "setup: no id was taken again\n{all}");
+    assert!(seen.iter().any(|s| !s.retaken.is_empty()), "setup: the model\n{all}");
     assert!(seen.iter().all(Seen::right), "the answer, the card and the model disagree on what was deleted\n{all}");
     for s in &seen {
         assert_eq!(s.audit, s.answer, "the audit line: {}", s.line());

@@ -2664,16 +2664,16 @@ pub fn pin(m: &mut Model, pid: &str, at: &PinAt) -> Result<String, String> {
 }
 
 #[cfg(test)]
-mod deleted_count_tests;
+mod item_numbers_tests;
 
 #[cfg(test)]
-mod deleted_gate_tests;
+mod plan_checks_tests;
 
 #[cfg(test)]
-mod deleted_journal_tests;
+mod row_journal_tests;
 
 #[cfg(test)]
-mod deleted_kinds_tests;
+mod step_kinds_tests;
 
 #[cfg(test)]
 mod tests {

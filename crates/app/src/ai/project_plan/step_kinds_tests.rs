@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Deleted elements whose ids rows of another kind of step take: the card and the receipt of an
-//! agent's draft name every one, and the deletion blocks of the draft see them.
+//! The numbers of an agent draft agree with the card and the model, by kind of step.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::AtomicBool;
@@ -73,7 +72,7 @@ fn agent(ed: &mut Editor, calls: &[(&str, J)], gone: &BTreeSet<Key>) -> Seen {
         provider: ScriptedProvider::new(vec![]),
         profile: fake::profile(),
         limits: Limits::default(),
-        session: "deleted-kinds".into(),
+        session: "step-kinds".into(),
         allow_snapshots: Arc::new(AtomicBool::new(false)),
         extra_generators: vec![],
         extra_rules: vec![],
@@ -176,7 +175,7 @@ fn agree(s: &Seen) -> bool {
 }
 
 #[test]
-fn rows_hosted_on_a_copied_wall_that_take_freed_ids_are_not_changes() {
+fn numbers_agree_for_hosted_rows() {
     let build = || {
         let mut ed = Editor::new_in_memory().unwrap();
         let (level, ids) = walls(&mut ed, 12);
@@ -202,13 +201,13 @@ fn rows_hosted_on_a_copied_wall_that_take_freed_ids_are_not_changes() {
     let copy = json!({"title": "Copy", "target": {"refs": [format!("wall:{}", ids[0])]}, "offsets": [[0.0, 100.0]]});
     let calls = [delete(vec![format!("wall:{}", ids[11])]), ("copy_elements", copy)];
     let s = agent(&mut ed, &calls, &gone);
-    assert!(s.applied && s.retaken.get("comp") == Some(&1), "setup: the copy did not take the ids: {}", s.line());
+    assert!(s.applied && s.retaken.get("comp") == Some(&1), "setup: the model: {}", s.line());
     assert_eq!(s.card, s.real, "{}", s.line());
     assert!(agree(&s), "{}", s.line());
 }
 
 #[test]
-fn a_run_a_placed_device_adds_that_takes_a_freed_id_is_not_a_change() {
+fn numbers_agree_for_placed_devices() {
     let mut ed = Editor::new_in_memory().unwrap();
     let (level, _) = walls(&mut ed, 2);
     let mut runs = vec![];
@@ -234,15 +233,15 @@ fn a_run_a_placed_device_adds_that_takes_a_freed_id_is_not_a_change() {
     });
     let calls = [delete(vec![format!("mep:{last}")]), ("place_fixtures", place)];
     let s = agent(&mut ed, &calls, &gone);
-    assert!(s.applied && s.retaken.get("mep_run") == Some(&1), "setup: the stub did not take the id: {}", s.line());
+    assert!(s.applied && s.retaken.get("mep_run") == Some(&1), "setup: the model: {}", s.line());
     assert_eq!(s.card, s.real, "{}", s.line());
     assert!(agree(&s), "{}", s.line());
 }
 
 #[test]
-fn an_agent_draft_whose_copy_takes_the_freed_ids_is_blocked_as_the_deletion_alone() {
+fn agent_draft_checks_agree() {
     let run = |copy: bool| {
-        let (mut ed, stay, gone) = super::deleted_gate_tests::model();
+        let (mut ed, stay, gone) = super::plan_checks_tests::model();
         let all = elements(&ed);
         let walls: BTreeSet<i64> = gone.iter().map(|r| r["wall:".len()..].parse().unwrap()).collect();
         let ids: BTreeSet<Key> = all
@@ -268,7 +267,7 @@ fn an_agent_draft_whose_copy_takes_the_freed_ids_is_blocked_as_the_deletion_alon
     let fires = |s: &Seen, k: &str| s.gate.iter().any(|g| g.starts_with(&format!("ai.issue.{k} ")));
     let all = format!("delete: {}\ndelete, copy: {}", alone.line(), both.line());
     assert!(!alone.applied && fires(&alone, "mass_delete"), "control: the deletion alone is blocked\n{all}");
-    assert!(!both.applied && fires(&both, "mass_delete"), "the copy lifted the block\n{all}");
+    assert!(!both.applied && fires(&both, "mass_delete"), "the checks of the draft differ\n{all}");
     assert_eq!(both.card, both.real, "{all}");
     assert_eq!(both.answer, alone.answer, "{all}");
 }
