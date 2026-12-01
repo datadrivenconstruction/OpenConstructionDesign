@@ -241,6 +241,10 @@ pub fn show(
                 ui.vertical(|ui| {
                     // wide enough for the longest topic title in both languages
                     ui.set_width(list_w);
+                    // rows stay out of the topic beside them
+                    let x = ui.max_rect().x_range().expand(ui.visuals().clip_rect_margin);
+                    let clip = ui.clip_rect();
+                    ui.set_clip_rect(clip.intersect(egui::Rect::from_x_y_ranges(x, clip.y_range())));
                     egui::ScrollArea::vertical()
                         .id_salt("ddc.help.list")
                         .max_height(h)
