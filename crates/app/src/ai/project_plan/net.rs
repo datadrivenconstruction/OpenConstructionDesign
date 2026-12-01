@@ -13,9 +13,20 @@ use std::ops::Range;
 /// How near an end of a run is the connector it serves, m.
 const AT_PORT: f64 = 0.01;
 
-/// Runs of other systems, levels and domains never stand in each other's place.
-fn class(system: &str, s: &RunSpec) -> String {
-    format!("{system}|{}|{}", s.level, s.section.domain.name())
+/// Runs of other systems, levels and domains never stand in each other's place. A run of the
+/// roof level is compared in the roof's own frame: the roof moves as floors come and go.
+fn class(system: &str, s: &RunSpec, roof: Option<(i64, f64)>) -> String {
+    let domain = s.section.domain.name();
+    match roof {
+        Some(r) if r.0 == s.level => format!("{system}|roof|{domain}"),
+        _ => format!("{system}|{}|{domain}", s.level),
+    }
+}
+
+/// The route as the matcher compares it, see [`class`].
+fn place(s: &RunSpec, roof: Option<(i64, f64)>) -> Vec<P3> {
+    let z = roof.filter(|r| r.0 == s.level).map_or(0.0, |r| r.1);
+    s.points.iter().map(|p| (p.0, p.1, p.2 - z)).collect()
 }
 
 fn near(a: P3, b: P3) -> bool {
@@ -24,7 +35,7 @@ fn near(a: P3, b: P3) -> bool {
 
 /// What a run is besides its place: its class, whether it is a riser, and the connectors its
 /// ends serve. A run that serves none has no key.
-fn key(system: &str, s: &RunSpec, ports: &[(i64, &str, P3)]) -> Option<u64> {
+fn key(system: &str, s: &RunSpec, ports: &[(i64, &str, P3)], roof: Option<(i64, f64)>) -> Option<u64> {
     let ends = [*s.points.first()?, *s.points.last()?];
     let mut serves: Vec<String> = ports
         .iter()
@@ -36,7 +47,7 @@ fn key(system: &str, s: &RunSpec, ports: &[(i64, &str, P3)]) -> Option<u64> {
     }
     serves.sort();
     let riser = s.points.iter().all(|p| (p.0 - ends[0].0).hypot(p.1 - ends[0].1) < AT_PORT);
-    Some(fnv(&format!("{}|{riser}|{}", class(system, s), serves.join(","))))
+    Some(fnv(&format!("{}|{riser}|{}", class(system, s, roof), serves.join(","))))
 }
 
 /// Where the connectors of the linked components are, read once per compile.
@@ -132,6 +143,7 @@ pub(super) fn sync(
             ports.entry(*sys).or_default().push((*comp, name.as_str(), p.1));
         }
     }
+    let (roof_was, roof) = (sy.roof_was, sy.roof);
     // both sides as the model stores a run
     let specs: Vec<RunSpec> = build.runs.iter().map(|r| r.1.stored()).collect();
     let new: Vec<One> = build
@@ -142,9 +154,9 @@ pub(super) fn sync(
             let name = sys_name(r.0);
             One {
                 intent: fnv(&format!("{r:?}")),
-                key: key(&name, s, ports.get(&r.0).map_or(&[][..], Vec::as_slice)),
-                class: class(&name, s),
-                points: s.points.clone(),
+                key: key(&name, s, ports.get(&r.0).map_or(&[][..], Vec::as_slice), roof),
+                class: class(&name, s, roof),
+                points: place(s, roof),
             }
         })
         .collect();
@@ -153,8 +165,8 @@ pub(super) fn sync(
         .map(|(_, r, s)| One {
             intent: r.intent,
             key: r.key,
-            class: class(names.get(&s.system).map_or("", String::as_str), s),
-            points: s.points.clone(),
+            class: class(names.get(&s.system).map_or("", String::as_str), s, roof_was),
+            points: place(s, roof_was),
         })
         .collect();
     let mine: BTreeSet<i64> = old_runs.iter().map(|x| x.2.system).collect();

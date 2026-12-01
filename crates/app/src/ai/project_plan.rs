@@ -612,6 +612,10 @@ struct Sync {
     made: BTreeSet<i64>,
     /// Connectors of the components the networks link, see `net`.
     ports: BTreeMap<i64, Vec<(String, same::P3)>>,
+    /// The roof level and its elevation, stored and planned: what stands on the roof is compared
+    /// in the roof's frame, so it stays the same when the roof moves.
+    roof_was: Option<(i64, f64)>,
+    roof: Option<(i64, f64)>,
 }
 
 impl Sync {
@@ -906,9 +910,13 @@ fn pool(rel: u32) -> bool {
     (slots::DC_UNITS..slots::DC_UNITS + slots::DC_UNITS_MAX).contains(&rel)
 }
 
-fn comp_one(s: &ddc_model::CompSpec) -> (String, Vec<same::P3>) {
+fn comp_one(s: &ddc_model::CompSpec, roof: Option<(i64, f64)>) -> (String, Vec<same::P3>) {
     // a hosted one stands on the level of its host
-    let level = if s.host == ddc_model::CompHost::None { s.level } else { 0 };
+    let level = match s.host {
+        ddc_model::CompHost::None if roof.is_some_and(|r| r.0 == s.level) => "roof".to_string(),
+        ddc_model::CompHost::None => s.level.to_string(),
+        _ => "0".to_string(),
+    };
     (format!("{:?}|{}|{level}", s.host, s.ctype), vec![s.at])
 }
 
@@ -922,7 +930,7 @@ fn read_stored(m: &Model, sy: &Sync) -> Result<BTreeMap<u32, same::One>, PlanErr
     for (rel, r) in &sy.prev.recs {
         let here = row_hash(m, &r.table, r.id)?.is_some();
         let (class, points) = match r.table.as_str() {
-            "comp" if here => comp_one(&m.component(r.id)?),
+            "comp" if here => comp_one(&m.component(r.id)?, sy.roof_was),
             "beam" if here => beam_one(&m.beam(r.id)?),
             // deleted by hand: its intent or key still says the plan asks for it
             "comp" | "beam" if sy.row_before(r).is_none() => Default::default(),
@@ -946,7 +954,7 @@ fn claim(cx: &CompileCx<'_>, sy: &mut Sync, wants: &[Want]) -> Result<Vec<Option
             (one.class, one.points) = match resolve_group(cx, std::slice::from_ref(&w.elem))? {
                 ModelStep::Comps { specs, .. } if specs.len() == 1 => {
                     unit_key(m, sy, w.rel, specs[0].ctype)?;
-                    comp_one(&specs[0])
+                    comp_one(&specs[0], sy.roof)
                 }
                 ModelStep::Beams { specs, .. } if specs.len() == 1 => beam_one(&specs[0]),
                 _ => Default::default(),
@@ -1028,7 +1036,20 @@ fn fixture_keys(p: &GProject, building: u32) -> BTreeMap<u32, u64> {
     for (_, k) in &named {
         *n.entry(k.clone()).or_default() += 1;
     }
-    named.into_iter().filter(|(_, k)| n[k] == 1).map(|(rel, k)| (rel, fnv(&k))).collect()
+    let mut keys: BTreeMap<u32, u64> = named.into_iter().filter(|(_, k)| n[k] == 1).map(|(rel, k)| (rel, fnv(&k))).collect();
+    // the headroom and the machine of a lift stand over its top stop, whichever storey that is:
+    // the shaft names them, not the storey
+    if let Some(s) = p.storeys.last() {
+        let k = p.storeys.len() - 1;
+        let at = slots::fixture_base(slots::storey_block(k, nb));
+        for (i, f) in s.layout.fixtures.iter().enumerate() {
+            if matches!(f.family, "Lift Overrun" | "Lift Machine") {
+                let key = format!("over the top stop|{}|{:.2}|{:.2}", f.family, f.at.0, f.at.1);
+                keys.insert(at + i as u32, fnv(&key));
+            }
+        }
+    }
+    keys
 }
 
 /// A stored element nothing in the plan is: deleted, unless changed by hand before this step.
@@ -2349,6 +2370,8 @@ pub fn compile(
         paired: BTreeSet::new(),
         made: BTreeSet::new(),
         ports: BTreeMap::new(),
+        roof_was: None,
+        roof: None,
     };
     for r in sy.prev.recs.values().filter(|r| MATCHED.contains(&r.table.as_str())) {
         if let Some(row) = row_hash(&cx.ed.model, &r.table, r.id)? {
@@ -2361,6 +2384,9 @@ pub fn compile(
         levels.push(level_at(cx, out, base + s.elevation, &s.name, &mut own)?);
     }
     let roof_level = level_at(cx, out, base + p.roof.elevation, &p.roof.name, &mut own)?;
+    sy.roof = Some((roof_level, elevation_of(cx, roof_level)?));
+    // a roof level that is gone has nothing standing on it
+    sy.roof_was = sy.prev.head["roof"].as_i64().and_then(|id| Some((id, elevation_of(cx, id).ok()?)));
     let mut down = vec![];
     for s in &p.basements {
         down.push(level_at(cx, out, base + s.elevation, &s.name, &mut own)?);
