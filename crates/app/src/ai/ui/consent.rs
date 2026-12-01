@@ -292,17 +292,20 @@ pub fn plan_export(
     Ok((rows, cols))
 }
 
-/// `Ok(false)`: the person closed the file dialog. Columns match by key or title; none named, all.
+/// Columns match by key or title; none named, all. `Ok(Some(saved))`: finished at once, the
+/// path was named by `opts.path`. `Ok(None)`: the person picks the file; `done` runs in a
+/// later frame (`Ok(false)`: the dialog was closed).
 pub fn export_offer(
-    app: &EditorApp,
+    app: &mut EditorApp,
     cat: &str,
     filter: Option<&str>,
     columns: &[String],
     group: Option<&str>,
     opts: &crate::ai::sched_tool::ExportOpts,
-) -> Result<bool, String> {
+    done: impl FnOnce(&mut EditorApp, Result<bool, String>) + Send + 'static,
+) -> Result<Option<bool>, String> {
     if let Some(p) = &opts.preset {
-        return export_preset(app, p, &opts.title, opts.path.as_deref());
+        return export_preset(app, p, &opts.title, opts.path.as_deref(), done);
     }
     let which =
         schedule_cat(cat).ok_or_else(|| app.sh.cat.tf("ai.export.unknown", &[("cat", cat)]))?;
@@ -319,46 +322,57 @@ pub fn export_offer(
     let (tb, (rows, cols)) = with_tables(&app.ed, which, ru, |tbs| {
         plan_export(tbs, keep.as_ref(), columns, group, units)
     })?;
-    let Some(path) = destination(app, opts.path.as_deref(), cat)? else {
-        return Ok(false);
-    };
-    schedule::export_xlsx(&tb, &rows, &cols, units, &path)?;
-    Ok(true)
+    save_xlsx(app, opts.path.as_deref(), cat, done, move |path| {
+        schedule::export_xlsx(&tb, &rows, &cols, units, path)
+    })
 }
 
-/// The AI's schedule as the view shows it (groups and subtotals included) in an .xlsx the
-/// person names. `Ok(false)`: the file dialog was closed.
+/// The AI's schedule as the view shows it (groups and subtotals included) in an .xlsx;
+/// results as for `export_offer`.
 pub fn export_preset(
-    app: &EditorApp,
+    app: &mut EditorApp,
     p: &crate::schedule::ui::preset::Preset,
     title: &str,
     rel: Option<&str>,
-) -> Result<bool, String> {
+    done: impl FnOnce(&mut EditorApp, Result<bool, String>) + Send + 'static,
+) -> Result<Option<bool>, String> {
     let units = app.ed.tool.units;
     let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
     let tb = schedule::build_in(&app.ed, p.cat, ru);
     let laid = p.lay(&tb, units);
-    let Some(path) = destination(app, rel, title)? else {
-        return Ok(false);
-    };
-    schedule::export_xlsx_grouped(&tb, &laid.ord, &laid.cols, units, &path, &laid.lines)?;
-    Ok(true)
+    save_xlsx(app, rel, title, done, move |path| {
+        schedule::export_xlsx_grouped(&tb, &laid.ord, &laid.cols, units, path, &laid.lines)
+    })
 }
 
-/// The file the card writes: the path the request named (inside the project's folder, made
-/// when missing), else the one the person picks. `Ok(None)`: the dialog was closed.
-fn destination(app: &EditorApp, rel: Option<&str>, title: &str) -> Result<Option<std::path::PathBuf>, String> {
+/// Writes the card's file: at the path the request named (inside the project's folder, made
+/// when missing) at once, else where the person picks, without waiting for the dialog.
+fn save_xlsx(
+    app: &mut EditorApp,
+    rel: Option<&str>,
+    title: &str,
+    done: impl FnOnce(&mut EditorApp, Result<bool, String>) + Send + 'static,
+    write: impl FnOnce(&std::path::Path) -> Result<(), String> + Send + 'static,
+) -> Result<Option<bool>, String> {
     if let Some(r) = rel {
         let f = crate::ai::sched_tool::project_file(app.ed.model.db_path().as_deref(), r)?;
         if let Some(d) = f.parent() {
             std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
         }
-        return Ok(Some(f));
+        write(&f)?;
+        return Ok(Some(true));
     }
-    Ok(crate::file_pick::Dlg::new()
+    crate::file_pick::Dlg::new()
         .add_filter("XLSX", &["xlsx"])
         .set_file_name(format!("{title}.xlsx"))
-        .save_file())
+        .save_file_then(app, move |app, path| {
+            let r = match path {
+                Some(path) => write(&path).map(|_| true),
+                None => Ok(false),
+            };
+            done(app, r)
+        });
+    Ok(None)
 }
 
 /// The last request's task journal as a JSON file the person names. `Ok(false)`: the dialog
@@ -384,6 +398,30 @@ fn write_journal(j: &ddc_ai::TaskJournal, path: &std::path::Path) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_missing_path_asks_the_person_and_a_named_path_is_written_at_once() {
+        use std::sync::mpsc;
+        let mut app = crate::shell::EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "test".into());
+        let opts = crate::ai::sched_tool::ExportOpts { path: Some("out/walls.xlsx".into()), ..Default::default() };
+        let (tx, rx) = mpsc::channel();
+        let t = tx.clone();
+        // a named path in an unsaved project fails here and now, the dialog is never asked
+        crate::file_pick::script_picks(vec![std::env::temp_dir().join("never.xlsx")]);
+        let e = export_offer(&mut app, "wall", None, &[], None, &opts, move |_, r| t.send(r).unwrap()).unwrap_err();
+        assert!(e.contains("save the project first"), "{e}");
+        assert!(rx.try_recv().is_err(), "done ran for a named path");
+        // no path: the person's answer comes through `done`, the call itself has none
+        let file = std::env::temp_dir().join(format!("ddc_export_pick_{}.xlsx", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        crate::file_pick::script_picks(vec![file.clone()]);
+        let r = export_offer(&mut app, "wall", None, &[], None, &Default::default(), move |_, r| tx.send(r).unwrap());
+        crate::file_pick::clear_script();
+        assert_eq!(r, Ok(None));
+        assert_eq!(rx.try_recv().unwrap(), Ok(true));
+        assert!(file.exists());
+        let _ = std::fs::remove_file(&file);
+    }
 
     #[test]
     fn the_journal_file_is_the_journal_json() {
