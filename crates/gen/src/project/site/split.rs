@@ -554,6 +554,21 @@ fn flight(
         }
     }
     let clear_of = |ring: &[P]| doors.iter().all(|q| !inside(*q, ring) && dist_ring(*q, ring) > reach);
+    // a door beside a flight counts only at its ends, where people step on and off
+    let d = (angle.cos(), angle.sin());
+    let ends_clear = |ring: &[P]| {
+        if ring.len() != 4 {
+            return clear_of(ring);
+        }
+        let ends: Vec<(P, P)> = (0..4)
+            .map(|i| (ring[i], ring[(i + 1) % 4]))
+            .filter(|(a, b)| {
+                let l = (b.0 - a.0).hypot(b.1 - a.1);
+                l > tol && ((b.0 - a.0) * d.0 + (b.1 - a.1) * d.1).abs() <= 1e-6 * l
+            })
+            .collect();
+        ends.len() == 2 && doors.iter().all(|q| !inside(*q, ring) && ends.iter().all(|(a, b)| dist_seg(*q, *a, *b) > reach))
+    };
     let within = |ring: &[P]| ring.iter().all(|q| inside(*q, room) || dist_ring(*q, room) <= tol);
     for (mid, width, pl) in places {
         if width < least {
@@ -608,7 +623,7 @@ fn flight(
             let st = GStair { width, landing: width, ..make(origin) };
             let Some(ring) = stair_ring(&st) else { continue };
             let apart = platform.as_ref().is_none_or(|f| !inside(f.at, &ring));
-            if within(&ring) && clear_of(&ring) && apart {
+            if within(&ring) && ends_clear(&ring) && apart {
                 return Some((st, platform));
             }
         }
