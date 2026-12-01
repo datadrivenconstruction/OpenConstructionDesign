@@ -444,16 +444,20 @@ pub(crate) struct Timed {
 type Step<'a> = &'a mut dyn FnMut(&mut EditorApp, egui::Rect);
 
 /// `frames` frames of the app at `dim`; the pixels of the last one and its canvas rectangle.
+/// `done` frames were painted on `ctx` before: its clock goes on from there, a clock that went
+/// back would replay the panel animations and slide the hidden chrome into the picture.
 fn paint(
     rs: &RenderState,
     app: &mut EditorApp,
     ctx: &egui::Context,
     dim: (u32, u32),
-    frames: usize,
+    (done, frames): (usize, usize),
     step: Step<'_>,
 ) -> (Vec<u8>, Option<egui::Rect>) {
     let mut seen = None;
-    let px = shot::frame(rs, ctx, dim, 1.0, frames, None, |c, _| {
+    let (t0, mods) = (done as f64 * 0.016, egui::Modifiers::NONE);
+    let none = |_: &egui::Context, _: usize| vec![];
+    let px = shot::frame_ev_at(rs, ctx, dim, 1.0, frames, t0, mods, none, |c, _| {
         if let Some(r) = seen {
             step(app, r);
         }
@@ -479,7 +483,7 @@ pub(crate) fn capture(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), s
 
 fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: Step<'_>) -> Result<Timed, String> {
     let big = (want.0 + PAD.0, want.1 + PAD.1);
-    let (_, probe) = paint(rs, app, &egui::Context::default(), big, 3, &mut *step);
+    let (_, probe) = paint(rs, app, &egui::Context::default(), big, (0, 3), &mut *step);
     let probe = probe.ok_or("the view has no canvas")?;
     let mut dim = (
         want.0 + big.0.saturating_sub(probe.width().round() as u32),
@@ -487,7 +491,7 @@ fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: 
     );
     // panels need not keep their width when the window shrinks: correct until the canvas is `want`
     for _ in 0..4 {
-        let (_, r) = paint(rs, app, &egui::Context::default(), dim, 3, &mut *step);
+        let (_, r) = paint(rs, app, &egui::Context::default(), dim, (0, 3), &mut *step);
         let Some(off) = r.and_then(|r| crate::ai::render_off::canvas_off(r, want)) else { break };
         dim = (crate::ai::render_off::shifted(dim.0, off.0), crate::ai::render_off::shifted(dim.1, off.1));
     }
@@ -495,14 +499,14 @@ fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: 
     // the first image carries pipeline compiles and the first upload: timed apart from the
     // steady frames, the median of single painted frames (readback included)
     let t = Instant::now();
-    let (mut px, mut seen) = paint(rs, app, &ctx, dim, 8, &mut *step);
+    let (mut px, mut seen) = paint(rs, app, &ctx, dim, (0, 8), &mut *step);
     let first_ms = ms(t.elapsed().as_secs_f64() * 1000.0);
     let mut steady = Vec::with_capacity(STEADY_FRAMES);
-    for _ in 0..STEADY_FRAMES {
+    for i in 0..STEADY_FRAMES {
         // symbols and refinements built in the background land in the saved frame
         std::thread::sleep(std::time::Duration::from_millis(100));
         let t = Instant::now();
-        (px, seen) = paint(rs, app, &ctx, dim, 1, &mut *step);
+        (px, seen) = paint(rs, app, &ctx, dim, (8 + i, 1), &mut *step);
         steady.push(t.elapsed().as_secs_f64() * 1000.0);
     }
     let r = seen.ok_or("the view has no canvas")?;
@@ -518,7 +522,7 @@ fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: 
 }
 
 /// The view panel without its strip of view and assistant tabs.
-fn below_tabs(mut r: egui::Rect) -> egui::Rect {
+pub(crate) fn below_tabs(mut r: egui::Rect) -> egui::Rect {
     r.min.y = (r.min.y + crate::shell::panels::view_tabs_h()).min(r.max.y);
     r
 }
