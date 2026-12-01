@@ -820,6 +820,19 @@ impl Core {
         Ok(())
     }
 
+    /// Takes item `id` back when it is the whole plan and every row is as the base holds it;
+    /// after other items it stays, it may take one of them back. Unknown counts as changed.
+    pub(super) fn take_back_unchanged(&mut self, id: u32) -> Result<bool, String> {
+        let alone = matches!(self.plan.items.as_slice(), [it] if it.id == id);
+        if !alone || !self.ed.model.same_content(self.copies.base()).unwrap_or(false) {
+            return Ok(false);
+        }
+        self.plan.items.clear();
+        self.plan.slot_owner.retain(|_, owner| *owner != id);
+        self.replan().map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+
     /// Runs the operation on the scratch copy at once; a failure leaves neither item nor change.
     pub fn add_item(
         &mut self,
