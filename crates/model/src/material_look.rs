@@ -125,7 +125,8 @@ fn words(key: &str) -> &'static [&'static str] {
         "iron" => &["iron", "ductile"],
         "steel" => &[
             "steel", "metal", "strand", "cable", "rebar", "grating", "galvanis", "galvaniz", "tube",
-            "pipe", "chs", "rhs", "shs", "bolt", "plate", "rod", "wire", "finned",
+            "pipe", "chs", "rhs", "shs", "bolt", "plate", "rod", "wire", "finned", "fastener", "washer",
+            "nut", "rivet",
         ],
         "concrete" => &["concrete", "beton", "cement", "screed", "precast", "reinforced", "grout", "mortar"],
         _ => &[],
