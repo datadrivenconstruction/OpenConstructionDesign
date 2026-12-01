@@ -313,12 +313,22 @@ fn room_audit(
                 if s.0 < clear[0] - EPS || s.0 > clear[2] + EPS || s.1 < clear[1] - EPS || s.1 > clear[3] + EPS {
                     bad.push("stack outside the room".into());
                 }
+                let at = |p: &Piece<'_>| ((p.pl.body[0] + p.pl.body[2]) / 2.0, (p.pl.body[1] + p.pl.body[3]) / 2.0);
+                let run = |p: &Piece<'_>, s: (f64, f64)| (at(p).0 - s.0).abs() + (at(p).1 - s.1).abs();
+                let max = |p: &Piece<'_>| rules.items[p.item].drain.map_or(0.0, |d| d.max_run);
+                let over = |p: &Piece<'_>, l: f64| l > max(p) + EPS || l * dr.fall > dr.max_drop + EPS;
+                if let Some(t) = fit.stack2 {
+                    if t.0 < clear[0] - EPS || t.0 > clear[2] + EPS || t.1 < clear[1] - EPS || t.1 > clear[3] + EPS {
+                        bad.push("second stack outside the room".into());
+                    }
+                    if !drained.iter().any(|p| over(p, run(p, s))) {
+                        bad.push("second stack where one serves every piece".into());
+                    }
+                }
                 for p in &drained {
-                    let b = p.pl.body;
-                    let run = ((b[0] + b[2]) / 2.0 - s.0).abs() + ((b[1] + b[3]) / 2.0 - s.1).abs();
-                    let max = rules.items[p.item].drain.map_or(0.0, |d| d.max_run);
-                    if run > max + EPS || run * dr.fall > dr.max_drop + EPS {
-                        bad.push(format!("{}: branch {run:.2} m to the stack", p.id));
+                    let l = run(p, fit.stack_at(at(p)).unwrap_or(s));
+                    if over(p, l) {
+                        bad.push(format!("{}: branch {l:.2} m to the stack", p.id));
                     }
                 }
             }

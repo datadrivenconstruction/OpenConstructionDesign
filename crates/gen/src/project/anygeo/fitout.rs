@@ -178,6 +178,7 @@ pub(super) fn fit_out(spec: &ProjectSpec, g: &Grid, p: &mut GProject) -> Result<
             for mut ft in fit {
                 ft.room = i;
                 ft.stack = ft.stack.map(|q| f.plan(q));
+                ft.stack2 = ft.stack2.map(|q| f.plan(q));
                 ft.turning.iter_mut().for_each(|t| t.0 = f.plan(t.0));
                 done += usize::from(ft.issues.is_empty());
                 fits.push(ft);

@@ -1312,7 +1312,7 @@ fn turned(p: &mut (f64, f64), q: u8, o: (f64, f64)) {
 /// Moves the plan points of a storey's fit-out records as [`place`] moves its layout.
 pub(super) fn place_fit(fit: &mut [super::RoomFit], quarter: u8, o: (f64, f64)) {
     for f in fit {
-        f.stack.iter_mut().for_each(|p| turned(p, quarter, o));
+        f.stack.iter_mut().chain(&mut f.stack2).for_each(|p| turned(p, quarter, o));
         f.turning.iter_mut().for_each(|(p, _)| turned(p, quarter, o));
     }
 }

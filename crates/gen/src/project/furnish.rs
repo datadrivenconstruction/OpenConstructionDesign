@@ -1226,7 +1226,7 @@ pub(crate) fn furnish(
         };
         dwell.clone_from(&st.dwell);
         let mut fit = RoomFit { room: i, rule, issues: unmet, ..Default::default() };
-        drains(rules, g, &st, &mut fit);
+        drains(rules, g, rooms[i].kind, &st, &mut fit);
         per_room[i] = st.out;
         fits.push(fit);
     }
@@ -1270,9 +1270,30 @@ fn stack_for(rules: &Rules, g: &Geo<'_>, pieces: &[(&str, f64, (f64, f64))]) -> 
     best.map(|b| (b.0, b.1))
 }
 
+/// A second stack beside `first`, which leaves `over` pieces past the drain rules: the room
+/// corner, else the spot along a side clear of the doors, that leaves the fewest of them.
+fn second_stack(rules: &Rules, g: &Geo<'_>, pieces: &[(&str, f64, (f64, f64))], (first, over): ((f64, f64), usize)) -> Option<(f64, f64)> {
+    let dr = rules.drainage;
+    let run = |p: &(&str, f64, (f64, f64)), s: (f64, f64)| (p.2 .0 - s.0).abs() + (p.2 .1 - s.1).abs();
+    let in_door = |q: (f64, f64)| g.doors.iter().any(|d| q.0 > d[0] - EPS && q.0 < d[2] + EPS && q.1 > d[1] - EPS && q.1 < d[3] + EPS);
+    let corners = g.sides.iter().map(|sd| (false, sd.at(0.0, 0.0)));
+    let along = g.sides.iter().flat_map(|sd| (1..(sd.len / STACK_STEP).ceil() as usize).map(move |i| (true, sd.at(i as f64 * STACK_STEP, 0.0))));
+    corners
+        .chain(along)
+        .filter(|c| !in_door(c.1))
+        .map(|(mid, s)| {
+            let len = |p: &(&str, f64, (f64, f64))| run(p, s).min(run(p, first));
+            let left = pieces.iter().filter(|p| len(p) > p.1 + EPS || len(p) * dr.fall > dr.max_drop + EPS).count();
+            (left, mid, pieces.iter().map(len).fold(0.0, f64::max), s)
+        })
+        .min_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(a.2.total_cmp(&b.2)))
+        .filter(|b| b.0 < over)
+        .map(|b| b.3)
+}
+
 /// The stack at the room corner that serves the drained pieces best, each branch along the
 /// walls, and the floor falls; what goes past the rules becomes an issue.
-fn drains(rules: &Rules, g: &Geo<'_>, st: &State, fit: &mut RoomFit) {
+fn drains(rules: &Rules, g: &Geo<'_>, kind: RoomKind, st: &State, fit: &mut RoomFit) {
     let dr = rules.drainage;
     let pieces = drained_of(rules, st.out.iter().zip(st.items.iter().map(|x| x.0)));
     for f in &st.falls {
@@ -1286,11 +1307,15 @@ fn drains(rules: &Rules, g: &Geo<'_>, st: &State, fit: &mut RoomFit) {
     if pieces.is_empty() {
         return;
     }
-    let Some((s, _)) = stack_for(rules, g, &pieces) else {
+    let Some((s, over)) = stack_for(rules, g, &pieces) else {
         return;
     };
     fit.stack = Some(s);
+    if kind == RoomKind::Wc && over > 0 {
+        fit.stack2 = second_stack(rules, g, &pieces, (s, over));
+    }
     for (id, max_run, at) in pieces {
+        let s = fit.stack_at(at).unwrap_or(s);
         let run = (at.0 - s.0).abs() + (at.1 - s.1).abs();
         let drop = run * dr.fall;
         if run > max_run + EPS {
