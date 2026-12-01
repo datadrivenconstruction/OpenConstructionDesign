@@ -401,3 +401,81 @@ fn scoped_equals_full_random_5000() {
     let (scoped, _) = drive(&mut f.ed, 0xdd_c0de, 5000, true);
     assert!(scoped > 1000, "only {scoped} scoped reloads");
 }
+
+/// Every model table except the journal, as text.
+fn model_dump(ed: &Editor) -> String {
+    let db = ed.model.sql();
+    let tables: Vec<String> = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name<>'op' ORDER BY name")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(|x| x.unwrap())
+        .collect();
+    let mut out = String::new();
+    for t in tables {
+        let mut st = db.prepare(&format!("SELECT * FROM \"{t}\" ORDER BY rowid")).unwrap();
+        let n = st.column_count();
+        let rows: Vec<String> = st
+            .query_map([], |r| {
+                Ok((0..n).map(|i| format!("{:?}", r.get::<_, Value>(i).unwrap())).collect::<Vec<_>>().join("|"))
+            })
+            .unwrap()
+            .map(|x| x.unwrap())
+            .collect();
+        out.push_str(&format!("{t}\n{}\n", rows.join("\n")));
+    }
+    out
+}
+
+/// N edits, N undos back to the start state, N redos to the end state, as the keys do.
+#[test]
+fn n_edits_n_undos_n_redos_restore_the_states() {
+    const N: usize = 60;
+    for seed in [7u64, 4242] {
+        let mut ed = fixture(false).ed;
+        let mut rng = Rng(seed);
+        let start = model_dump(&ed);
+        let base = ed.undo_len();
+        let mut done = 0;
+        while done < N {
+            let id = ed.walls[rng.below(ed.walls.len())].id;
+            let (dx, dy, end) = (rng.step(), rng.step(), rng.below(2) == 0);
+            let v = 2.0 + rng.below(20) as f64 * 0.25;
+            let ty = ed.types[rng.below(ed.types.len())].id;
+            let r = match rng.below(5) {
+                0 => ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+                    set(m, id, |s| {
+                        let p = if end { &mut s.a } else { &mut s.b };
+                        *p = (p.0 + dx, p.1 + dy);
+                    })
+                }))),
+                1 => ed.run_op(OpFn(Arc::new(move |m: &mut Model| set(m, id, |s| s.height = v)))),
+                2 => ed.run_op(OpFn(Arc::new(move |m: &mut Model| set(m, id, |s| s.wall_type = ty)))),
+                3 => ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+                    m.set_prop("wall", id, "fz_mark", Some((Value::Real(v), "")))
+                }))),
+                _ => ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_wall(id)))),
+            };
+            if r.is_ok() && ed.undo_len() > base + done {
+                done += 1;
+            }
+        }
+        let end_state = model_dump(&ed);
+        let end_lists = lists(&ed);
+        assert_eq!(ed.undo_len() - base, N, "seed {seed}");
+        for k in 0..N {
+            ed.undo();
+            assert_eq!(ed.undo_len() - base, N - 1 - k, "seed {seed} undo {k}: {:?}", ed.status);
+        }
+        assert_eq!(model_dump(&ed), start, "seed {seed}: undo did not reach the start");
+        assert_eq!(ed.redo_len(), N, "seed {seed}");
+        for k in 0..N {
+            ed.redo();
+            assert_eq!(ed.undo_len() - base, k + 1, "seed {seed} redo {k}: {:?}", ed.status);
+        }
+        assert_eq!(model_dump(&ed), end_state, "seed {seed}: redo did not reach the end");
+        assert_eq!(lists(&ed), end_lists, "seed {seed}: lists differ after redo");
+        assert_eq!(ed.redo_len(), 0);
+    }
+}
