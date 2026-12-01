@@ -182,7 +182,7 @@ fn step(ed: &mut Editor, tool: &str, args: J) -> Seen {
         .model
         .sql()
         .query_row(
-            "SELECT plan FROM ai_audit WHERE event='tool_write' AND status='ok' ORDER BY seq DESC LIMIT 1",
+            "SELECT plan FROM ai_audit WHERE event='tool_write' AND status='ok' AND plan LIKE '%: +%' ORDER BY seq DESC LIMIT 1",
             [],
             |r| r.get(0),
         )
