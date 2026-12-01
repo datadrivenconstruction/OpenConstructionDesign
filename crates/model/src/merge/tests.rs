@@ -588,3 +588,49 @@ fn merge_keeps_locked_parameter_value() {
     assert_eq!(rep.locked, 1);
     assert!(mine.param_locked("wall", c.walls[0], "Fire").unwrap());
 }
+
+/// A wall deleted here and taken back from the other file has the rows kept beside it: they are
+/// not merged, so the delete must leave them.
+#[test]
+fn a_deleted_wall_taken_back_keeps_what_the_merge_does_not_carry() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start_with(&d, |m, c| {
+        let w = c.walls[1];
+        let src = crate::ValueSrc::new(crate::SrcKind::Ai, 1);
+        m.record_value_src(&[("wall", w, "Note")], &src).unwrap();
+        m.set_elem_depth(&[("wall", w)], 5, None).unwrap();
+        m.set_an_override(&crate::AnOverride {
+            id: 0,
+            target: crate::panel_key("wall", w),
+            field: "role".into(),
+            value: serde_json::json!("excluded"),
+            anchor: None,
+            locked: false,
+            src: "manual".into(),
+            why: None,
+        })
+        .unwrap();
+    });
+    let w = c.walls[1];
+    let kept = |m: &Model| ["value_src", "elem_depth", "an_override"].map(|t| count(m, t));
+    assert_eq!(kept(&mine), [1, 1, 1]);
+    mine.delete_wall(w).unwrap();
+    set_len(&mut theirs, w, 20.0, 7.0);
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[("wall".to_string(), w, Pick::Theirs)]).unwrap();
+    assert_eq!(axis_b(&mine, w), Some((7.0, 20.0)));
+    assert_eq!(kept(&mine), [1, 1, 1]);
+    mine.undo().unwrap();
+    assert_eq!(kept(&mine), [1, 1, 1]);
+}
+
+/// The notes rule leaves the analytical adjustment: the merge has no owner for it.
+#[test]
+fn the_notes_rule_leaves_the_analytical_adjustment() {
+    let m = Model::open(":memory:").unwrap();
+    m.db.execute("INSERT INTO analytical_adj(kind,ref) VALUES ('column',9001)", []).unwrap();
+    crate::leftover::prune(&m.db, &[("col".into(), 9001)]).unwrap();
+    assert_eq!(count(&m, "analytical_adj"), 1);
+}

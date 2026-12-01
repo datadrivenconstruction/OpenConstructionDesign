@@ -38,6 +38,8 @@ pub(crate) struct Tracker {
     tx_deleted: HashSet<Arc<str>>,
     /// Rows deleted in the open transaction, see [`take_gone`].
     tx_gone: Vec<RowKey>,
+    /// Open steps: the list is kept over their transactions and read at the end of the outermost.
+    hold: u32,
     /// `[start, end)` of the commits that wrote an undo step (an `op` row), oldest first.
     steps: Vec<(u64, u64)>,
     /// Numbers of another tracker (another session of the file) mean nothing here.
@@ -137,7 +139,9 @@ impl Tracker {
         });
         self.tx_tables.clear();
         self.tx_deleted.clear();
-        self.tx_gone.clear();
+        if self.hold == 0 {
+            self.tx_gone.clear();
+        }
         let start = self.head();
         let step = pending.iter().any(|(t, _)| &**t == "op");
         let mut seen: HashSet<&Arc<str>> = HashSet::new();
@@ -174,7 +178,9 @@ impl Tracker {
         self.pending.clear();
         self.tx_tables.clear();
         self.tx_deleted.clear();
-        self.tx_gone.clear();
+        if self.hold == 0 {
+            self.tx_gone.clear();
+        }
     }
     fn push(&mut self, t: Arc<str>, rowid: i64) {
         if self.log.len() >= WINDOW {
@@ -404,9 +410,30 @@ pub(crate) fn quiet_since(
 /// A row: its table and rowid.
 pub(crate) type RowKey = (Arc<str>, i64);
 
-/// Rows deleted in the open transaction since the last call (a row can be there again).
-pub(crate) fn take_gone(t: &Mutex<Tracker>) -> Vec<RowKey> {
-    t.lock().map_or_else(|_| vec![], |mut t| std::mem::take(&mut t.tx_gone))
+/// Rows deleted since the last call (a row can be there again), when `open` steps are open: 0 at
+/// the end of an operation, 1 at the end of the outermost step.
+pub(crate) fn take_gone(t: &Mutex<Tracker>, open: u32) -> Vec<RowKey> {
+    t.lock().map_or_else(
+        |_| vec![],
+        |mut t| if t.hold == open { std::mem::take(&mut t.tx_gone) } else { vec![] },
+    )
+}
+
+/// Opens a step; returns how many were open before, for [`close_step`].
+pub(crate) fn open_step(t: &Mutex<Tracker>) -> u32 {
+    t.lock().map_or(0, |mut t| {
+        t.hold += 1;
+        t.hold - 1
+    })
+}
+
+pub(crate) fn close_step(t: &Mutex<Tracker>, before: u32) {
+    if let Ok(mut t) = t.lock() {
+        t.hold = before;
+        if before == 0 {
+            t.tx_gone.clear();
+        }
+    }
 }
 
 pub(crate) fn touch_of(t: &Mutex<Tracker>) -> Touch {

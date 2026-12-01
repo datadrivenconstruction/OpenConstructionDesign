@@ -2480,7 +2480,13 @@ impl Model {
             Ok(m.db.query_row("SELECT coalesce(max(seq),0) FROM op", [], |r| r.get(0))?)
         };
         let before = top(self)?;
-        match f(self) {
+        let open = crate::changes::open_step(&self.tracker);
+        let run = f(self).and_then(|v| {
+            crate::ops::settle_gone(&mut self.db, &self.tracker, before)?;
+            Ok(v)
+        });
+        crate::changes::close_step(&self.tracker, open);
+        match run {
             Ok(v) => {
                 crate::ops::merge_ops(&mut self.db, kind, before)?;
                 Ok(v)

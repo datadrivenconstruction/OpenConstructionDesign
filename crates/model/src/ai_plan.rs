@@ -521,7 +521,14 @@ impl Model {
         f: impl FnOnce(&mut Model) -> Result<T, Error>,
     ) -> Result<(T, bool), Error> {
         let before = self.op_top()?;
-        let v = match catch_unwind(AssertUnwindSafe(|| f(&mut *self))) {
+        let open = crate::changes::open_step(&self.tracker);
+        let run = catch_unwind(AssertUnwindSafe(|| -> Result<T, Error> {
+            let v = f(&mut *self)?;
+            crate::ops::settle_gone(&mut self.db, &self.tracker, before)?;
+            Ok(v)
+        }));
+        crate::changes::close_step(&self.tracker, open);
+        let v = match run {
             Ok(Ok(v)) => v,
             Ok(Err(e)) => {
                 return match self.rollback_to(before) {
@@ -564,11 +571,13 @@ impl Model {
         let _a = crate::perf::span("model.atomic");
         let before = self.op_top()?;
         self.db.execute_batch("BEGIN IMMEDIATE")?;
+        let open = crate::changes::open_step(&self.tracker);
         let run = catch_unwind(AssertUnwindSafe(|| -> Result<(T, i64), Error> {
             let v = f(&mut *self)?;
             if self.op_top()? <= before {
                 return Err(Error::Invalid("atomic: no operation recorded".into()));
             }
+            crate::ops::settle_gone(&mut self.db, &self.tracker, before)?;
             crate::ops::merge_ops(&mut self.db, kind, before)?;
             let seq = match prov {
                 Some(p) => crate::journal::stamp_top(&self.db, p)?,
@@ -585,6 +594,7 @@ impl Model {
             crate::merge::detach(&self.db);
             Ok((v, seq))
         }));
+        crate::changes::close_step(&self.tracker, open);
         match run {
             Ok(Ok(v)) => Ok(v),
             Ok(Err(e)) => {
