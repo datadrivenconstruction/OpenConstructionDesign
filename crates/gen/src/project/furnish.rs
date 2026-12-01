@@ -311,6 +311,8 @@ struct Cx<'g, 'a> {
     /// The dwelling the room belongs to, if any.
     dwelling: Option<u32>,
     typology: Typology,
+    /// Order of the tries, bits: 1 spots from the far end, 2 the second side first, 4 no centring.
+    order: u8,
     /// Why spots were refused since the last reset: count per (reason of [`REFUSALS`], piece).
     refused: std::cell::RefCell<std::collections::BTreeMap<(usize, Option<usize>), u32>>,
 }
@@ -521,12 +523,14 @@ impl Cx<'_, '_> {
                     // while each end it leaves holds a set as wide, else the spare length stays
                     // in one piece at an end
                     let mid = (len - set.w) / 2.0;
-                    if centred && (!drained(si) || mid + EPS >= set.w) {
+                    if centred && self.order & 4 == 0 && (!drained(si) || mid + EPS >= set.w) {
                         ss.push(mid);
                         ss.sort_by(|a, b| (a - mid).abs().total_cmp(&(b - mid).abs()));
                     }
                     ss.into_iter().map(|s| (s, false)).collect()
                 };
+                let spots: Vec<(f64, bool)> =
+                    if self.order & 1 == 0 { spots } else { spots.into_iter().rev().collect() };
                 for (s, mirror) in spots {
                     if let Some(p) = self.plan(k, s, 0.0, set, mirror, set.front) {
                         let over = if drained(si) { self.over_with(&p) } else { 0 };
@@ -577,7 +581,10 @@ impl Cx<'_, '_> {
                     Count::N(n) => *n as usize,
                     Count::Per { item, ratio, min } => ((self.count(*item) as f64 * ratio).ceil() as usize).max(*min as usize),
                 };
-                let ks = self.sides(sides);
+                let mut ks = self.sides(sides);
+                if self.order & 2 != 0 && ks.len() > 1 {
+                    ks.swap(0, 1);
+                }
                 let mut placed = 0;
                 self.refused.take();
                 while placed < target && self.put(what, &ks, *centred) {
@@ -1165,7 +1172,7 @@ pub(crate) fn furnish(
         }
         let f = facts(i);
         let mut best: Option<(Vec<String>, String, State)> = None;
-        for rule in rules.rooms.iter().filter(|r| r.matches(&f)) {
+        let fit_out = |rule: &super::fit_rules::RoomRule, order: u8| {
             let st = State {
                 taken: vec![],
                 raised: vec![],
@@ -1177,15 +1184,41 @@ pub(crate) fn furnish(
                 triangle: None,
                 dwell: dwell.clone(),
             };
-            let mut cx = Cx { g, rules, st, dwelling: dwelling_of(rooms[i].owner, one_household), typology, refused: Default::default() };
+            let mut cx = Cx {
+                g,
+                rules,
+                st,
+                dwelling: dwelling_of(rooms[i].owner, one_household),
+                typology,
+                order,
+                refused: Default::default(),
+            };
             let unmet = cx.steps(&rule.steps);
-            let better = best.as_ref().is_none_or(|b| unmet.len() < b.0.len());
-            let done = unmet.is_empty();
-            if better {
-                best = Some((unmet, rule.id.clone(), cx.st));
+            (unmet, rule.id.clone(), cx.st)
+        };
+        // the first other order of the tries that meets every need; a kitchen run searches its own
+        let again = |rule: &super::fit_rules::RoomRule| {
+            let run = rule.steps.iter().any(|s| matches!(s, Step::Run { .. }));
+            (1..8u8).filter(|_| !run).map(|k| fit_out(rule, k)).find(|r| r.0.is_empty())
+        };
+        let matching: Vec<_> = rules.rooms.iter().filter(|r| r.matches(&f)).collect();
+        for &rule in &matching {
+            let mut got = fit_out(rule, 0);
+            // a rule asked for by tag or name is not given up for a general one after one order
+            if !got.0.is_empty() && !(rule.tags.is_empty() && rule.name_has.is_empty()) {
+                got = again(rule).unwrap_or(got);
+            }
+            let done = got.0.is_empty();
+            if best.as_ref().is_none_or(|b| got.0.len() < b.0.len()) {
+                best = Some(got);
             }
             if done {
                 break;
+            }
+        }
+        if best.as_ref().is_some_and(|b| !b.0.is_empty()) {
+            if let Some(got) = matching.iter().find_map(|&r| again(r)) {
+                best = Some(got);
             }
         }
         let Some((unmet, rule, st)) = best else {
