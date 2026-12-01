@@ -2664,6 +2664,9 @@ pub fn pin(m: &mut Model, pid: &str, at: &PinAt) -> Result<String, String> {
 }
 
 #[cfg(test)]
+mod equal_row_tests;
+
+#[cfg(test)]
 mod item_numbers_tests;
 
 #[cfg(test)]
