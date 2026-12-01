@@ -97,20 +97,6 @@ pub(super) fn sync(
         sy.recs.extend(prev);
         return Ok(());
     }
-    for (rel, r) in prev {
-        match row_hash(&cx.ed.model, &r.table, r.id)? {
-            None => {}
-            Some(now) if now != r.row => {
-                let why = "changed by hand after Apply: kept although the revision rebuilds the data centre";
-                skip(cx, &r.table, r.id, why);
-                sy.recs.insert(rel, r);
-            }
-            Some(_) => delete(cx, out, &r)?,
-        }
-    }
-    if dc.runs.is_empty() {
-        return Ok(());
-    }
     let base = elevation_of(cx, levels[0])?;
     let mut runs = vec![];
     for r in &dc.runs {
@@ -131,22 +117,6 @@ pub(super) fn sync(
         links,
         ..MepBuild::default()
     };
-    // the links read the units' placement: settle the quantities the item holds back
-    cx.ed.model.settle_derived()?;
-    cx.ed.model.hold_derived();
-    push(cx, out, ModelStep::Mep { build: Box::new(build), expect: vec![] })?;
-    let Some(ModelStep::Mep { expect, .. }) = out.last() else {
-        return Err("the data centre network was not built".into());
-    };
-    let expect = expect.clone();
-    for (t, id) in &expect {
-        cx.declared.insert((t.to_string(), *id));
-    }
-    let ids = expect.iter().filter(|k| k.0 == "mep_run").map(|k| k.1);
-    for (i, id) in ids.enumerate() {
-        let rel = slots::DC_RUNS + i as u32;
-        sy.recs.insert(rel, Rec { table: "mep_run".to_string(), id, intent, row: 0 });
-        sy.fresh.insert(rel);
-    }
-    Ok(())
+    let at = slots::DC_RUNS..slots::DC_RUNS + slots::DC_RUNS_MAX;
+    net::sync(cx, out, sy, net::Net { at, circuits: 0..0, build, what: "data centre", whole: Some(intent) })
 }
