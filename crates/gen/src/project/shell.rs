@@ -507,6 +507,7 @@ fn apart(a: &[V3], b: &[V3]) -> f64 {
 /// Panels, curvature, clearance and seams of the patches.
 fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
     let limits = PanelLimits { flat: sh.flat, cold: sh.cold, ..PanelLimits::default() };
+    let off = rule("massing.shell_off_surface");
     let mut r = ShellReport { patches: sh.skin.len(), clearance: f64::MAX, ..ShellReport::default() };
     let flat = 1.0 / rule("massing.shell_flat_radius");
     let build = |ps: &[ShellPatch]| -> Result<Vec<Surface>, GenError> {
@@ -532,10 +533,11 @@ fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
             Ok((raw, pn))
         };
         let (mut raw, mut pn) = grid(&Rows::Spacing(Spacing::Width(sh.panel.1)))?;
-        // a patch whose glass would not cold-bend takes shorter rows, up to twice as many
+        // a patch whose glass would not cold-bend, or whose corners leave the surface,
+        // takes shorter rows, up to twice as many
         let first = pn.rows;
         let mut rows = first;
-        while pn.max_planarity() > sh.cold && rows < 2 * first {
+        while (pn.max_planarity() > sh.cold || pn.off_surface(s) > off) && rows < 2 * first {
             rows += 1;
             (raw, pn) = grid(&Rows::Spacing(Spacing::Equal(rows)))?;
         }
