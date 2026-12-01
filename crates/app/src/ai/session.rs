@@ -821,6 +821,7 @@ impl Core {
         self.plan.steps.push((id, steps));
         self.plan.retaken.insert(id, (head, retaken));
         self.plan.gone.insert(id, self.ed.model.gone_since(head));
+        self.plan.born.insert(id, self.ed.model.born_since(head));
         self.plan.declared.insert(id, declared);
         if !skips.is_empty() {
             self.plan.skips.insert(id, skips);
