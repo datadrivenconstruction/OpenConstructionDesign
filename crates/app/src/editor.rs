@@ -2132,9 +2132,12 @@ impl Editor {
         if let Sel::Mass(id) = s {
             return crate::mass_tools::mass_range(&self.model, id);
         }
-        if let Some(r) = self.big.range(s) {
-            return Some(r);
-        }
+        self.big.range(s).or_else(|| self.scene_range(s))
+    }
+
+    /// The numbers `scene` itself gives: places in the editor's lists. `element_range` gives the
+    /// stable ones of `mep3d::scene` instead as soon as that scene was built once.
+    pub fn scene_range(&self, s: Sel) -> Option<(u32, u32)> {
         if let Some(r) = self.cw_range(s) {
             return Some(r);
         }

@@ -274,7 +274,7 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
     }
     let scene = r.ed.scene();
     let cam = camera_of(p);
-    let hl: Vec<(u32, u32)> = r.select.iter().filter_map(|s| r.ed.element_range(*s)).collect();
+    let hl: Vec<(u32, u32)> = r.select.iter().filter_map(|s| r.ed.scene_range(*s)).collect();
     let look = Look {
         highlight: &hl,
         accent: Some(HIGHLIGHT_RGBA),
@@ -293,7 +293,7 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
                 let own = ElRef::parse(&l.reference)
                     .ok()
                     .and_then(|e| pose::sel_of(&e))
-                    .and_then(|s| r.ed.element_range(s));
+                    .and_then(|s| r.ed.scene_range(s));
                 label_hidden(&scene, p, l.world, own)
             })
         })
@@ -837,6 +837,19 @@ mod tests {
         crate::shot_scenes::build(&mut ed, "all3d").unwrap();
         ed.reload().unwrap();
         ed
+    }
+
+    /// `view3d` draws `Editor::scene`: after the window's 3D scene gave the walls its stable
+    /// numbers, a wall is still found in the scene that is drawn.
+    #[test]
+    fn scene_range_numbers_the_drawn_scene() {
+        let ed = gpu_scene();
+        let scene = ed.scene();
+        assert!(!ed.walls.is_empty());
+        for w in &ed.walls {
+            let (a, b) = ed.scene_range(Sel::Wall(w.id)).unwrap();
+            assert!(scene.meshes.iter().any(|m| (a..b).contains(&m.element)), "wall {}", w.id);
+        }
     }
 
     #[test]
