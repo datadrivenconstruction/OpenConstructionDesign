@@ -24,8 +24,34 @@ env:
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
+  # A scheduled run of a commit that already has its verdict starts no tests; `ci ok` repeats
+  # that verdict. If this job fails or finds nothing, the tests run. A re-run always tests.
+  scope:
+    name: commit already checked
+    if: github.event_name == 'schedule' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.find.outputs.skip }}
+      prior: ${{ steps.find.outputs.prior }}
+      url: ${{ steps.find.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYSTEMS: ${{ github.event.schedule == '35 */6 * * *' && 'ubuntu-latest windows-latest' || 'windows-latest' }}
+        run: python3 tools/ci_skip.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" $SYSTEMS | tee -a "$GITHUB_OUTPUT"
+
   names:
     name: licence and trademark lint (required)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,9 +63,12 @@ jobs:
       - run: python tools/spdx_headers.py
       - run: python tools/readme_paths.py
       - run: python tools/test_known_tests.py
+      - run: python tools/test_ci_skip.py
 
   test:
     name: test ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }})
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.skip != 'true' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -127,6 +156,8 @@ jobs:
 
   wasm:
     name: browser build check (wasm32)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -156,6 +187,8 @@ jobs:
 
   fmt:
     name: fmt (advisory)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The tree is not yet formatted in one pass; this job reports and does not block.
@@ -171,6 +204,8 @@ jobs:
 
   clippy:
     name: clippy (warnings allowed)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -202,6 +237,8 @@ jobs:
 
   macos-check:
     name: macOS build check (beta, advisory)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.skip != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 90
     continue-on-error: true
@@ -220,6 +257,8 @@ jobs:
 
   supply:
     name: supply chain (required)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -231,10 +270,19 @@ jobs:
   ci-ok:
     name: ci ok
     if: always()
-    needs: [names, test, clippy, supply]
+    needs: [scope, names, test, clippy, supply]
     runs-on: ubuntu-latest
     steps:
-      - shell: bash
+      - if: needs.scope.outputs.skip == 'true'
+        shell: bash
+        env:
+          PRIOR: ${{ needs.scope.outputs.prior }}
+          URL: ${{ needs.scope.outputs.url }}
+        run: |
+          echo "This commit was already checked ($PRIOR): $URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$PRIOR" = success ]
+      - if: needs.scope.outputs.skip != 'true'
+        shell: bash
         run: |
           [ "${{ needs.names.result }}" = success ] && [ "${{ needs.test.result }}" = success ] \
             && [ "${{ needs.clippy.result }}" = success ] && [ "${{ needs.supply.result }}" = success ]
