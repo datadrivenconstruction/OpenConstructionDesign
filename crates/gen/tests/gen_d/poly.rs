@@ -274,3 +274,20 @@ fn bad_plates_name_the_fix() {
     let e = parse_spec(&json!({"typology": "office", "design": {"twist": 2}})).unwrap_err().to_string();
     assert!(e.contains("design.twist"), "{e}");
 }
+
+#[test]
+fn zz_probe_poly() {
+    let base = |setback: f64| json!({"typology": "office", "floors": 6, "footprint": {"shape": "circle", "width": 36}, "design": {"levels": [{"from": 5, "setback": setback}]}});
+    let (_, a) = built(base(1.0));
+    let (_, b) = built(base(2.5));
+    for (i, (x, y)) in a.storeys.iter().zip(&b.storeys).enumerate() {
+        let (l, m) = (&x.layout, &y.layout);
+        let f = [("walls", format!("{:?}", l.walls) == format!("{:?}", m.walls)), ("openings", l.openings == m.openings), ("rooms", l.rooms == m.rooms), ("slab", l.slab == m.slab), ("holes", l.slab_holes == m.slab_holes), ("columns", l.columns == m.columns), ("grids", l.grids == m.grids), ("stairs", l.stairs == m.stairs), ("shafts", l.shafts == m.shafts), ("fixtures", l.fixtures == m.fixtures), ("height", l.height == m.height), ("metrics", l.metrics == m.metrics), ("srooms", x.rooms == y.rooms)];
+        eprintln!("PROBE {i}: {:?}", f.iter().filter(|q| !q.1).map(|q| q.0).collect::<Vec<_>>());
+        if l.fixtures != m.fixtures { eprintln!("PROBE fx {} vs {}; first diff {:?}", l.fixtures.len(), m.fixtures.len(), l.fixtures.iter().zip(&m.fixtures).find(|(p, q)| p != q)); }
+        if l.metrics != m.metrics { eprintln!("PROBE m {:?}", l.metrics.iter().zip(&m.metrics).filter(|(p, q)| p != q).collect::<Vec<_>>()); }
+        if l.walls != m.walls { eprintln!("PROBE w {} vs {}; {:?}", l.walls.len(), m.walls.len(), l.walls.iter().zip(&m.walls).find(|(p, q)| p != q)); }
+        if l.columns != m.columns { eprintln!("PROBE c {} vs {}; {:?}", l.columns.len(), m.columns.len(), l.columns.iter().zip(&m.columns).find(|(p, q)| p != q)); }
+        if l.shafts != m.shafts { eprintln!("PROBE s {:?} vs {:?}", l.shafts, m.shafts); }
+    }
+}
