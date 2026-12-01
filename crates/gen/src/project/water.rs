@@ -877,6 +877,125 @@ fn flows_at(p: &GProject, rooms: &[Vec<(Room, Vec<usize>)>], q: (f64, f64)) -> (
     (cw, hw, wc)
 }
 
+/// A cluster found for a room: its index (a new one has none yet), the design, the new cluster,
+/// the connectors served.
+type Seat = (usize, RoomDesign, Option<Cluster>, usize);
+
+/// The cluster that serves most of the fixtures `fx` of a room, but for the clusters `busy`; with
+/// `near` the corners and clusters nearest that point come first. Leaves the space as it was.
+#[allow(clippy::too_many_arguments)]
+fn seat(
+    space: &mut Space<'_>,
+    p: &GProject,
+    k: usize,
+    rooms: &[Vec<(Room, Vec<usize>)>],
+    shafts: &[Vec<(f64, f64)>],
+    (room, fx): (&Room, &[usize]),
+    clusters: &[Cluster],
+    (near, busy): (Option<(f64, f64)>, &[usize]),
+    top: (f64, f64),
+    pk: &Peak,
+) -> Option<Seat> {
+    let far = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
+    let total = water_ports(p, k, fx);
+    // the clusters this room can join, then a new one in each corner
+    // a new stack goes into the corner nearest a riser shaft, when the storey has one; a
+    // floor WC outlet too near the stack's line to branch takes the stack in line with it
+    let corners: Vec<(f64, f64)> = (0..4).map(|j| corner(room, j).o).collect();
+    let mut order = shaft_order(&corners, shafts);
+    if let Some(n) = near {
+        order.sort_by(|a, b| far(corners[*a], n).total_cmp(&far(corners[*b], n)));
+    }
+    let wc_outs: Vec<(f64, f64)> = fx
+        .iter()
+        .filter(|&&i| p.storeys[k].layout.fixtures[i].family == "WC")
+        .flat_map(|&i| svc::svc_ports(&p.storeys[k].layout.fixtures[i]))
+        .filter(|c| c.sys == SvcSys::Sanitary && c.dir.2 < -0.5)
+        .map(|c| (c.at.0, c.at.1))
+        .collect();
+    let mut cands: Vec<(Option<usize>, usize, Option<(usize, bool)>)> = (0..clusters.len())
+        .filter(|&c| !busy.contains(&c) && (0..4).any(|j| clusters[c].f.same(&corner(room, j))))
+        .map(|c| (Some(c), 0, None))
+        .collect();
+    if let Some(n) = near {
+        cands.sort_by(|a, b| {
+            let d = |x: &(Option<usize>, usize, Option<(usize, bool)>)| x.0.map_or(0.0, |c| far(clusters[c].stack(), n));
+            d(a).total_cmp(&d(b))
+        });
+    }
+    for j in 0..4 {
+        cands.push((None, order[j], None));
+        for w in 0..wc_outs.len() {
+            cands.extend([(None, order[j], Some((w, true))), (None, order[j], Some((w, false)))]);
+        }
+    }
+    let stack_shift = rule("services.water.stack_shift");
+    let mut best: Option<Seat> = None;
+    for (cand, cj, align) in cands {
+        let m = space.mark();
+        let mut fresh: Option<Cluster> = None;
+        let cl: &Cluster = match cand {
+            Some(c) => &clusters[c],
+            None => {
+                let f = corner(room, cj);
+                let probe = Cluster::new(f, false, 0.0, 0.0);
+                let (cw, hw, wc) = flows_at(p, rooms, probe.stack());
+                let mut c = Cluster::new(f, wc, cw, hw);
+                if let Some((w, along_u)) = align {
+                    let q = c.f.uv(wc_outs[w]);
+                    let s = if along_u { (q.0, c.s.1) } else { (c.s.0, q.1) };
+                    let off = if along_u { s.0 - c.s.0 } else { s.1 - c.s.1 };
+                    if off <= 1e-9 || off > stack_shift {
+                        continue;
+                    }
+                    c.set_stack(s);
+                }
+                c.vent = roof_top(p, c.stack()) + norms().vent_above_roof();
+                if !cluster_clear(p, &c, k) || !space.try_add(&verticals(&c, top), svc::gap()) {
+                    space.rollback(m);
+                    continue;
+                }
+                fresh = Some(c);
+                fresh.as_ref().unwrap()
+            }
+        };
+        let d = design_room(space, p, k, room, fx, cl, pk);
+        let score = d.served;
+        let keep = best.as_ref().is_none_or(|b| score > b.3);
+        space.rollback(m);
+        if keep {
+            best = Some((cand.unwrap_or(usize::MAX), d, fresh, score));
+        }
+        if score == total {
+            break;
+        }
+    }
+    best
+}
+
+fn water_ports(p: &GProject, k: usize, fx: &[usize]) -> usize {
+    fx.iter().map(|&i| svc::svc_ports(&p.storeys[k].layout.fixtures[i]).iter().filter(|c| c.sys != SvcSys::Power).count()).sum()
+}
+
+/// The fixtures of a room fitted out with two drain stacks, parted by the nearer one, with that
+/// stack; the stacks move by `o` from the plan's frame.
+fn parted(p: &GProject, k: usize, room: &Room, fx: &[usize], o: (f64, f64)) -> Option<[((f64, f64), Vec<usize>); 2]> {
+    let st = &p.storeys[k];
+    let fit = st.fit.iter().find(|f| f.room == room.idx)?;
+    let (a, b) = (fit.stack?, fit.stack2?);
+    let (a, b) = ((a.0 + o.0, a.1 + o.1), (b.0 + o.0, b.1 + o.1));
+    let run = |i: usize, s: (f64, f64)| {
+        let q = st.layout.fixtures[i].at;
+        (q.0 - s.0).abs() + (q.1 - s.1).abs()
+    };
+    let (x, y): (Vec<usize>, Vec<usize>) = fx.iter().partition(|&&i| run(i, a) <= run(i, b));
+    (!x.is_empty() && !y.is_empty()).then_some([(a, x), (b, y)])
+}
+
+fn join(cl: &mut Cluster, k: usize, d: &RoomDesign) {
+    cl.joins.push(Join { k, cw: d.cw, hw: d.hw, du: d.du, wc: d.wc, stack_z: d.stack_z, cz: d.cz, hz: d.hz });
+}
+
 /// Designs the water services into the project. Returns the number of connectors left
 /// unserved.
 pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
@@ -932,69 +1051,43 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
             for &i in fx {
                 lu += norms().lu(p.storeys[k].layout.fixtures[i].family);
             }
-            // the clusters this room can join, then a new one in each corner
-            // a new stack goes into the corner nearest a riser shaft, when the storey has one; a
-            // floor WC outlet too near the stack's line to branch takes the stack in line with it
-            let corners: Vec<(f64, f64)> = (0..4).map(|j| corner(room, j).o).collect();
-            let order = shaft_order(&corners, &riser_shafts[k]);
-            let wc_outs: Vec<(f64, f64)> = fx
-                .iter()
-                .filter(|&&i| p.storeys[k].layout.fixtures[i].family == "WC")
-                .flat_map(|&i| svc::svc_ports(&p.storeys[k].layout.fixtures[i]))
-                .filter(|c| c.sys == SvcSys::Sanitary && c.dir.2 < -0.5)
-                .map(|c| (c.at.0, c.at.1))
-                .collect();
-            let mut cands: Vec<(Option<usize>, usize, Option<(usize, bool)>)> = (0..clusters.len())
-                .filter(|&c| (0..4).any(|j| clusters[c].f.same(&corner(room, j))))
-                .map(|c| (Some(c), 0, None))
-                .collect();
-            for j in 0..4 {
-                cands.push((None, order[j], None));
-                for w in 0..wc_outs.len() {
-                    cands.extend([(None, order[j], Some((w, true))), (None, order[j], Some((w, false)))]);
+            let top = (e + cz_max, e + hz_max);
+            let shafts = &riser_shafts[k];
+            // a room with two drain stacks takes two clusters, when they serve it as well as one
+            if let Some(parts) = parted(p, k, room, fx, spec.origin) {
+                let one = seat(&mut space, p, k, &rooms, shafts, (room, fx.as_slice()), &clusters, (None, &[]), top, &pk).map_or(0, |b| b.3);
+                let (m, had) = (space.mark(), clusters.len());
+                let mut busy: Vec<usize> = vec![];
+                let mut two: Vec<(usize, RoomDesign)> = vec![];
+                for (near, part) in &parts {
+                    let Some((ci, _, fresh, _)) = seat(&mut space, p, k, &rooms, shafts, (room, part.as_slice()), &clusters, (Some(*near), &busy), top, &pk) else {
+                        break;
+                    };
+                    let ci = match fresh {
+                        Some(c) => {
+                            space.try_add(&verticals(&c, top), svc::gap());
+                            clusters.push(c);
+                            clusters.len() - 1
+                        }
+                        None => ci,
+                    };
+                    busy.push(ci);
+                    two.push((ci, design_room(&mut space, p, k, room, part, &clusters[ci], &pk)));
                 }
-            }
-            let stack_shift = rule("services.water.stack_shift");
-            let mut best: Option<(usize, RoomDesign, Option<Cluster>, usize)> = None;
-            for (cand, cj, align) in cands {
-                let m = space.mark();
-                let mut fresh: Option<Cluster> = None;
-                let cl: &Cluster = match cand {
-                    Some(c) => &clusters[c],
-                    None => {
-                        let f = corner(room, cj);
-                        let probe = Cluster::new(f, false, 0.0, 0.0);
-                        let (cw, hw, wc) = flows_at(p, &rooms, probe.stack());
-                        let mut c = Cluster::new(f, wc, cw, hw);
-                        if let Some((w, along_u)) = align {
-                            let q = c.f.uv(wc_outs[w]);
-                            let s = if along_u { (q.0, c.s.1) } else { (c.s.0, q.1) };
-                            let off = if along_u { s.0 - c.s.0 } else { s.1 - c.s.1 };
-                            if off <= 1e-9 || off > stack_shift {
-                                continue;
-                            }
-                            c.set_stack(s);
-                        }
-                        c.vent = roof_top(p, c.stack()) + norms().vent_above_roof();
-                        if !cluster_clear(p, &c, k) || !space.try_add(&verticals(&c, (e + cz_max, e + hz_max)), svc::gap()) {
-                            space.rollback(m);
-                            continue;
-                        }
-                        fresh = Some(c);
-                        fresh.as_ref().unwrap()
+                let got: usize = two.iter().map(|t| t.1.served).sum();
+                if two.len() == 2 && two.iter().all(|t| t.1.stack_z.is_some()) && got >= one {
+                    unserved += total - got;
+                    for (ci, d) in two {
+                        join(&mut clusters[ci], k, &d);
+                        runs.extend(d.runs);
+                        links.extend(d.links.into_iter().map(|(fixture, connector, sys)| GSvcLink { storey: k, fixture, connector, sys }));
                     }
-                };
-                let d = design_room(&mut space, p, k, room, fx, cl, &pk);
-                let score = d.served;
-                let keep = best.as_ref().is_none_or(|b| score > b.3);
+                    continue;
+                }
                 space.rollback(m);
-                if keep {
-                    best = Some((cand.unwrap_or(usize::MAX), d, fresh, score));
-                }
-                if score == total {
-                    break;
-                }
+                clusters.truncate(had);
             }
+            let best = seat(&mut space, p, k, &rooms, shafts, (room, fx.as_slice()), &clusters, (None, &[]), top, &pk);
             let Some((ci, _, fresh, _)) = best else {
                 unserved += total;
                 continue;
@@ -1002,7 +1095,7 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
             // redo the chosen design for real
             let ci = match fresh {
                 Some(c) => {
-                    space.try_add(&verticals(&c, (e + cz_max, e + hz_max)), svc::gap());
+                    space.try_add(&verticals(&c, top), svc::gap());
                     clusters.push(c);
                     clusters.len() - 1
                 }
@@ -1013,16 +1106,7 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
             if d.served == 0 {
                 continue;
             }
-            clusters[ci].joins.push(Join {
-                k,
-                cw: d.cw,
-                hw: d.hw,
-                du: d.du,
-                wc: d.wc,
-                stack_z: d.stack_z,
-                cz: d.cz,
-                hz: d.hz,
-            });
+            join(&mut clusters[ci], k, &d);
             runs.extend(d.runs);
             for (fx, c, sys) in d.links {
                 links.push(GSvcLink { storey: k, fixture: fx, connector: c, sys });
