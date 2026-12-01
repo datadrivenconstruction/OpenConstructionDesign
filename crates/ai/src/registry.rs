@@ -239,7 +239,14 @@ const NOT_FOUND: &[&str] = &["no element", "no level", "no item", "no option", "
 const CONFLICT: &[&str] = &["stale", "changed since", "conflict"];
 const LIMIT: &[&str] = &["too many", "too large", "limit", "low on", "free disk", "memory is low"];
 const NO_EFFECT: &[&str] = &["nothing is selected", "nothing to "];
-const INVALID: &[&str] = &["must", "expected", "bad ", "unknown ", "needs ", "is empty", "give "];
+// a handler's plain refusal of the request is never an editor failure (`internal`)
+const INVALID: &[&str] = &[
+    "must", "expected", "bad ", "unknown ", "needs ", "is empty", "give ", "is unknown",
+    "is needed", "is not a ", ": only ", "cannot be ", "cannot assign", "cannot vary",
+    "zero length",
+];
+/// Read last, so a sentence that also names its fix (`has no wall type; give type`) stays invalid.
+const ABSENT: &[&str] = &["has no ", "no longer"];
 
 impl CmdError {
     pub fn new(code: ErrorCode, message: impl Into<String>) -> CmdError {
@@ -314,6 +321,8 @@ impl CmdError {
             ErrorCode::Limit
         } else if has(INVALID) {
             ErrorCode::InvalidArgs
+        } else if has(ABSENT) {
+            ErrorCode::NotFound
         } else {
             ErrorCode::Failed
         };

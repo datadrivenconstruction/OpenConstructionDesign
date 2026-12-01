@@ -397,6 +397,26 @@ fn handler_wording_maps_to_codes() {
 }
 
 #[test]
+fn ordinary_handler_refusals_are_not_editor_failures() {
+    let cases = [
+        ("wall:3: only columns, beams and braces connect", ErrorCode::InvalidArgs),
+        ("level:9 is not a level id", ErrorCode::InvalidArgs),
+        ("garage cannot be created here", ErrorCode::InvalidArgs),
+        ("a filter cannot assign values", ErrorCode::InvalidArgs),
+        ("the sheet scale is unknown: pass scale as N of 1:N", ErrorCode::InvalidArgs),
+        ("top_level is needed: the level the shaft runs up to", ErrorCode::InvalidArgs),
+        ("zero length", ErrorCode::InvalidArgs),
+        ("this view has no picture", ErrorCode::NotFound),
+        ("the journal no longer holds that step", ErrorCode::NotFound),
+    ];
+    for (text, want) in cases {
+        let e = CmdError::from_text(text);
+        assert_eq!(e.code, want, "{text}");
+        assert_ne!(e.refusal().code, RefusalCode::Internal, "{text}");
+    }
+}
+
+#[test]
 fn the_error_schema_lists_every_code() {
     let schema = registry::error_schema();
     let listed: Vec<&str> = schema["properties"]["code"]["enum"]
