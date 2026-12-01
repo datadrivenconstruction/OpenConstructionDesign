@@ -307,6 +307,31 @@ fn the_first_pipe_to_a_standing_data_centre_unit_joins_its_port() {
     assert!(links.iter().any(|x| x.comp == id && x.connector == "CHWS" && x.system.is_some()));
 }
 
+/// The record of a pinned run keeps its old intent: the same plan changes it once it is free.
+#[test]
+fn a_pinned_data_centre_run_is_revised_once_it_is_unpinned() {
+    let mut ed = editor();
+    let l = ed.level;
+    let spec = project::parse_spec(&json!({"typology": "office", "floors": 1})).unwrap();
+    let set = |ed: &mut Editor, prev: &Recs, dn: u32| {
+        let points = vec![(0.0, 0.0, 2.5), (5.0, 0.0, 2.5)];
+        let run = DcRun { net: Net::ChwSupply, storey: 0, points, dn, tray: (0.0, 0.0), caps: (true, true) };
+        let dc = GDc { runs: vec![run], ..GDc::default() };
+        step(ed, prev, |cx, sy| dc_plan::sync(cx, &mut vec![], sy, &spec, &dc, &[l]))
+    };
+    let (was, _) = set(&mut ed, &Recs::new(), 80);
+    let id = ids(&was)[0];
+    ed.model.pin(&[("mep_run", id)]).unwrap();
+    let (held, skips) = set(&mut ed, &was, 100);
+    assert_eq!((ids(&held), skips.len()), (vec![id], 1), "{skips:?}");
+    assert_eq!(ed.model.mep_run(id).unwrap().dn, Some(80));
+    ed.model.unpin(&[("mep_run", id)]).unwrap();
+    let (now, skips) = set(&mut ed, &held, 100);
+    assert!(skips.is_empty(), "{skips:?}");
+    assert_eq!(ids(&now), [id]);
+    assert_eq!(ed.model.mep_run(id).unwrap().dn, Some(100));
+}
+
 /// A generated house with higher storeys: runs the plan changed keep their id and their lock.
 #[test]
 fn a_house_with_higher_storeys_keeps_locks_on_runs_that_changed() {
