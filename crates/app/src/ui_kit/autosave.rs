@@ -153,15 +153,24 @@ pub fn autosave_section(
                 widgets::Button::secondary(&browse).min_width(btn_w).show(ui, th).clicked()
             };
             let pressed_first = rtl && button(ui);
+            // a long default path is cut in the middle: the disk and the last folder stay in view
+            let field_w = room.clamp(control::FIELD_MIN_W, FOLDER_W);
+            let inner_w = field_w - 2.0 * th.d().pad_x - 1.0;
+            let width = |s: &str| {
+                ui.painter().layout_no_wrap(s.to_owned(), th.font(Role::Body), th.sem().text_primary).size().x
+            };
+            let shown = super::banner::mid_ellipsis(&hint, |s| width(s) <= inner_w);
+            let whole = p.autosave_dir.is_empty() && shown != hint;
             let edit = widgets::TextField::new(&mut p.autosave_dir)
                 .id_salt("ddc.autosave.dir")
                 .labelled_by(egui::Id::new("ddc.autosave.dir").with("lbl"), &names[3])
-                .hint(&hint)
-                .width(room.clamp(control::FIELD_MIN_W, FOLDER_W))
+                .hint(&shown)
+                .width(field_w)
                 .show(ui, th)
                 .response;
             // named by its row: an empty folder with no hint would leave it nameless
             ui.ctx().accesskit_node_builder(edit.id, |n| n.set_label(names[3].as_str()));
+            let edit = if whole { edit.on_hover_text(&hint) } else { edit };
             let pressed_last = !rtl && button(ui);
             out.browse |= pressed_first || pressed_last;
             out.changed |= edit.changed();
