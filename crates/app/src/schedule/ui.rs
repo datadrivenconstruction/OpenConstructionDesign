@@ -12,6 +12,9 @@ use ddc_ui::Theme;
 use egui::{self, Align2, Rect, Sense, Vec2};
 use std::collections::{HashMap, HashSet};
 
+/// Narrowest part of a filter field the sideways scroll may show; less is not drawn.
+const FILTER_MIN_W: f32 = 24.0;
+
 mod cols;
 mod cursor;
 mod toolbar;
@@ -534,11 +537,24 @@ impl View {
                 if self.show_filters {
                     let fh = th.d().control;
                     let (fr, _) = ui.allocate_exact_size(Vec2::new(total_w, fh), Sense::hover());
+                    let view = ui.clip_rect();
                     for (k, &j) in cols.iter().enumerate() {
-                        let r = Rect::from_x_y_ranges(
+                        let full = Rect::from_x_y_ranges(
                             fr.left() + xs[k] + 2.0..=fr.left() + xs[k + 1] - 2.0,
                             fr.top()..=fr.bottom(),
                         );
+                        // a field is as wide as the part the sideways scroll shows; one
+                        // scrolled out is not drawn unless it is being typed in
+                        let fid = ui.id().with(("ddc.sch.filter", j));
+                        let typing = ui.memory(|m| m.has_focus(fid));
+                        let shown = full.intersect(view);
+                        let r = if typing {
+                            full
+                        } else if shown.width() >= FILTER_MIN_W {
+                            Rect::from_x_y_ranges(shown.x_range(), full.y_range())
+                        } else {
+                            continue;
+                        };
                         let hint = if tb.cols[j].kind.numeric() {
                             ">0  1..10  =5".to_string()
                         } else {
@@ -548,7 +564,7 @@ impl View {
                         let out = ui
                             .scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
                                 ddc_ui::widgets::TextField::new(buf)
-                                    .id_salt(("ddc.sch.filter", j))
+                                    .id(fid)
                                     .hint(&hint)
                                     .labelled_by(egui::Id::new(("ddc.sch.filter.lbl", j)), &hint)
                                     .width(r.width())

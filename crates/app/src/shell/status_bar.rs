@@ -188,6 +188,22 @@ pub fn fit(width: f32, n: &Need) -> Fit {
     Fit { hidden: m - 1, right: r, ..at(false, m, 0.0) }
 }
 
+/// `fit`, but an instruction (the hint's first part, `first` wide) that the cursor readout
+/// would cut reads whole without the readout: the step to take outranks where the cursor is.
+pub fn instruction_whole(width: f32, n: &Need, first: Option<f32>) -> Fit {
+    let f = fit(width, n);
+    let Some(first) = first.map(|w| w.min(n.hint)) else { return f };
+    if !(f.coords && n.coords > 0.0 && f.hint > 0.0 && f.hint < first) {
+        return f;
+    }
+    let g = fit(width, &Need { coords: 0.0, ..n.clone() });
+    if g.hint > f.hint && g.compacted == f.compacted && g.hidden == f.hidden {
+        Fit { coords: false, ..g }
+    } else {
+        f
+    }
+}
+
 // ---------------------------------------------------------------- formatting (pure)
 
 /// One coordinate in project units with group separators: «12,346» / «12 346» (mm), «1,250'-6"».
@@ -892,7 +908,7 @@ impl Painter<'_> {
                 })
                 .collect(),
         };
-        let f = fit(full.width(), &need);
+        let f = instruction_whole(full.width(), &need, hint_w.widths.first().copied());
         // --- left
         let mut x = full.left() + PAD;
         let rect =

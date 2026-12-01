@@ -7,7 +7,7 @@ use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use ddc_ui::icons::IconCache;
 use ddc_ui::keymap::Bindings;
-use ddc_ui::theme::{self, icon_size, layout, space, Role};
+use ddc_ui::theme::{self, control, icon_size, layout, space, Role};
 use ddc_ui::widgets::{self, Button, TextField};
 use ddc_ui::{Registry, Theme};
 use std::collections::HashSet;
@@ -228,19 +228,45 @@ pub fn toggle(app: &mut EditorApp) {
 
 fn key_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, r: &Row) {
     let w = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, th.d().row), egui::Sense::hover());
+    // a long name takes a second line instead of an ellipsis; keys that leave the name less
+    // than half the row go on a line of their own under it
+    let caps: f32 = r
+        .keys
+        .iter()
+        .map(|k| widgets::keycaps_width(ui.painter(), th, k) + space::XS + space::SM)
+        .sum();
+    let left_pad = space::SM + icon_size::SM + space::SM;
+    let beside = w - space::SM - caps - left_pad;
+    let below = beside < w / 2.0;
+    let label_w = if below { w - space::SM - left_pad } else { beside };
+    let job = egui::text::LayoutJob::simple(
+        r.label.clone(),
+        th.font(Role::Body),
+        th.c("text.primary"),
+        label_w.max(24.0),
+    );
+    let g = ui.painter().layout_job(job);
+    let keys_h = if below { control::KEYCAP_H + space::XS } else { 0.0 };
+    let h = th.d().row.max(g.size().y + keys_h + space::XS * 2.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
     let p = ui.painter();
     if resp.hovered() {
         p.rect_filled(rect, th.radius("sm"), th.hover_fill());
     }
+    let keys_y = if below {
+        rect.bottom() - space::XS - control::KEYCAP_H / 2.0
+    } else {
+        rect.center().y
+    };
     let mut x = rect.right() - space::SM;
     for k in r.keys.iter().rev() {
-        x = widgets::paint_keycaps(p, th, egui::pos2(x, rect.center().y), k) - space::SM;
+        x = widgets::paint_keycaps(p, th, egui::pos2(x, keys_y), k) - space::SM;
     }
-    let mut left = rect.left() + space::SM;
+    let text_cy = if below { rect.top() + space::XS + g.size().y / 2.0 } else { rect.center().y };
+    let left = rect.left() + space::SM;
     if !r.icon.is_empty() {
         let ic = egui::Rect::from_min_size(
-            egui::pos2(left, rect.center().y - icon_size::SM / 2.0),
+            egui::pos2(left, text_cy - icon_size::SM / 2.0),
             egui::Vec2::splat(icon_size::SM),
         );
         icons.paint(
@@ -251,22 +277,8 @@ fn key_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, r: &Row) {
             th.c("text.secondary"),
         );
     }
-    left += icon_size::SM + space::SM;
-    let mut job = egui::text::LayoutJob::simple(
-        r.label.clone(),
-        th.font(Role::Body),
-        th.c("text.primary"),
-        (x - left).max(24.0),
-    );
-    job.wrap.max_rows = 1;
-    job.wrap.break_anywhere = true;
-    let g = ui.painter().layout_job(job);
-    let at = egui::pos2(left, rect.center().y - g.size().y / 2.0);
-    let elided = g.elided;
+    let at = egui::pos2(rect.left() + left_pad, text_cy - g.size().y / 2.0);
     ui.painter().galley(at, g, th.c("text.primary"));
-    if elided {
-        resp.on_hover_text(&r.label);
-    }
 }
 
 fn section_block(

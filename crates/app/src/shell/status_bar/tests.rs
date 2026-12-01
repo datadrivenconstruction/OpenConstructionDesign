@@ -719,3 +719,16 @@ fn profile_and_z_follow_the_active_tool_and_plane() {
     sync(&mut a);
     assert_eq!(a.view.e3.profile, crate::elem::by_table("col").map_or(crate::snap::SnapProfile::ALL, |f| f.snap));
 }
+
+#[test]
+fn an_instruction_the_cursor_would_cut_reads_whole_without_the_cursor() {
+    let n = need(700.0);
+    let cut = fit(1280.0, &n);
+    assert!(cut.coords && cut.hint < 420.0, "{cut:?}");
+    let f = instruction_whole(1280.0, &n, Some(420.0));
+    assert!(!f.coords && f.hint >= 420.0 && f.labels, "{f:?}");
+    // an instruction that fits beside the cursor keeps it
+    assert_eq!(instruction_whole(1280.0, &n, Some(cut.hint - 1.0)), cut);
+    // nothing to gain: the cursor stays
+    assert_eq!(instruction_whole(1920.0, &need(300.0), Some(200.0)), fit(1920.0, &need(300.0)));
+}
