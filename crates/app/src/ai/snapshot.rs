@@ -888,12 +888,15 @@ mod tests {
         }
         let ed = gpu_scene();
         let facts = pose::facts_of(&ed);
-        let wall = facts.points.iter().find(|p| p.kind == "wall").expect("a wall").id;
         let want = Pose::Top;
         let size = 480;
         let go = |select: &[Sel], labels: &[String]| {
             take(&mut HeadlessSource::new(), &ed, Units::default(), &facts, &want, labels, select, size).unwrap()
         };
+        // a roof covers the middle of some walls from above: one whose label place is in sight
+        let mut walls = facts.points.iter().filter(|p| p.kind == "wall");
+        let seen = |id: i64| go(&[], &[format!("wall:{id}")]).rendered.hidden == [Some(false)];
+        let wall = walls.find(|p| seen(p.id)).expect("a wall in sight from above").id;
         let plain = go(&[], &[]);
         let hot = go(&[Sel::Wall(wall)], &[format!("wall:{wall}")]);
         assert_eq!(plain.resolved.size, hot.resolved.size);
