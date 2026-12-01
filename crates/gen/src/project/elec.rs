@@ -390,7 +390,7 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
                 let cnt = ((b - a) / step).ceil().max(1.0) as usize;
                 for i in 0..cnt {
                     let s = a + (b - a) * (i as f64 + 0.5) / cnt as f64;
-                    let near_sink = sinks.iter().any(|q| (sd.s_of(*q) - s).abs() < sink_along && sd.d_of(*q) < sink_across);
+                    let near_sink = sinks.iter().any(|q| (sd.s_of(*q) - s).abs() < sink_along - EPS && sd.d_of(*q) < sink_across);
                     if !near_sink && wall_ok(room, j, s, zw, top, fps, true) && !occupied(&devs, &cols, j, s) {
                         devs.push(Dev { fam: "Socket Outlet", ty: "Double", j, s, z: zw, load: w_double, use_: CircuitUse::Worktop, existing: None, off: 0.0 });
                     }
