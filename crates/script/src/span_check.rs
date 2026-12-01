@@ -841,6 +841,11 @@ pub(crate) fn depth_of(g: &Group) -> f64 {
     ladder(g.ladder)[g.idx].h
 }
 
+// at the file root: inside `tests` the path would go through a folder that does not exist
+#[cfg(test)]
+#[path = "../tests/data/scenes.rs"]
+mod scenes;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -959,8 +964,6 @@ mod tests {
     /// doing: every solve is made slow (a busy machine), the clock would cut them earlier.
     #[test]
     fn long_span_recipes_do_not_change_when_every_solve_is_slow() {
-        #[path = "../../../tests/data/scenes.rs"]
-        mod scenes;
         use crate::{GeoScript, RunOpts, Sandbox};
         let o = RunOpts::new(ddc_ops::Ref::name(ddc_ops::Cat::Level, "Level 1"), serde_json::json!({}));
         for (name, delay) in [("stadium_roof", 2.0), ("hangar_space_frame", 3.0)] {
