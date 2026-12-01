@@ -27,7 +27,7 @@ use super::rules::rule;
 use super::{GProject, ProjectSpec};
 use crate::GenError;
 use ddc_geom::nurbs::{loft_through, Curve, Surface};
-use ddc_geom::panelize::{panelize, PanelKind, PanelLimits, Pattern, Rows, Spacing};
+use ddc_geom::panelize::{panelize, PanelKind, PanelLimits, Panels, Pattern, Rows, Spacing};
 use ddc_geom::{v3, V3};
 use std::f64::consts::{PI, TAU};
 
@@ -521,19 +521,25 @@ fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
     let roof = build(&sh.roof)?;
     let n = f.ring.pts.len();
     for (patch, s) in sh.skin.iter().zip(&skin) {
-        let mut pn = panelize(
-            s,
-            Spacing::Width(sh.panel.0),
-            &Rows::Spacing(Spacing::Width(sh.panel.1)),
-            Pattern::Quad,
-            limits,
-        )
-        .map_err(|e| infeasible(format!("shell {}: panels: {e}", patch.name)))?;
-        r.raw_gap = r.raw_gap.max(pn.max_planarity());
-        if sh.planarize > 0 {
-            pn.planarize(s, sh.planarize as usize, STICK);
-            pn.measure();
+        let grid = |rows: &Rows| -> Result<(f64, Panels), GenError> {
+            let mut pn = panelize(s, Spacing::Width(sh.panel.0), rows, Pattern::Quad, limits)
+                .map_err(|e| infeasible(format!("shell {}: panels: {e}", patch.name)))?;
+            let raw = pn.max_planarity();
+            if sh.planarize > 0 {
+                pn.planarize(s, sh.planarize as usize, STICK);
+                pn.measure();
+            }
+            Ok((raw, pn))
+        };
+        let (mut raw, mut pn) = grid(&Rows::Spacing(Spacing::Width(sh.panel.1)))?;
+        // a patch whose glass would not cold-bend takes shorter rows, up to twice as many
+        let first = pn.rows;
+        let mut rows = first;
+        while pn.max_planarity() > sh.cold && rows < 2 * first {
+            rows += 1;
+            (raw, pn) = grid(&Rows::Spacing(Spacing::Equal(rows)))?;
         }
+        r.raw_gap = r.raw_gap.max(raw);
         r.gap = r.gap.max(pn.max_planarity());
         r.off_surface = r.off_surface.max(pn.off_surface(s));
         r.panels += pn.panels.len();
