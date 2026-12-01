@@ -14,6 +14,8 @@ pub(crate) const HALL_W: f64 = 1.4;
 pub(crate) const VEST_W: f64 = 1.5;
 /// Depths of the blind strip tried, shallowest first.
 const STRIPS: [f64; 4] = [1.5, 1.8, 2.1, 2.4];
+/// Step of the deeper blind strips a deep zone takes when none of these holds its rooms, m.
+const DEEP_STEP: f64 = 0.3;
 /// The search of one apartment is small: a handful of rooms.
 const FLAT_NODES: usize = 20_000;
 const FLAT_ROUNDS: usize = 40;
@@ -41,15 +43,21 @@ pub(crate) struct Flat {
 /// The rooms in a zone `w` long and `depth` deep whose entrance spans `door` along the blind
 /// edge; `None` picks the cheapest of the ends and the middle. `None` when nothing holds them.
 pub(crate) fn interior(rooms: &[FlatRoom], w: f64, depth: f64, door: Option<(f64, f64)>, min_w: f64) -> Option<Flat> {
-    interior_around(rooms, w, depth, door, min_w, &[])
+    interior_around(rooms, w, depth, door, min_w, &[], false)
 }
 
 /// As [`interior`], with pinned rooms kept where they are: `held` gives a room's index and its
 /// local rectangle, on the blind strip, behind the hall or across the full depth at an end.
-/// The strip depth follows from them; the other rooms are laid out around.
-pub(crate) fn interior_around(rooms: &[FlatRoom], w: f64, depth: f64, door: Option<(f64, f64)>, min_w: f64, held: &[(usize, Rect)]) -> Option<Flat> {
+/// The strip depth follows from them; the other rooms are laid out around. A `deep` zone takes
+/// the shallowest strip past the usual ones that holds the rooms.
+pub(crate) fn interior_around(rooms: &[FlatRoom], w: f64, depth: f64, door: Option<(f64, f64)>, min_w: f64, held: &[(usize, Rect)], deep: bool) -> Option<Flat> {
     let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
     let mut strips: Vec<f64> = STRIPS.to_vec();
+    if deep {
+        let last = STRIPS[STRIPS.len() - 1];
+        let n = ((depth - HALL_W - min_w - last + EPS) / DEEP_STEP).floor().max(0.0) as usize;
+        strips = (1..=n).map(|i| last + i as f64 * DEEP_STEP).collect();
+    }
     let mut caps = [None, None];
     let mut sides: Vec<(Side, f64, f64, f64, f64)> = vec![];
     for (_, r) in held {
@@ -92,7 +100,7 @@ pub(crate) fn interior_around(rooms: &[FlatRoom], w: f64, depth: f64, door: Opti
     };
     let mut best: Option<Flat> = None;
     for df in strips {
-        if depth - df - HALL_W < min_w - EPS {
+        if depth - df - HALL_W < min_w - EPS || (deep && best.is_some()) {
             break;
         }
         for &(x0, x1) in &doors {
@@ -133,17 +141,20 @@ pub(crate) fn interior_around(rooms: &[FlatRoom], w: f64, depth: f64, door: Opti
     best
 }
 
-/// The narrowest zone on `module` steps that holds the rooms at `depth` behind the corridor.
-pub(crate) fn flat_width(rooms: &[FlatRoom], depth: f64, min_w: f64, module: f64) -> Option<f64> {
+/// The narrowest zone on `module` steps that holds the rooms at `depth` behind the corridor,
+/// and whether it takes a deep strip: only when no zone holds them with a usual one.
+pub(crate) fn flat_width(rooms: &[FlatRoom], depth: f64, min_w: f64, module: f64) -> Option<(f64, bool)> {
     let area: f64 = rooms.iter().map(|r| r.area).sum();
     let snap = |x: f64| (x / module - 1e-9).ceil() * module;
     let lo = snap((area / depth).max(VEST_W));
-    let mut w = lo;
-    while w <= lo * WIDEN_MAX + EPS {
-        if interior(rooms, w, depth, None, min_w).is_some() {
-            return Some(w);
+    for deep in [false, true] {
+        let mut w = lo;
+        while w <= lo * WIDEN_MAX + EPS {
+            if interior_around(rooms, w, depth, None, min_w, &[], deep).is_some() {
+                return Some((w, deep));
+            }
+            w = snap(w + module);
         }
-        w = snap(w + module);
     }
     None
 }
