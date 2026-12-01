@@ -1052,6 +1052,93 @@ fn fixture_keys(p: &GProject, building: u32) -> BTreeMap<u32, u64> {
     keys
 }
 
+/// What a guard rail stands on: a side of a stair (by its slot), the edge of the roof, or the
+/// n-th other run of its storey block.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum RailAt {
+    Stair(u32, u8),
+    Roof,
+    Run(u32, u32),
+}
+
+/// A rail higher than this over its storey's floor guards the roof, m.
+const ROOF_RAIL: f64 = 1.0;
+
+/// Stored guard rails moved to the slot the plan gives the rail of the same place. Slots count a
+/// storey's rails in order, so a stair or a floor more or less shifts them; a rail of a stair
+/// that goes must leave its slot, or it would hold the stair.
+fn settle_rails(m: &Model, p: &GProject, sy: &mut Sync) -> Result<(), PlanError> {
+    let rails = slots::RAILINGS..slots::RAILINGS + slots::RAILINGS_ALL;
+    let old: Vec<(u32, Rec)> = sy.prev.recs.range(rails).map(|(k, r)| (*k, r.clone())).collect();
+    if old.is_empty() {
+        return Ok(());
+    }
+    let stairs: BTreeMap<i64, u32> =
+        sy.prev.recs.iter().filter(|x| x.1.table == "stair").map(|(rel, r)| (r.id, *rel)).collect();
+    let nth = |runs: &mut BTreeMap<u32, u32>, blk: u32| {
+        let n = runs.entry(blk).or_default();
+        *n += 1;
+        RailAt::Run(blk, *n)
+    };
+    let mut want: BTreeMap<RailAt, u32> = BTreeMap::new();
+    let mut runs: BTreeMap<u32, u32> = BTreeMap::new();
+    for (blk, s) in p.blocks() {
+        for (i, r) in s.railings.iter().enumerate() {
+            let at = match &r.on {
+                RailOn::Stair { stair, side } => {
+                    RailAt::Stair(slots::block_base(blk) + slots::STAIRS + *stair as u32, *side)
+                }
+                RailOn::Path(q) if q.iter().all(|q| q.2 > ROOF_RAIL) => RailAt::Roof,
+                RailOn::Path(_) => nth(&mut runs, blk),
+            };
+            want.entry(at).or_insert(slots::railing_base(blk) + i as u32);
+        }
+    }
+    runs.clear();
+    let mut placed: BTreeMap<u32, Rec> = BTreeMap::new();
+    let mut left = vec![];
+    for (rel, r) in old {
+        sy.prev.recs.remove(&rel);
+        let sql = "SELECT stair, side, (SELECT min(v.z) FROM railing_vertex v WHERE v.railing=r.id) \
+                   FROM railing r WHERE r.id=?1";
+        let host: Option<(Option<i64>, Option<i64>, Option<f64>)> =
+            match m.sql().query_row(sql, [r.id], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?))) {
+                Ok(h) => Some(h),
+                Err(rusqlite::Error::QueryReturnedNoRows) => None,
+                Err(e) => return Err(e.into()),
+            };
+        let at = match host {
+            Some((Some(st), side, _)) => stairs.get(&st).map(|s| RailAt::Stair(*s, side.unwrap_or(0) as u8)),
+            Some((None, _, Some(z))) if z > ROOF_RAIL => Some(RailAt::Roof),
+            Some(_) => Some(nth(&mut runs, (rel - slots::RAILINGS) / slots::RAILINGS_MAX)),
+            None => None,
+        };
+        match at.and_then(|at| want.get(&at).copied()) {
+            Some(to) if !placed.contains_key(&to) => {
+                placed.insert(to, r);
+            }
+            _ => left.push((rel, r, host.is_none())),
+        }
+    }
+    // one deleted by hand keeps the slot that remembers it; any other goes, from a slot no rail
+    // asks for
+    let mut spare = KEPT;
+    for (rel, r, missing) in left {
+        let asked = want.values().any(|w| *w == rel);
+        let to = if !placed.contains_key(&rel) && (missing || !asked) {
+            rel
+        } else {
+            while sy.prev.recs.contains_key(&spare) || placed.contains_key(&spare) {
+                spare += 1;
+            }
+            spare
+        };
+        placed.insert(to, r);
+    }
+    sy.prev.recs.extend(placed);
+    Ok(())
+}
+
 /// A stored element nothing in the plan is: deleted, unless changed by hand before this step.
 fn delete_unpaired(
     cx: &mut CompileCx<'_>,
@@ -2423,6 +2510,7 @@ pub fn compile(
     dc_plan::asked(&dc, &mut asked);
     let timber = ddc_gen::project::timber::design(spec, p);
     timber_plan::asked(&timber, p.site.split.is_none(), &mut asked);
+    settle_rails(&cx.ed.model, p, &mut sy)?;
     delete_gone(cx, out, &mut sy, &asked)?;
     let (mut taken, kept_names) = grid_names(cx, &sy)?;
     let mut fam_types = BTreeMap::new();
