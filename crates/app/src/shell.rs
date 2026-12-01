@@ -1288,6 +1288,9 @@ impl EditorApp {
         let clicked = if crate::ai::render_off::capturing() {
             s.toasts.live.clear();
             None
+        } else if crate::ai::session::shot_pending() {
+            // the window is shot for the assistant: the toasts stay, out of this one frame
+            None
         } else {
             widgets::toasts::show(ctx, &s.theme, &s.cat, &mut s.toasts, bottom)
         };
@@ -2200,6 +2203,39 @@ mod tests {
         let _on = crate::ai::render_off::CaptureGuard::on();
         frame(&mut a, &ctx, 2.0, vec![]);
         assert!(a.sh.toasts.live.is_empty(), "and is gone from a picture");
+    }
+
+    fn painted(out: &egui::FullOutput, s: &str) -> bool {
+        fn has(sh: &egui::Shape, s: &str) -> bool {
+            match sh {
+                egui::Shape::Text(t) => t.galley.text().contains(s),
+                egui::Shape::Vec(v) => v.iter().any(|x| has(x, s)),
+                _ => false,
+            }
+        }
+        out.shapes.iter().any(|c| has(&c.shape, s))
+    }
+
+    /// The assistant's picture of the window is the frame after its request: no toast is in it.
+    #[test]
+    fn toasts_stay_out_of_the_window_picture_for_the_assistant() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        a.sh.toasts.push(ddc_ui::notify::Level::Info, "a toast note", None);
+        let run = |a: &mut EditorApp, t: f64| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                time: Some(t),
+                ..Default::default()
+            };
+            ctx.run(input, |c| a.ui(c, None))
+        };
+        run(&mut a, 1.0);
+        assert!(painted(&run(&mut a, 1.5), "a toast note"), "a toast shows on screen");
+        let _rx = crate::ai::session::queue_shot(640);
+        assert!(!painted(&run(&mut a, 2.0), "a toast note"), "not in the frame shot for the assistant");
+        assert!(!a.sh.toasts.live.is_empty(), "and comes back after it");
     }
 
     fn letter(k: egui::Key) -> egui::Event {

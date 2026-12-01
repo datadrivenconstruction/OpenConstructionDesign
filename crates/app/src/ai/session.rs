@@ -3445,6 +3445,20 @@ pub fn view_rect() -> Option<egui::Rect> {
     VIEW_RECT.with(Cell::get)
 }
 
+/// True from an assistant's request for the window's picture until the frame is taken: that
+/// frame carries no notes to the person (toasts).
+pub fn shot_pending() -> bool {
+    SHOTS.with(|q| !q.borrow().is_empty())
+}
+
+/// A request for the window's picture as the assistant's worker sends it; the reply comes later.
+#[cfg(test)]
+pub fn queue_shot(max_px: u32) -> mpsc::Receiver<Result<ImageData, String>> {
+    let (reply, rx) = mpsc::channel();
+    SHOTS.with(|q| q.borrow_mut().push(PendingShot { max_px, reply }));
+    rx
+}
+
 /// Once a frame on the UI thread.
 pub fn pump(app: &mut crate::shell::EditorApp, ctx: &egui::Context) {
     let requests = SESSION.with(|s| {
