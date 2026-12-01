@@ -675,12 +675,14 @@ fn assign(units: &[Unit], plan: PlanKind, split: bool) -> ([Vec<usize>; 4], [Mm;
     };
     let dry: Vec<usize> = order.into_iter().filter(|&i| !units[i].wet && !units[i].hall).collect();
     // the longest room of each segment stands beside the core, where the flights go
-    let beside: Vec<(usize, usize)> = if split { dry.iter().copied().zip([2, 3, 0, 1]).collect() } else { vec![] };
+    // a lobby beside the core would open its door through the wall on the cut
+    let quiet = |i: &usize| !units[*i].pieces.iter().any(|p| p.kind.circulation());
+    let beside: Vec<(usize, usize)> = if split { dry.iter().copied().filter(quiet).zip([2, 3, 0, 1]).collect() } else { vec![] };
     for &(i, s) in &beside {
         load[s] += units[i].len;
         segs[s].push(i);
     }
-    for &i in &dry[beside.len()..] {
+    for &i in dry.iter().filter(|i| !beside.iter().any(|b| b.0 == **i)) {
         let mut best = (Mm::MAX, Mm::MAX, 0);
         for &s in allowed {
             let mut l = load;
