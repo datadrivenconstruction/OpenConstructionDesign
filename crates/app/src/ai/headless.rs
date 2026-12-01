@@ -343,6 +343,25 @@ pub struct ToolReport {
     pub saved: bool,
 }
 
+/// The steps of the items, when the checks of the card let them be applied: the ones that keep
+/// Apply off for a person and for `ddc ai` keep it off here too.
+fn checked(run: &mut crate::ai::session::pure_exec::PureRun) -> Result<crate::ai::plan::CompiledPlan, String> {
+    use crate::ai::validate::IssueLevel;
+    let v = run.view().map_err(|e| format!("checks: {e}"))?;
+    if v.blocked() || v.main_gate_blocks() {
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::from_code("en"));
+        let lines: Vec<String> = v
+            .issues
+            .iter()
+            .chain(&v.main_issues)
+            .filter(|i| i.level == IssueLevel::Block)
+            .map(|i| crate::ai::ui::logic::issue_text(&cat, i))
+            .collect();
+        return Err(format!("not applied: {}", lines.join("; ")));
+    }
+    Ok(run.compiled())
+}
+
 /// One catalog tool, no model and no window: a read answers, a write queues plan items. With
 /// `out` the items are applied to a copy of `project` as one undo step and saved there.
 pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &serde_json::Value) -> ToolReport {
@@ -381,7 +400,7 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
     let o = run.call(name, args);
     let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
     if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
-        match crate::ai::exec::apply(&mut ed, &run.compiled()).map_err(|e| format!("apply: {e:?}")).and_then(|_| {
+        match checked(&mut run).and_then(|c| crate::ai::exec::apply(&mut ed, &c).map_err(|e| format!("apply: {e:?}"))).and_then(|_| {
             ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
         }) {
             Ok(()) => r.saved = true,

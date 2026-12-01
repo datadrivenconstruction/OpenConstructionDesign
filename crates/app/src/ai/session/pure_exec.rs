@@ -65,6 +65,11 @@ impl PureRun {
         self.core.plan.compiled(self.head)
     }
 
+    /// The card of the items so far: the checks that keep its Apply off are on it.
+    pub fn view(&mut self) -> Result<crate::ai::plan::PlanView, AiError> {
+        self.core.build_view(false)
+    }
+
     pub fn items(&self) -> usize {
         self.core.plan.items.len()
     }
