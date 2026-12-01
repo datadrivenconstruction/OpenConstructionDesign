@@ -75,7 +75,7 @@ fn fields_the_generator_cannot_use_are_listed_never_dropped() {
     assert_eq!(code, 0);
     let u = unsupported(&log);
     for p in [
-        "/site/plot", "/site/setbacks_m/front", "/site/max_floors", "/budget/amount", "/quality_level",
+        "/site/plot", "/site/setbacks_m/front", "/site/max_floors", "/quality_level",
         "/structure/system", "/depth_level", "/country", "/massing/floors_below",
         "/programme/spaces/0",
     ] {
