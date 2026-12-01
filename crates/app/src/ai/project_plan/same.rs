@@ -4,7 +4,7 @@
 //! build. Keys that differ never pair, a place is shared where at least half of each route runs
 //! on the other, and whatever leaves a doubt pairs nothing.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// How far apart two segments of one place are, m.
 const NEAR: f64 = 0.1;
@@ -104,7 +104,8 @@ fn places(old: &[One], new: &[One]) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
     for (j, n) in new.iter().enumerate() {
         let mut on: HashMap<usize, f64> = HashMap::new();
         for w in n.points.windows(2) {
-            let mut seen: HashSet<(usize, usize)> = HashSet::new();
+            // in order: the sum of the lengths is the same on every run
+            let mut seen: BTreeSet<(usize, usize)> = BTreeSet::new();
             for c in cells(n.class, (w[0], w[1])) {
                 for k in 0..27i64 {
                     let near = (c.0, c.1 + k % 3 - 1, c.2 + k / 3 % 3 - 1, c.3 + k / 9 - 1);
