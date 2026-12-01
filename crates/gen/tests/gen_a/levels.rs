@@ -217,7 +217,7 @@ fn zprobe_lv() {
     let mut o = String::new();
     for v in [tall_ground(), tall_theatre(), json!({"typology": "office", "floors": 3, "storey_heights": [14.0, 4.0, 4.0], "floor_height": 4.0, "services": true})] {
         let (s, p) = built(&v);
-        o += &format!("\n{v}\n plate {} structure {:?} fw {:?} fd {:?} grid {}\n", s.plate.is_some(), s.design.structure, s.footprint, p.storeys[0].layout.slab.len(), s.grid);
+        o += &format!("\n{v}\n plate {} structure {:?} w {:?} d {:?} hall {:?} grid {}\n", s.plate.is_some(), s.design.structure, s.width, s.depth, s.hall_depth, s.grid);
         for (k, st) in p.storeys.iter().enumerate() {
             o += &format!(" st{k} h{} cols {} stairs {} holes {} rooms {}\n", st.height, st.layout.columns.len(), st.layout.stairs.len(), st.layout.slab_holes.len(), st.layout.rooms.len());
         }
