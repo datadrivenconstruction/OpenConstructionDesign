@@ -91,7 +91,8 @@ fn a_big_apply_leaves_the_model_in_the_frame_it_was_asked_in() {
     assert!(!apply_job::running());
     let top = a.ed.model.op_top().unwrap();
     assert!(top > 0, "the model, not its stand-in");
-    let mark = "INSERT INTO meta(key, value) VALUES('t.frame', 1)";
+    // a cache row: a `meta` or element write would make the plan stale and refuse the Apply
+    let mark = "INSERT INTO comp_thumb(family, size, hash, rgba) VALUES(-7, 1, 't.frame', x'00')";
     a.ed.model.sql().execute(mark, []).unwrap();
     assert!(apply_job::step(&mut a).is_some());
     frames(&mut a);
@@ -100,7 +101,7 @@ fn a_big_apply_leaves_the_model_in_the_frame_it_was_asked_in() {
     assert_eq!(walls(&a), 1);
     assert_eq!(a.ed.model.op_top().unwrap(), top + 1, "one undo step");
     let kept: i64 =
-        a.ed.model.sql().query_row("SELECT count(*) FROM meta WHERE key = 't.frame'", [], |r| r.get(0)).unwrap();
+        a.ed.model.sql().query_row("SELECT count(*) FROM comp_thumb WHERE hash = 't.frame'", [], |r| r.get(0)).unwrap();
     assert_eq!(kept, 1, "a write of the asking frame is not lost");
     a.ed.undo();
     assert_eq!(walls(&a), 0);
