@@ -2673,6 +2673,9 @@ mod house_ids_tests;
 mod item_numbers_tests;
 
 #[cfg(test)]
+mod large_copy_tests;
+
+#[cfg(test)]
 mod pages_tests;
 
 #[cfg(test)]
