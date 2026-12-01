@@ -2646,7 +2646,7 @@ impl Pages {
             .steps
             .iter()
             .flat_map(|(id, _)| st.retaken.get(id).into_iter().flat_map(|r| r.1.keys()))
-            .filter(|k| touched.all || touched.rows.get(&k.0).is_some_and(|ids| ids.contains(&k.1)))
+            .filter(|k| touched.whole(&k.0) || touched.rows.get(&k.0).is_some_and(|ids| ids.contains(&k.1)))
             .cloned()
             .collect();
         Pages { reused: reused_ids(st), left }
