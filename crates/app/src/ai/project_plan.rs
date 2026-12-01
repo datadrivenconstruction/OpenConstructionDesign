@@ -1604,6 +1604,18 @@ fn mech_types(
     Ok(ids)
 }
 
+/// On split levels the units over a lower half-level stand half a storey down, as their ducts do.
+fn lower_units(split: Option<&GSplit>, wants: &mut [Want]) {
+    let Some(sp) = split else { return };
+    for w in wants {
+        if let NewElem::Comp { at, .. } = &mut w.elem {
+            if sp.is_low((at.0, at.1)) {
+                at.2 -= sp.drop;
+            }
+        }
+    }
+}
+
 /// The units of the design but the air handling unit, slot by slot on their storeys.
 fn mech_wants(
     p: &GProject,
@@ -1722,7 +1734,8 @@ fn sync_ducts(
         sec.wall = 0.0008;
         sec.insulation = *insulation;
         let level = levels.get(*storey).copied().unwrap_or(roof_level);
-        let pts = points.iter().map(|q| (q.0, q.1, base + q.2)).collect();
+        let stepped = p.site.split.as_ref().map(|sp| sp.step(points));
+        let pts = stepped.as_ref().unwrap_or(points).iter().map(|q| (q.0, q.1, base + q.2)).collect();
         let mut spec = RunSpec::new(0, level, sec, pts);
         spec.bend = *bend;
         runs.push((SysRef::New(*sys), spec));
@@ -2490,9 +2503,11 @@ pub fn compile(
             };
         }
     }
+    lower_units(split, &mut plant);
     sync_group(cx, out, &mut sy, plant)?;
     if let Some(c) = &mech {
-        let wants = mech_wants(p, c, &mech_types, &levels, roof_level);
+        let mut wants = mech_wants(p, c, &mech_types, &levels, roof_level);
+        lower_units(split, &mut wants);
         sync_group(cx, out, &mut sy, wants)?;
     }
     sync_ducts(cx, out, &mut sy, p, &levels, roof_level, mech.as_ref())?;

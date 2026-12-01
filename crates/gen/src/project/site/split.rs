@@ -198,6 +198,41 @@ impl GSplit {
         !ring.is_empty() && self.is_low(footprint::centroid(ring))
     }
 
+    /// A run drawn on whole storeys as it stands on the half-levels: its points over a lower
+    /// half-level drop with it, and it takes a vertical jog where it passes a cut.
+    pub fn step(&self, points: &[(f64, f64, f64)]) -> Vec<(f64, f64, f64)> {
+        let mut out: Vec<(f64, f64, f64)> = Vec::with_capacity(points.len());
+        let put = |out: &mut Vec<(f64, f64, f64)>, q: P, z: f64, low: bool| {
+            let n = (q.0, q.1, if low { z - self.drop } else { z });
+            if out.last() != Some(&n) {
+                out.push(n);
+            }
+        };
+        for (j, &q) in points.iter().enumerate() {
+            let low = self.is_low((q.0, q.1));
+            if j > 0 {
+                let a = points[j - 1];
+                let was = self.is_low((a.0, a.1));
+                let hit = self.cuts.iter().find_map(|c| {
+                    let (fa, fb) = (c.f((a.0, a.1)), c.f((q.0, q.1)));
+                    if fa * fb > 0.0 || fa == fb {
+                        return None;
+                    }
+                    let t = fa / (fa - fb);
+                    let x = (a.0 + (q.0 - a.0) * t, a.1 + (q.1 - a.1) * t);
+                    let at = c.t(x);
+                    c.overlaps(at - 2.0 * self.tol, at + 2.0 * self.tol, self.tol).then_some((x, a.2 + (q.2 - a.2) * t))
+                });
+                if let (true, Some((x, z))) = (was != low, hit) {
+                    put(&mut out, x, z, was);
+                    put(&mut out, x, z, low);
+                }
+            }
+            put(&mut out, (q.0, q.1), q.2, low);
+        }
+        out
+    }
+
     /// Name of the level of a storey's lower half-level.
     pub fn low_name(name: &str) -> String {
         format!("{name} split")
@@ -685,8 +720,8 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
     if p.podium.is_some() {
         return Err("a podium keeps one level: its storeys step back over it".into());
     }
-    if !p.hvac.ducts.is_empty() || sv.electrical || sv.water || sv.appliances {
-        return Err("ducts, pipes and cables run along whole storeys: split levels need the services off".into());
+    if sv.electrical || sv.water || sv.appliances {
+        return Err("pipes and cables run along whole storeys: split levels need the services off".into());
     }
     let Some(g) = p.storeys.first() else {
         return Err("no storey".into());
