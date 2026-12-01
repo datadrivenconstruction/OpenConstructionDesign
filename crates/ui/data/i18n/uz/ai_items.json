@@ -8,6 +8,8 @@
  "ai.items.check.tip": "“{title}” ni Qo'llash ga kiritish",
  "ai.items.expand": "Elementlarni ko'rsatish",
  "ai.items.collapse": "Elementlarni yashirish",
+ "ai.items.edit_family": "Joyida tahrirlash",
+ "ai.items.edit_family.tip": "Joylashdan oldin o‘zgartirish uchun bu oilani oching; band qo‘llashdan chiqadi",
  "ai.items.apply": {
   "one": "# ta bandni qo'llash",
   "other": "# ta bandni qo'llash"

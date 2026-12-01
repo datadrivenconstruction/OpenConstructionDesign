@@ -8,6 +8,8 @@
  "ai.items.check.tip": "“{title}” کو Apply میں شامل کریں",
  "ai.items.expand": "عناصر دکھائیں",
  "ai.items.collapse": "عناصر چھپائیں",
+ "ai.items.edit_family": "اسی جگہ ترمیم کریں",
+ "ai.items.edit_family.tip": "رکھنے سے پہلے بدلنے کے لیے یہ فیملی کھولیں؛ آئٹم لاگو کرنے سے نکل جاتا ہے",
  "ai.items.apply": {
   "one": "# آئٹم لاگو کریں",
   "other": "# آئٹمز لاگو کریں"

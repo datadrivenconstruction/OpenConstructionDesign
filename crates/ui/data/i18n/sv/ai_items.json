@@ -8,6 +8,8 @@
  "ai.items.check.tip": "Ta med “{title}” i Tillämpa",
  "ai.items.expand": "Visa element",
  "ai.items.collapse": "Dölj element",
+ "ai.items.edit_family": "Redigera på plats",
+ "ai.items.edit_family.tip": "Öppna familjen för att ändra den innan den placeras; punkten tas bort från Verkställ",
  "ai.items.apply": {
   "one": "Tillämpa # post",
   "other": "Tillämpa # poster"

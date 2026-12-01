@@ -8,6 +8,8 @@
  "ai.items.check.tip": "Incluir “{title}” em Aplicar",
  "ai.items.expand": "Mostrar elementos",
  "ai.items.collapse": "Ocultar elementos",
+ "ai.items.edit_family": "Editar no local",
+ "ai.items.edit_family.tip": "Abra esta família para alterá-la antes de ser colocada; o item sai de Aplicar",
  "ai.items.apply": {
   "one": "Aplicar # item",
   "other": "Aplicar # itens"

@@ -8,6 +8,8 @@
  "ai.items.check.tip": "将“{title}”纳入应用",
  "ai.items.expand": "显示元素",
  "ai.items.collapse": "隐藏元素",
+ "ai.items.edit_family": "就地编辑",
+ "ai.items.edit_family.tip": "放置前打开此族进行修改；该项退出应用",
  "ai.items.apply": {
   "one": "应用 # 项",
   "other": "应用 # 项"

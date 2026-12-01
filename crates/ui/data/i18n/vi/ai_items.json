@@ -8,6 +8,8 @@
  "ai.items.check.tip": "Đưa “{title}” vào Áp dụng",
  "ai.items.expand": "Hiện phần tử",
  "ai.items.collapse": "Ẩn phần tử",
+ "ai.items.edit_family": "Sửa tại chỗ",
+ "ai.items.edit_family.tip": "Mở họ này để thay đổi trước khi đặt; mục này rời khỏi Áp dụng",
  "ai.items.apply": {
   "one": "Áp dụng # mục",
   "other": "Áp dụng # mục"

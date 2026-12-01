@@ -8,6 +8,8 @@
  "ai.items.check.tip": "Medtag “{title}” i Anvend",
  "ai.items.expand": "Vis elementer",
  "ai.items.collapse": "Skjul elementer",
+ "ai.items.edit_family": "Rediger på stedet",
+ "ai.items.edit_family.tip": "Åbn familien for at ændre den, før den placeres; punktet udgår af Anvend",
  "ai.items.apply": {
   "one": "Anvend # punkt",
   "other": "Anvend # punkter"

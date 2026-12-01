@@ -8,6 +8,8 @@
  "ai.items.check.tip": "Lisa „{title}” rakendamisse",
  "ai.items.expand": "Näita elemente",
  "ai.items.collapse": "Peida elemendid",
+ "ai.items.edit_family": "Muuda kohapeal",
+ "ai.items.edit_family.tip": "Ava see perekond, et seda enne paigutamist muuta; punkt jääb rakendamisest välja",
  "ai.items.apply": {
   "one": "Rakenda # rida",
   "other": "Rakenda # rida"

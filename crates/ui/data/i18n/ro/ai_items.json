@@ -9,6 +9,8 @@
  "ai.items.check.tip": "Include „{title}” în Aplică",
  "ai.items.expand": "Arată elementele",
  "ai.items.collapse": "Ascunde elementele",
+ "ai.items.edit_family": "Editează pe loc",
+ "ai.items.edit_family.tip": "Deschide această familie pentru a o modifica înainte de plasare; elementul iese din Aplică",
  "ai.items.apply": {
   "one": "Aplică # element",
   "few": "Aplică # elemente",
