@@ -45,7 +45,7 @@ fn elements(ed: &Editor) -> BTreeMap<Key, String> {
 
 /// Walls that stay, with windows 1.0 wide; then walls to delete, with windows 0.9 wide, which
 /// hold the highest ids. Same count on both sides. Returns (stay, delete) refs.
-fn model() -> (Editor, Vec<String>, Vec<String>) {
+pub(super) fn model() -> (Editor, Vec<String>, Vec<String>) {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let level = ed.model.add_level("Gate", 50.0).unwrap();
@@ -235,4 +235,8 @@ fn a_copy_that_takes_the_freed_ids_does_not_lift_the_deletion_gate() {
         assert!(s.retook() > 50, "setup: the copies did not take the freed ids\n{all}");
     }
     assert!(blocks(&one) && blocks(&two), "a large deletion met a person's Apply without Allow large\n{all}");
+    for s in [&delete, &copy, &first, &one, &two] {
+        assert!(s.truncated || s.card == s.real, "the card names other deletions than the model loses\n{all}");
+        assert_eq!(s.tally.0, s.real, "the checks count other deletions than the model loses\n{all}");
+    }
 }
