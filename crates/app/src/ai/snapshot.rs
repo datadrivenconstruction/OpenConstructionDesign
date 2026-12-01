@@ -274,7 +274,7 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
     }
     let scene = r.ed.scene();
     let cam = camera_of(p);
-    let hl: Vec<(u32, u32)> = r.select.iter().filter_map(|s| r.ed.element_range(*s)).collect();
+    let hl: Vec<(u32, u32)> = r.select.iter().filter_map(|s| r.ed.scene_range(*s)).collect();
     let look = Look {
         highlight: &hl,
         accent: Some(HIGHLIGHT_RGBA),
@@ -293,7 +293,7 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
                 let own = ElRef::parse(&l.reference)
                     .ok()
                     .and_then(|e| pose::sel_of(&e))
-                    .and_then(|s| r.ed.element_range(s));
+                    .and_then(|s| r.ed.scene_range(s));
                 label_hidden(&scene, p, l.world, own)
             })
         })
@@ -839,6 +839,19 @@ mod tests {
         ed
     }
 
+    /// `view3d` draws `Editor::scene`: after the window's 3D scene gave the walls its stable
+    /// numbers, a wall is still found in the scene that is drawn.
+    #[test]
+    fn scene_range_numbers_the_drawn_scene() {
+        let ed = gpu_scene();
+        let scene = ed.scene();
+        assert!(!ed.walls.is_empty());
+        for w in &ed.walls {
+            let (a, b) = ed.scene_range(Sel::Wall(w.id)).unwrap();
+            assert!(scene.meshes.iter().any(|m| (a..b).contains(&m.element)), "wall {}", w.id);
+        }
+    }
+
     #[test]
     fn headless_plan_matches_window() {
         if render_off::gpu().is_err() {
@@ -875,12 +888,15 @@ mod tests {
         }
         let ed = gpu_scene();
         let facts = pose::facts_of(&ed);
-        let wall = facts.points.iter().find(|p| p.kind == "wall").expect("a wall").id;
         let want = Pose::Top;
         let size = 480;
         let go = |select: &[Sel], labels: &[String]| {
             take(&mut HeadlessSource::new(), &ed, Units::default(), &facts, &want, labels, select, size).unwrap()
         };
+        // a roof covers the middle of some walls from above: one whose label place is in sight
+        let mut walls = facts.points.iter().filter(|p| p.kind == "wall");
+        let seen = |id: i64| go(&[], &[format!("wall:{id}")]).rendered.hidden == [Some(false)];
+        let wall = walls.find(|p| seen(p.id)).expect("a wall in sight from above").id;
         let plain = go(&[], &[]);
         let hot = go(&[Sel::Wall(wall)], &[format!("wall:{wall}")]);
         assert_eq!(plain.resolved.size, hot.resolved.size);
@@ -901,6 +917,62 @@ mod tests {
             px(&hot),
             px(&plain)
         );
+    }
+
+    #[test]
+    fn red1_two_storeys() {
+        if render_off::gpu().is_err() {
+            return;
+        }
+        let mut ed = Editor::new_in_memory().unwrap();
+        let old: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
+        ed.model.delete_walls(&old).unwrap();
+        let have = ed.levels();
+        let l1 = have[0].0;
+        let l2 = have.get(1).map(|l| l.0).unwrap_or_else(|| ed.model.add_level("L2", 3.0).unwrap());
+        let wt = ed.types[0].id;
+        for (lv, x) in [(l1, 0.0), (l2, 12.0)] {
+            for (a, b) in [((x, 0.0), (x + 8.0, 0.0)), ((x + 8.0, 0.0), (x + 8.0, 6.0)), ((x + 8.0, 6.0), (x, 6.0)), ((x, 6.0), (x, 0.0))] {
+                let s = ddc_model::WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+                ed.model.add_wall(&s).unwrap();
+            }
+        }
+        ed.reload().unwrap();
+        eprintln!("LEVELS {:?}", ed.levels());
+        let walls: Vec<(i64, i64)> = {
+            let mut st = ed.model.sql().prepare("SELECT id, level FROM wall ORDER BY id").unwrap();
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+        };
+        for active in [l1, l2] {
+            ed.set_level(active);
+            let facts = pose::facts_of(&ed);
+            let pic = |e: &Editor| {
+                let iso = Pose::Iso { az_deg: 225.0 };
+                take(&mut HeadlessSource::new(), e, Units::default(), &facts, &iso, &[], &[], 640).unwrap()
+            };
+            let base = pic(&ed);
+            if let Ok(d) = std::env::var("RED1_PNG") {
+                std::fs::write(format!("{d}/two_{active}.png"), &*base.rendered.image.bytes).unwrap();
+            }
+            let (w, b) = (base.rendered.image.width as usize, ddc_io_png(&base.rendered.image.bytes));
+            let mut whole = render_off::copy_of(&ed, Units::default()).unwrap();
+            whole.set_level(active);
+            let window = crate::edit3d::scene3d::compose(&mut whole).0;
+            eprintln!("ACTIVE {active}: meshes snapshot {} window {} (walls in model {})", ed.scene().meshes.len(), window.meshes.len(), walls.len());
+            for &(id, lv) in &walls {
+                let mut e2 = render_off::copy_of(&ed, Units::default()).unwrap();
+                e2.set_level(active);
+                e2.model.delete_walls(&[id]).unwrap();
+                e2.reload().unwrap();
+                let d = ddc_io_png(&pic(&e2).rendered.image.bytes);
+                let hit: Vec<usize> = (0..b.len() / 4).filter(|k| b[k * 4..k * 4 + 4] != d[k * 4..k * 4 + 4]).collect();
+                let ys = (hit.iter().map(|k| k / w).min(), hit.iter().map(|k| k / w).max());
+                let f = facts.points.iter().find(|p| p.kind == "wall" && p.id == id).unwrap();
+                let e = ed.levels().iter().find(|l| l.0 == lv).unwrap().2;
+                let at = |z: f64| base.resolved.project([f.at[0], f.at[1], z]).unwrap()[1];
+                eprintln!("WALL {id} of level {lv} (elev {e}): pixels changed when removed {}; rows {ys:?}; by the pose foot {:.0} top {:.0}", hit.len(), at(e), at(e + 3.0));
+            }
+        }
     }
 
     /// RGBA rows of a PNG made by `encode_png`.

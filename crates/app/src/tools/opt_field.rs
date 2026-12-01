@@ -132,6 +132,15 @@ fn field_w() -> f32 {
     control::FIELD_MIN_W + space::XXL
 }
 
+/// A length field: the unit stands inside the frame, so it takes room of its own.
+fn len_w(unit: &str) -> f32 {
+    if unit.is_empty() {
+        field_w()
+    } else {
+        field_w() + space::XXL
+    }
+}
+
 fn theme(ui: &egui::Ui) -> std::sync::Arc<Theme> {
     ddc_ui::theme::of(ui.ctx())
 }
@@ -179,7 +188,7 @@ pub fn len(ui: &mut egui::Ui, label: &str, v: &mut f64, range: (f64, f64), u: Un
         .error(bad.is_some())
         .unit(&unit)
         .right_aligned()
-        .width(field_w())
+        .width(len_w(&unit))
         .show(ui, th);
     let mut changed = false;
     if out.committed && !out.cancelled {

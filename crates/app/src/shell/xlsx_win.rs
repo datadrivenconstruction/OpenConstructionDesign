@@ -2318,13 +2318,15 @@ impl EditorApp {
                     // open a chip is a plain counter (no hand, no click)
                     let chip = |ui: &mut egui::Ui, n: usize, label: &str, col: egui::Color32| {
                         let col = if n == 0 { sec } else { col };
+                        let whole = super::xl_diff::chip_fits(ui, n, label, false);
+                        let text = |t: RichText| if whole { egui::Label::new(t).extend() } else { egui::Label::new(t) };
                         let r = egui::Frame::new()
                             .fill(col.gamma_multiply(0.12))
                             .corner_radius(ddc_ui::theme::radius::SM)
                             .inner_margin(egui::Margin::symmetric(SP_MD as i8, SP_XS as i8))
                             .show(ui, |ui| {
-                                ui.label(RichText::new(n.to_string()).strong().color(col));
-                                ui.label(RichText::new(label).color(prim));
+                                ui.add(text(RichText::new(n.to_string()).strong().color(col)));
+                                ui.add(text(RichText::new(label).color(prim)));
                             })
                             .response;
                         if n_check == 0 {
@@ -2570,7 +2572,7 @@ impl EditorApp {
                 }
                 let why = gate_why(&pv);
                 let mut apply_shown = false;
-                kit::dialog_footer(ui, |ui| {
+                let late = kit::dialog_footer(ui, |ui| {
                     use super::xlsx_head::{self as eh, Kind as FK, Role};
                     let plan = eh::footer_actions(&eh::FootIn {
                         exported: true,
@@ -2660,10 +2662,22 @@ impl EditorApp {
                     } else {
                         None
                     };
+                    let label = crate::tr_str(ru, "xlsx_delete.delete_missing");
+                    let room = ui.available_width();
+                    if toggle != MissingToggle::Hidden && ddc_ui::widgets::checkbox_width(ui, th, label) > room {
+                        return Some((toggle, note));
+                    }
                     if let Some(on) = footer_tail(ui, ru, toggle, note) {
                         reload |= set_delete_missing(&mut pv, on);
                     }
+                    None
                 });
+                // beside the buttons the checkbox would be cut: it takes a row of its own
+                if let Some((toggle, note)) = late {
+                    if let Some(on) = ui.horizontal(|ui| footer_tail(ui, ru, toggle, note)).inner {
+                        reload |= set_delete_missing(&mut pv, on);
+                    }
+                }
                 // the table takes the room under the footer from the last frame: the buttons sit
                 // on the bottom edge, a short list leaves no empty band under them
                 if !idle {

@@ -444,6 +444,8 @@ fn discrete_gpu(_: Option<&RenderState>) -> bool {
 
 impl EditorApp {
     pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+        #[cfg(test)]
+        crate::layout_contract::own_folder();
         ed.set_mode(crate::wall_tool::Mode::Select);
         let mut e3 = crate::edit3d::Edit3d::default();
         e3.cache.inst.enable();

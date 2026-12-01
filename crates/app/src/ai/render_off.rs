@@ -57,7 +57,7 @@ fn shared() -> Result<(u64, RenderState), String> {
         return Ok((sh.gen, sh.rs.clone()));
     }
     let mut last = "no graphics adapter".to_string();
-    for pick in gfx::candidates(None, false) {
+    for pick in gfx::candidates(None, std::env::var_os("RED1_WARP").is_some()) {
         match shot::render_state(pick) {
             Ok(rs) => {
                 let flag = gfx::LostFlag::default();
@@ -235,7 +235,8 @@ fn capture_clean(
         let mut seen = None;
         let px = shot::frame(rs, &ctx, dim, 1.0, frames, None, |c, i| {
             app.ui(c, Some(rs));
-            if let Some(r) = view_rect() {
+            // below the strip of view and assistant tabs: the picture is the view alone
+            if let Some(r) = view_rect().map(crate::report_shot::below_tabs) {
                 step(app, c, i, r);
                 seen = Some(r);
             }

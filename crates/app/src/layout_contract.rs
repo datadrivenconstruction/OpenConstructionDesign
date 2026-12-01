@@ -72,6 +72,10 @@ pub(crate) struct Probe {
     pub canvas: Vec<egui::Rect>,
     /// Top layer at each control's centre (same order as `controls`); empty when not measured.
     pub ctl_top: Vec<Option<egui::LayerId>>,
+    /// Another layer covers the control's centre (same order as `controls`): it does not show
+    /// there, and the text at that place is the cover's.
+    pub covered: Vec<bool>,
+    pub why: Vec<(bool, bool, f32, String)>,
     /// A person's own names drawn with a whole-text tooltip (`ui_kit::user_text_tip`): the
     /// only captions an ellipsis may cut.
     pub user: Vec<String>,
@@ -294,6 +298,11 @@ pub(crate) fn pass_on(
                 .map(|r| r.id.value())
                 .collect()
         });
+        let layers: std::collections::HashMap<u64, (egui::LayerId, egui::Rect)> = ctx.viewport(|v| {
+            let w = &v.prev_pass.widgets;
+            let of = |l: egui::LayerId| w.get_layer(l).map(move |r| (r.id.value(), (l, r.interact_rect)));
+            w.layer_ids().flat_map(of).collect()
+        });
         if let Some(update) = out.platform_output.accesskit_update {
             seen.dangling = dangling_labels(&update.nodes);
             for (node_id, node) in update.nodes {
@@ -340,8 +349,59 @@ pub(crate) fn pass_on(
             l.hidden = fills.iter().any(|(n, r)| *n > i && r.contains(c));
         }
         seen.ctl_top = seen.controls.iter().map(|c| ctx.layer_id_at(c.rect.center())).collect();
+        seen.covered = std::iter::zip(&seen.controls, &seen.ctl_top)
+            .map(|(c, top)| {
+                layers.get(&c.id).is_some_and(|(own, shown)| {
+                    top.is_some_and(|t| t != *own) || !shown.contains(c.rect.center())
+                })
+            })
+            .collect();
+        seen.why = (0..seen.controls.len())
+            .map(|i| {
+                let (c, top) = (&seen.controls[i], seen.ctl_top[i]);
+                let Some((own, shown)) = layers.get(&c.id) else { return (false, false, 1.0, String::new()) };
+                let a = top.is_some_and(|t| t != *own);
+                let b = !shown.contains(c.rect.center());
+                if !a && !b {
+                    return (a, b, 1.0, String::new());
+                }
+                let r = c.rect;
+                let first = out.shapes.iter().position(|s| {
+                    let v = s.shape.visual_bounding_rect();
+                    v.is_positive() && r.expand(1.0).contains_rect(v)
+                });
+                let Some(k) = first else { return (a, b, 0.0, "paints nothing".into()) };
+                let clip = out.shapes[k].clip_rect;
+                let mut over = vec![];
+                for s in &out.shapes[k + 1..] {
+                    opaque_fills(&s.shape, s.clip_rect, &mut over);
+                }
+                over.retain(|f| f.is_positive() && !r.expand(2.0).contains_rect(*f));
+                let (mut n, mut vis) = (0, 0);
+                let mut y = r.top() + 0.5;
+                while y < r.bottom() {
+                    let mut x = r.left() + 0.5;
+                    while x < r.right() {
+                        let q = egui::pos2(x, y);
+                        n += 1;
+                        vis += (clip.contains(q) && !over.iter().any(|f| f.contains(q))) as usize;
+                        x += 1.0;
+                    }
+                    y += 1.0;
+                }
+                let area = top.and_then(|t| egui::AreaState::load(ctx, t.id)).map(|x| x.rect());
+                (a, b, vis as f32 / n.max(1) as f32, format!("own {own:?} top {top:?} top area {area:?} interact {shown:?} clip {clip:?}"))
+            })
+            .collect();
     }
     seen
+}
+
+thread_local! {
+    static OFF: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+fn off(bit: u8) -> bool {
+    OFF.with(|o| o.get() & bit != 0)
 }
 
 /// The part of control `r` its own shapes can show, None when it paints nothing. A list row
@@ -503,6 +563,9 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
         // toggles and sliders of a form row; buttons hold icons over captions (ribbon
         // tiles) and steppers inside fields, so they are measured by their own contract
         let line_ctl = matches!(c.role, Role::CheckBox | Role::RadioButton | Role::Slider);
+        if p.why.get(i).is_some_and(|w| (w.0 && !off(1)) || (w.1 && !off(2) && !(w.0 && off(1)))) {
+            continue;
+        }
         if !(field || line_ctl) || r.height() > MAX_ROW_H || c.clipped_out {
             continue;
         }
@@ -567,7 +630,7 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
             let field = matches!(f.role, Role::TextInput | Role::MultilineTextInput);
             field && f.rect.expand(1.0).contains(c)
         });
-        let drawn = p.canvas.iter().any(|v| v.contains(c) && l.view.contains_rect(v.shrink(1.0)));
+        let drawn = p.canvas.iter().any(|v| (if off(4) { v.contains(c) } else { v.intersects(l.rect) }) && l.view.contains_rect(v.shrink(1.0)));
         // a wide table scrolls sideways: text cut at the side of its viewport scrolls into view
         // (the clip less egui's margin is what lines up with the viewport). egui clips a
         // sideways area only at its sides, the clip keeps its parent's top and bottom (a totals
@@ -639,6 +702,19 @@ pub(crate) fn assert_contract(tag: &str, p: &Probe, strict: bool) {
         eprintln!("{}", dump(tag, p, &bad));
     }
     assert!(bad.is_empty(), "{tag}: {}", bad.join("; "));
+}
+
+/// Every app of a test process keeps its settings in a folder of the process: the first drawn frame writes
+/// `update.txt`, and a command may write prefs. Nothing reads or writes the user's folder.
+pub(crate) fn own_folder() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let dir = std::env::temp_dir().join(format!("ddc_layout_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("APPDATA", &dir);
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+    });
 }
 
 pub(crate) fn app_in(lang: Lang) -> EditorApp {
@@ -2557,6 +2633,17 @@ fn xlsx_app(lang: Lang, case: &XlCase, tag: &str) -> EditorApp {
 /// Visible table rows: distinct lines of the id column that lie inside the window.
 fn xlsx_rows(p: &Probe, n: usize) -> usize {
     let win = p.inner.expect("window");
+    if std::env::var_os("RED1_XL").is_some() {
+        eprintln!("XL window {win:?}");
+        let mut v: Vec<_> = p.spans.iter().collect();
+        v.sort_by(|a, b| a.1.top().total_cmp(&b.1.top()));
+        for (t, r) in v {
+            eprintln!("XL {:.1}..{:.1} x {:.0}..{:.0} {:?}", r.top(), r.bottom(), r.left(), r.right(), t.chars().take(60).collect::<String>());
+        }
+        for c in &p.controls {
+            eprintln!("XLC {:.1}..{:.1} {:?} {:?}", c.rect.top(), c.rect.bottom(), c.role, c.label);
+        }
+    }
     let mut ys: Vec<i32> = vec![];
     for (t, r) in &p.spans {
         let is_id = t.parse::<usize>().is_ok_and(|v| (90..90 + n).contains(&v));
@@ -3002,6 +3089,8 @@ fn data_window(lang: Lang, which: &str) {
         lines: vec![],
         canvas: vec![],
         ctl_top: vec![],
+        covered: vec![],
+        why: vec![],
         user: vec![],
         scrolls: vec![],
         hscrolls: vec![],
@@ -6923,6 +7012,30 @@ fn app_text_rows(lang: Lang) {
     let mut check = |tag: &str, p: &Probe| {
         seen += 1;
         let bad = row_faults(p, false);
+        for (bit, name) in [(1u8, "A"), (2, "B"), (4, "C")] {
+            OFF.with(|o| o.set(bit));
+            for f in row_faults(p, false).iter().filter(|f| !bad.contains(f)) {
+                eprintln!("HID {name} {tag} | {f}");
+            }
+            OFF.with(|o| o.set(0));
+        }
+        for (c, w) in p.controls.iter().zip(&p.why) {
+            use accesskit::Role as R;
+            let kind = matches!(c.role, R::TextInput | R::ComboBox | R::SpinButton | R::CheckBox | R::RadioButton | R::Slider);
+            if (w.0 || w.1) && kind && c.rect.height() <= MAX_ROW_H && !c.clipped_out {
+                let name = match (w.0, w.1) { (true, true) => "AB", (true, false) => "A", _ => "B" };
+                eprintln!("SKIP {name} {tag} | {:?} {:?} {:?} | vis {:.3} | {}", c.role, c.label, c.rect, w.2, w.3);
+            }
+        }
+        for l in p.lines.iter().filter(|l| !l.hidden && l.rows == 1 && ddc_ui::widgets::form::is_numeric_text(&l.text)) {
+            let v = l.view;
+            let cut = l.rect.left() < v.left() - 1.0 || l.rect.right() > v.right() + 1.0;
+            let on = |f: &dyn Fn(&egui::Rect) -> bool| p.canvas.iter().any(|r| f(r) && v.contains_rect(r.shrink(1.0)));
+            if cut && l.rect.intersects(v) && on(&|r| r.intersects(l.rect)) {
+                let c = on(&|r| r.contains(l.rect.center()));
+                eprintln!("EDGE {} {tag} | {:?} {:?} view {:?} shown {:.1} of {:.1} px", if c { "old" } else { "new" }, l.text, l.rect, v, l.rect.intersect(v).width(), l.rect.width());
+            }
+        }
         // one dump per distinct fault, so a failure shows the rects behind it
         let new: Vec<String> = bad.iter().filter(|b| told.insert((*b).clone())).cloned().collect();
         if !new.is_empty() {
@@ -6959,7 +7072,13 @@ fn app_text_rows(lang: Lang) {
         if !sh.app.run(id) {
             continue;
         }
+        // twice: the quick bar still fades in when the first pass over the surface ends
+        let p1 = sh.settle();
         let p = sh.settle();
+        let bad2 = row_faults(&p, false);
+        for f in row_faults(&p1, false).iter().filter(|f| !bad2.contains(f)) {
+            eprintln!("HID D {id} | {f}");
+        }
         check(id, &p);
         for _ in 0..2 {
             sh.pass(esc());
@@ -6973,6 +7092,27 @@ fn app_text_rows(lang: Lang) {
 }
 
 en_ru!(app_text_rows, app_text_rows_en, app_text_rows_ru);
+
+/// The layer table of the type dialog keeps the four buttons of every row inside the dialog.
+fn type_layer_buttons_show(lang: Lang) {
+    use crate::ai::ui::tests_modes::Shell;
+    let mut sh = Shell::new(lang, (1440.0, 900.0));
+    assert!(sh.app.run("mgr.types"));
+    let p = sh.settle();
+    for key in ["rebar_list.move_up", "rebar_list.move_down", "type_layers.layer.insert", "type_layers.layer.delete"] {
+        let tip = sh.app.sh.cat.t(key);
+        // a row that is the only one names its delete button by the reason it is off
+        let last = sh.app.sh.cat.t("type_layers.layer.delete_last");
+        let name = |t: &str| ddc_ui::widgets::split_tip(t).0.to_owned();
+        let only = key.ends_with("delete").then(|| name(&last));
+        let named = |c: &&Control| c.label == name(&tip) || only.as_deref() == Some(c.label.as_str());
+        let own: Vec<&Control> = p.controls.iter().filter(named).collect();
+        assert!(!own.is_empty(), "{lang:?}: no {key}");
+        assert!(own.iter().all(|c| !c.clipped_out), "{lang:?}: {key} lies outside the dialog: {own:?}");
+    }
+}
+
+en_ru!(type_layer_buttons_show, type_layer_buttons_show_en, type_layer_buttons_show_ru);
 
 /// The row probe itself: a label 6 px above its field's centre line is a fault, a centred one
 /// and a number on one line are not, a number broken over two lines is.

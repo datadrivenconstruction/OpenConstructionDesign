@@ -788,7 +788,10 @@ pub fn options_3d(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, dark: bool) {
         [of(ddc_ui::Mode::Light), of(ddc_ui::Mode::Dark)]
     });
     let t = &tok[dark as usize];
-    crate::interact::sessions::model_tool::with(ed, |ed, a| options_bar(ui, rect, ed, a, t));
+    // beside the plan the same bar is drawn twice: its controls need ids of their own
+    crate::interact::sessions::model_tool::with(ed, |ed, a| {
+        ui.push_id("options_3d", |ui| options_bar(ui, rect, ed, a, t));
+    });
 }
 
 fn options_bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, t: &Tokens) {

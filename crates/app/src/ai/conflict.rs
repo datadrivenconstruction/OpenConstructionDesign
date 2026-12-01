@@ -187,6 +187,9 @@ fn direct(
             let Some(mine) = set.rows.get(t) else {
                 continue;
             };
+            if mine.len() < ids.len() && std::env::var_os("RED1_OLDCONF").is_none() && first_free(mine, sorted) {
+                continue;
+            }
             if mine.len() < ids.len() {
                 rows.extend(mine.iter().filter(|id| sorted.binary_search(id).is_ok()).map(|id| (t, *id)));
             } else {
@@ -215,6 +218,13 @@ fn direct(
         via: None,
         all: false,
     })
+}
+
+/// No changed row lies between the first and the last row of `mine`: one search rules out the
+/// whole item, as most of a plan's items are far from the changed rows.
+fn first_free(mine: &BTreeSet<i64>, sorted: &[i64]) -> bool {
+    let (Some(a), Some(b)) = (mine.first(), mine.last()) else { return true };
+    sorted.get(sorted.partition_point(|x| x < a)).is_none_or(|x| x > b)
 }
 
 /// The row is not in `conn`'s model.

@@ -353,6 +353,7 @@ impl SectionView {
         ms: &mut Option<crate::tools::measure::MeasureTool>,
     ) {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        crate::shell::pane_focus::canvas_role(ui.ctx(), &resp);
         if self.fitted != Some(id) || self.scale <= 0.0 {
             self.fit(ed, id, rect.size());
         }
