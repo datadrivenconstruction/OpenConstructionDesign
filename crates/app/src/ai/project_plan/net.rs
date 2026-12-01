@@ -51,7 +51,7 @@ fn ports_of(cx: &CompileCx<'_>, sy: &mut Sync, links: &[(i64, String, SysRef)]) 
 }
 
 /// The class and the key of a planned run, see [`Rec::what`].
-fn what_of(sy: &Sync, ports: &Ports, sys: SysRef, name: &str, s: &RunSpec) -> (u64, Option<u64>) {
+fn what_of(sy: &Sync, ports: Option<&Ports>, sys: SysRef, name: &str, s: &RunSpec) -> (u64, Option<u64>) {
     let storey = sy.storeys.get(&s.level).map_or("", String::as_str);
     let class = fnv(&format!("{name}|{storey}|{}", s.section.domain.name()));
     let mut serves: BTreeSet<&str> = BTreeSet::new();
@@ -59,7 +59,7 @@ fn what_of(sy: &Sync, ports: &Ports, sys: SysRef, name: &str, s: &RunSpec) -> (u
         let c = cell(*e);
         for k in 0..27i64 {
             let near = [c[0] + k % 3 - 1, c[1] + k / 3 % 3 - 1, c[2] + k / 9 - 1];
-            for (key, at) in ports.get(&(sys, near)).into_iter().flatten() {
+            for (key, at) in ports.and_then(|p| p.get(&(sys, near))).into_iter().flatten() {
                 let d = (at.0 - e.0).powi(2) + (at.1 - e.1).powi(2) + (at.2 - e.2).powi(2);
                 if d < AT_PORT * AT_PORT {
                     serves.insert(key.as_str());
@@ -190,25 +190,29 @@ pub(super) fn sync(
         .filter(|r| r.table == "comp")
         .map(|r| r.id)
         .collect();
-    let mut whats: Vec<Option<(u64, Option<u64>)>> = vec![None; intents.len()];
     let specs: Vec<RunSpec> = build.runs.iter().map(|r| r.1.stored()).collect();
-    if !open.is_empty() || build.links.iter().any(|l| moved.contains(&l.0)) {
+    // the connectors are read on a revision of the network alone: a first build does not wait for them
+    let revised = sy.prev.recs.range(at.clone()).next().is_some();
+    let ports = if revised && (!open.is_empty() || build.links.iter().any(|l| moved.contains(&l.0))) {
         cx.ed.model.settle_derived()?;
         cx.ed.model.hold_derived();
-        let ports = ports_of(&*cx, sy, &build.links)?;
-        for (j, s) in specs.iter().enumerate() {
-            let sys = build.runs[j].0;
-            whats[j] = Some(what_of(&*sy, &ports, sys, &name_of(sys), s));
-        }
-        for (rel, j) in &kept {
-            if let Some(r) = sy.recs.get_mut(rel) {
-                r.what = whats[*j];
-            }
+        Some(ports_of(&*cx, sy, &build.links)?)
+    } else {
+        None
+    };
+    let whats: Vec<Option<(u64, Option<u64>)>> = specs
+        .iter()
+        .zip(&build.runs)
+        .map(|(s, r)| Some(what_of(&*sy, ports.as_ref(), r.0, &name_of(r.0), s)))
+        .collect();
+    for (rel, j) in &kept {
+        if let Some(r) = sy.recs.get_mut(rel) {
+            r.what = whats[*j];
         }
     }
 
     // the stored runs to replace and the planned ones to build, each in the frame of its level
-    let (mut old, mut known, mut was): (Vec<One>, Vec<usize>, Vec<RunSpec>) = (vec![], vec![], vec![]);
+    let (mut old, mut known): (Vec<One>, Vec<usize>) = (vec![], vec![]);
     let mut new: Vec<One> = vec![];
     if !left.is_empty() && !open.is_empty() {
         let mut levels: HashMap<i64, f64> = HashMap::new();
@@ -226,7 +230,6 @@ pub(super) fn sync(
             let Ok(s) = cx.ed.model.mep_run(r.id) else { continue };
             old.push(One { class, key, points: framed(&*cx, &s) });
             known.push(i);
-            was.push(s);
         }
         for &j in &open {
             let (class, key) = whats[j].unwrap_or_default();
@@ -239,21 +242,41 @@ pub(super) fn sync(
         let busy: HashSet<u64> = kept.iter().filter_map(|(_, j)| whats[*j].and_then(|w| w.1)).collect();
         same::pair(&old, &new, &busy)
     };
+    let mut to: Vec<Option<usize>> = of.into_iter().map(|i| i.map(|i| known[i])).collect();
+    // what main gave the rest: the stored runs it deleted and the new ones it built, in plan
+    // order, from the id after the highest that stays; a stored id given out again is that run
+    let doomed: HashMap<i64, usize> = left.iter().enumerate().map(|(i, x)| (x.1.id, i)).collect();
+    let all = cx.ed.model.mep_runs(None)?;
+    let top = all.iter().rev().find(|id| !doomed.contains_key(id)).copied().unwrap_or(0);
+    let mut claimed: HashSet<usize> = to.iter().flatten().copied().collect();
+    for (k, t) in to.iter_mut().enumerate() {
+        if t.is_none() {
+            let again = doomed.get(&(top + 1 + k as i64)).copied().filter(|i| !claimed.contains(i));
+            if let Some(i) = again {
+                claimed.insert(i);
+                *t = Some(i);
+            }
+        }
+    }
     let (mut over, mut pinned): (Vec<Held>, Vec<Held>) = (vec![], vec![]);
     let mut made: Vec<usize> = vec![];
     let mut paired: HashSet<usize> = HashSet::new();
-    for (&j, i) in open.iter().zip(of) {
+    for (&j, i) in open.iter().zip(to) {
         let Some(i) = i else {
             made.push(j);
             continue;
         };
-        let (rel, r) = left[known[i]].clone();
+        let (rel, r) = left[i].clone();
+        let Ok(was) = cx.ed.model.mep_run(r.id) else {
+            made.push(j);
+            continue;
+        };
         let rel = if whole.is_some() { at.start + j as u32 } else { rel };
-        paired.insert(known[i]);
+        paired.insert(i);
         sy.given.insert(r.id);
         let now = Rec { intent: intents[j], what: whats[j], ..r.clone() };
-        let equal = was[i] == RunSpec { system: was[i].system, ..specs[j].clone() }
-            && names.get(&was[i].system).is_some_and(|n| *n == name_of(build.runs[j].0));
+        let equal = was == RunSpec { system: was.system, ..specs[j].clone() }
+            && names.get(&was.system).is_some_and(|n| *n == name_of(build.runs[j].0));
         if equal {
             sy.recs.insert(rel, now);
         } else if cx.ed.model.is_pinned(&r.table, r.id)? {

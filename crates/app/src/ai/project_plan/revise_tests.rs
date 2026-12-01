@@ -214,7 +214,7 @@ fn a_higher_storey_keeps_its_two_equal_fixtures_and_its_beam() {
     let mut ed = editor();
     let l3 = ed.model.add_level("Revised", 3.0).unwrap();
     let l33 = ed.model.add_level("Higher", 3.3).unwrap();
-    let ctype = types(&mut ed, "Distribution Board")[0];
+    let ctype = types(&mut ed, "CRAH Unit")[0];
     let mtype = section(&mut ed, 0.2);
     let all = |ed: &mut Editor, prev: &Recs, l: i64, z: f64| {
         step(ed, prev, |cx, sy| {

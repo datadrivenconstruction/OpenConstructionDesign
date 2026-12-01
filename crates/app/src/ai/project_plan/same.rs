@@ -257,7 +257,7 @@ mod tests {
             (0..25_000).map(one).collect()
         };
         let (old, new) = (side(2.0), side(2.5));
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         let of = of(&old, &new);
         assert!(of.iter().enumerate().all(|(j, i)| *i == Some(j)));
         assert!(t.elapsed().as_secs() < 30, "{:?}", t.elapsed());
