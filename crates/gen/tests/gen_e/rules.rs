@@ -177,6 +177,7 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ("svc.rs", "0.013", "Manning roughness of PVC, const N_PVC"),
     ("water.rs", "0.02", "tolerance of the frame match"),
     ("water.rs", "1e-6", "float tolerance"),
+    ("split.rs", "1e-6", "float tolerance of a direction"),
     ("water.rs", "100.0", "percent"),
     ("elec.rs", "1e-3", "float tolerance"),
     ("elec.rs", "1e-6", "float tolerance"),
