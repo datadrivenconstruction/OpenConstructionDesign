@@ -235,7 +235,8 @@ fn capture_clean(
         let mut seen = None;
         let px = shot::frame(rs, &ctx, dim, 1.0, frames, None, |c, i| {
             app.ui(c, Some(rs));
-            if let Some(r) = view_rect() {
+            // below the strip of view and assistant tabs: the picture is the view alone
+            if let Some(r) = view_rect().map(crate::report_shot::below_tabs) {
                 step(app, c, i, r);
                 seen = Some(r);
             }
