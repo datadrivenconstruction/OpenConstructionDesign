@@ -681,6 +681,7 @@ impl Model {
             }
         }
         self.op("curtain_edit", |db| {
+            let _rows = crate::changes::RowsAs::new(crate::changes::Rows::Same);
             let inv = Inv::default()
                 .delete("curtain_panel", "cw", id)
                 .restore(db, "curtain_panel", "cw", id)?

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Rows the change journal reports as new elements (`Model::retaken_since`).
 
-use ddc_model::{LayerSpec, Model, RailingHost, RailingSpec, WallSpec};
+use ddc_model::{CurtainSpec, GridLines, LayerSpec, Model, RailingHost, RailingSpec, RoomSpec, WallSpec};
 use rusqlite::params;
 
 const SAME_ROW: &str = "INSERT OR REPLACE INTO wall SELECT * FROM wall WHERE id=?1";
@@ -132,6 +132,61 @@ fn a_plan_of_thousands_of_rows_keeps_every_id() {
     .unwrap();
     let got = m.retaken_since(h);
     assert_eq!(got.keys().filter(|k| k.0 == "wall").count(), n - 1);
+}
+
+#[test]
+fn an_edited_curtain_wall_is_the_same_curtain_wall() {
+    let (mut m, w, _) = model(1);
+    let sec = ddc_model::MullionSection::Rect { w: 0.05, d: 0.1 };
+    let spec = CurtainSpec {
+        level: w.level,
+        name: "C".into(),
+        a: (0.0, 50.0),
+        b: (6.0, 50.0),
+        bulge: 0.0,
+        base_offset: 0.0,
+        height: 3.0,
+        u: GridLines::Spacing(1.5),
+        v: GridLines::Spacing(1.5),
+        interior: sec,
+        border: sec,
+        lines: Default::default(),
+        top: vec![],
+    };
+    let id = m.add_curtain_wall(&spec).unwrap();
+    let h = m.change_head();
+    m.set_curtain_wall(id, &CurtainSpec { height: 3.5, ..spec }).unwrap();
+    assert!(m.retaken_since(h).is_empty());
+}
+
+#[test]
+fn recomputed_rooms_are_the_same_rooms() {
+    let (mut m, w, _) = model(1);
+    let p = [(50.0, 0.0), (54.0, 0.0), (54.0, 4.0), (50.0, 4.0)];
+    let side = |k: usize| WallSpec { a: p[k], b: p[(k + 1) % 4], ..w.clone() };
+    let ids = m.add_walls(&(0..4).map(side).collect::<Vec<_>>()).unwrap();
+    let room = RoomSpec { level: w.level, name: "R".into(), number: "1".into(), point: (52.0, 2.0), height: 3.0 };
+    m.add_room(&room).unwrap();
+    let h = m.change_head();
+    m.set_wall_axis(ids[0], (50.0, -1.0), (54.0, -1.0)).unwrap();
+    m.undo().unwrap();
+    assert!(m.retaken_since(h).is_empty());
+}
+
+#[test]
+fn an_undone_replacement_made_again_is_seen_again() {
+    let (mut m, w, ids) = model(3);
+    let h = m.change_head();
+    for _ in 0..2 {
+        m.atomic("swap", |m| {
+            m.delete_wall(ids[2])?;
+            m.add_wall(&w)
+        })
+        .unwrap();
+        assert!(taken(&m, h, ids[2]).is_some());
+        m.undo().unwrap();
+        assert!(m.retaken_since(h).is_empty());
+    }
 }
 
 #[test]
