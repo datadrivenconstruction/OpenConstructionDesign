@@ -901,7 +901,7 @@ impl Core {
                 return Err(e.to_string());
             }
         };
-        let counts = tally.finish(&self.plan, &touched);
+        let counts = tally.finish(&self.plan, &touched, |k| plan::stands(&self.ed.model, k));
         let made: HashSet<ddc_model::ElKey> =
             steps.iter().flat_map(super::exec::created_keys).collect();
         self.plan.next_item = id;
@@ -1045,11 +1045,11 @@ impl Core {
             return vec![];
         };
         let touched = self.ed.model.changes_since(self.copy_head);
-        let reused = plan::reused_ids(&self.plan);
+        let mut pages = plan::Pages::new(&self.plan, &touched);
         let mut issues = vec![];
         let mut first = true;
         let read = self.ed.model.diff_pages(self.copies.base(), &touched, DIFF_LIMIT, &mut |raw| {
-            let page = plan::split_reused(plan::group_diff(&raw), &reused);
+            let page = pages.page(&raw);
             let found = if std::mem::take(&mut first) {
                 self.plan_checks(b, &page)
             } else {
@@ -1059,6 +1059,10 @@ impl Core {
         });
         if read.is_err() {
             return vec![];
+        }
+        let rest = pages.rest(&self.ed.model);
+        if !rest.is_empty() {
+            issues.extend(if first { self.plan_checks(b, &rest) } else { self.page_checks(b, &rest) });
         }
         issues
     }
@@ -1085,13 +1089,13 @@ impl Core {
         }
         let span = ddc_model::perf::span("draft.view.diff");
         let touched = self.ed.model.changes_since(self.copy_head);
-        let reused = plan::reused_ids(&self.plan);
+        let mut pages = plan::Pages::new(&self.plan, &touched);
         // the first page is the card; the later ones are counted and checked, then dropped
         let mut first: Option<(Vec<plan::ElemDiff>, bool, usize)> = None;
         let mut tally = validate::Tally::default();
         let mut later: Vec<PlanIssue> = vec![];
         let scan = self.ed.model.diff_pages(self.copies.base(), &touched, DIFF_LIMIT, &mut |raw| {
-            let page = plan::split_reused(plan::group_diff(&raw), &reused);
+            let page = pages.page(&raw);
             tally.add(&page);
             if first.is_none() {
                 first = Some((page, raw.truncated, raw.rows.len()));
@@ -1100,6 +1104,9 @@ impl Core {
             }
         })?;
         let (mut diff, truncated, shown_rows) = first.unwrap_or_default();
+        let rest = pages.rest(&self.ed.model);
+        tally.add(&rest);
+        diff.extend(rest);
         drop(span);
         let span = ddc_model::perf::span("draft.view.group");
         let secondary = plan::attribute(&mut diff, &self.plan, &self.ed);

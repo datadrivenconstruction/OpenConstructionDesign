@@ -205,10 +205,13 @@ impl Core {
             .model
             .diff_from(self.copies.base(), touched, DIFF_LIMIT)
             .ok()?;
-        Some(plan::split_reused(
-            plan::group_diff(&raw),
-            &plan::reused_ids(&self.plan),
-        ))
+        let mut pages = plan::Pages::new(&self.plan, touched);
+        let mut out = pages.page(&raw);
+        // a cut diff does not tell an equal row from one past the limit
+        if !raw.truncated {
+            out.extend(pages.rest(&self.ed.model));
+        }
+        Some(out)
     }
 
     /// The shapes of `diff`, at most `cap` of them; built here, never on the UI thread.
