@@ -58,8 +58,8 @@
     "confidence": "secondary"
   },
   "dedicated": {
-    "kinds": ["Cooker", "Cooker Hood", "Dishwasher", "Washing Machine", "Water Heater", "Refrigerator"],
-    "doc": "DIN 18015-1/-2: cooker, cooker hood, oven, dishwasher, washing machine, dryer and electric water heater each on their own circuit; the refrigerator on its own circuit is a design choice, so a socket fault never stops it",
+    "kinds": ["Cooker", "Dishwasher", "Washing Machine", "Water Heater", "Refrigerator"],
+    "doc": "DIN 18015-1/-2: cooker, oven, dishwasher, washing machine, dryer and electric water heater each on their own circuit; the refrigerator on its own circuit is a design choice, so a socket fault never stops it",
     "confidence": "secondary"
   },
   "drain": {
