@@ -1203,7 +1203,7 @@ fn fixed_w(
     functions: &[&str],
     unit: &str,
 ) -> f32 {
-    let width = |s: &str, font| ui.painter().layout_no_wrap(s.to_owned(), font, egui::Color32::WHITE).size().x;
+    let width = |s: &str, font| ui.painter().layout_no_wrap(s.to_owned(), font, th.sem().text_primary).size().x;
     let head = |key| width(crate::tr_str(ru, key), th.font(Role::Caption));
     let body = |s: &str| width(s, egui::TextStyle::Body.resolve(ui.style()));
     let num = head("type_dialog.typedial.h_num").max(body(&n.to_string()));
