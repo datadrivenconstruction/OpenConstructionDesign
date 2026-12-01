@@ -739,11 +739,14 @@ fn requiring_confirmation_takes_effect_for_the_very_next_batch() {
     let (mut ed, _) = one_wall();
     let mut s = start_draft(&mut ed, ScriptedProvider::new(vec![]));
     let wall = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 9], "b": [5, 9]}]});
-    assert_eq!(
-        parsed(&mcp_call(&mut s, &mut ed, "create_elements", wall).text)["status"],
-        json!("applied")
-    );
+    let start = live_hash(&ed.model);
+    let out = mcp_call(&mut s, &mut ed, "create_elements", wall);
+    assert_eq!(parsed(&out.text)["status"], json!("pending_user"), "{}", out.text);
     assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(live_hash(&ed.model), start, "an agent's write waits for the person's Apply");
+    assert_eq!(agent_card(&mut s, &mut ed, "mcp:agent").ops.len(), 1);
+    apply_agent_and_check(&mut s, &mut ed, "mcp:agent");
+    assert_eq!(count(&ed.model, "wall"), 2);
 
     ed.model.set_ai_policy("mcp.policy", "confirm").unwrap();
     let before = live_hash(&ed.model);
@@ -761,8 +764,12 @@ fn requiring_confirmation_takes_effect_for_the_very_next_batch() {
     );
     assert_eq!(live_hash(&ed.model), before);
     assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(plan_of(&s).items.len(), 1);
-    apply_and_check(&mut s, &mut ed);
+    assert_eq!(live_hash(&ed.model), before, "nothing arrives later either");
+    let card = agent_card(&mut s, &mut ed, "mcp:agent");
+    assert_eq!(card.ops.len(), 1);
+    assert_eq!(card.plan.items.len(), 1);
+    assert!(s.plan().is_none(), "an agent's write is not the chat's plan");
+    apply_agent_and_check(&mut s, &mut ed, "mcp:agent");
     assert_eq!(count(&ed.model, "wall"), 0);
 }
 
