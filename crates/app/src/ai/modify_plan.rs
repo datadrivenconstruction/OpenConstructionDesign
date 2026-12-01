@@ -465,6 +465,16 @@ pub fn compile(
     step(cx, ToolStep::Act { targets, rows, act: a }, out)
 }
 
+/// Walls per base level that has any: (level id, level name, walls), lowest level first.
+fn walls_per_level(m: &Model) -> Result<Vec<(i64, String, usize)>, Error> {
+    let mut st = m.sql().prepare(
+        "SELECT l.id, l.name, count(*) FROM wall w JOIN level l ON l.id=w.level \
+         GROUP BY l.id ORDER BY l.elevation, l.id",
+    )?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as usize)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 /// (id, name, elevation) of every level, lowest first.
 pub fn levels(m: &Model) -> Result<Vec<(i64, String, f64)>, Error> {
     let mut st = m.sql().prepare("SELECT id, name, elevation FROM level ORDER BY elevation, id")?;
@@ -514,11 +524,25 @@ pub fn compile_tool(
             let m = &cx.ed.model;
             let (specs, rep) = crate::tools::room::plan_all(m, *lv, *height, name, &base)?;
             if specs.is_empty() {
-                let why = format!(
-                    "nothing to place: {} closed region(s) hold a room already, \
+                let regions = m.room_regions(*lv)?.len();
+                let walls = walls_per_level(m)?;
+                let here = walls.iter().find(|w| w.0 == *lv).map_or(0, |w| w.2);
+                let mut why = format!(
+                    "nothing to place: {here} wall(s) stand on this level and close {regions} \
+                     region(s); {} hold a room already, {} are too thin for a room, \
                      {} wall group(s) are open",
-                    rep.occupied, rep.open
+                    rep.occupied,
+                    regions.saturating_sub(rep.occupied),
+                    rep.open
                 );
+                let elsewhere: Vec<String> =
+                    walls.iter().filter(|w| w.0 != *lv).map(|w| format!("{} on {}", w.2, w.1)).collect();
+                if here == 0 && !elsewhere.is_empty() {
+                    why.push_str(&format!(
+                        "; rooms follow only walls whose base is this level (walls: {})",
+                        elsewhere.join(", ")
+                    ));
+                }
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             ToolStep::AddRooms(specs)

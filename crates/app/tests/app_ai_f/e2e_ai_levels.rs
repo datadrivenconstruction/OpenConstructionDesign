@@ -255,6 +255,20 @@ fn refusals_are_coded_and_leave_the_model_alone() {
     }
 }
 
+/// place_rooms with nothing to place says what it searched: the walls of the level, the
+/// regions they close, and where the walls stand when none stand on that level.
+#[test]
+fn place_rooms_with_nothing_to_place_counts_what_it_searched() {
+    let mut fx = fixture();
+    let upper = lv(fx.upper);
+    let (_s, provider) = run(&mut fx.ed, vec![tool("place_rooms", json!({"title": "x", "level": upper}))]);
+    let results = tool_results(&provider);
+    let e = error_of(&results[0].0);
+    assert_eq!(e.code, ErrorCode::NoEffect, "{}", results[0].0);
+    assert!(e.message.contains("0 wall(s) stand on this level and close 0 region(s)"), "{}", e.message);
+    assert!(e.message.contains("walls: 4 on "), "{}", e.message);
+}
+
 /// A wall cannot be flipped and the last level cannot be deleted: refused, nothing changes.
 #[test]
 fn wrong_targets_are_refused() {
