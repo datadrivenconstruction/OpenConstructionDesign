@@ -309,8 +309,8 @@ pub(super) fn sync(
     }
     for (_, rel, r) in pinned {
         skip(cx, &r.table, r.id, "pinned: kept as it is, the revision would change it");
-        let intent = whole.unwrap_or(r.intent);
-        sy.recs.insert(rel, Rec { intent, ..r });
+        // the old intent: once unpinned it is not the planned run yet
+        sy.recs.insert(rel, r);
     }
     let runs: Vec<(usize, u64)> = made.iter().map(|&j| (j, intents[j])).collect();
     let news: Vec<(usize, u64)> = circs.iter().map(|&i| (i, circ_intents[i])).collect();
