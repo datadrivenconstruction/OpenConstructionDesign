@@ -190,6 +190,34 @@ fn facts_read_parses_runs_and_systems_from_the_model() {
 }
 
 #[test]
+fn two_systems_of_one_kind_are_counted_apart() {
+    let ed = editor();
+    let lv = level(&ed);
+    for n in ["Power A", "Power B"] {
+        sql(&ed, &format!("INSERT INTO mep_system(name, kind, color) VALUES('{n}', 'power', 255)"));
+    }
+    let ids: Vec<i64> = ed.model.sql().prepare("SELECT id FROM mep_system ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+    // path A and path B: each one joined run, 40 m apart
+    for (sys, pts) in ids.iter().zip(["0 0 3;10 0 3", "0 40 3;10 40 3"]) {
+        sql(
+            &ed,
+            &format!(
+                "INSERT INTO mep_run(system, level, domain, shape, w, h, wall, insulation, lining, slope, points, cap0, cap1)                  VALUES({sys}, {lv}, 'tray', 'rect', 0.3, 0.1, 0.001, 0, 0, 0, '{pts}', 1, 1)"
+            ),
+        );
+    }
+    let f = Facts::read(&ed.model).unwrap();
+    let r = check(&f, None, &geom("mep_connected", "components_max=1.0"));
+    assert!(r[0].pass, "{r:?}");
+    assert!(r[0].measured.starts_with("2 system(s), 2 run(s)"), "{}", r[0].measured);
+    // one system cut in two stays a failure
+    let mut cut = f.clone();
+    cut.run_net.insert(cut.runs[1].id, "Power A".into());
+    let r = check(&cut, None, &geom("mep_connected", "components_max=1.0"));
+    assert!(!r[0].pass, "{r:?}");
+}
+
+#[test]
 fn mep_oracle_budget() {
     // 100 rows of 100 ducts, 3 m each, end to end: 10 000 runs, 100 separate parts
     let mut runs = vec![];
