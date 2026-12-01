@@ -34,7 +34,10 @@ static EVERY: Every = Every;
 
 /// A plan of `n` columns in calls of 100, its diff read in pages of `page` rows.
 fn columns(tag: &str, n: usize, page: usize) -> PureRun {
-    let ed = crate::editor::Editor::new_in_memory().unwrap();
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+    // a column needs a member type; an empty model has none
+    ed.model.add_member_type("CHS 88.9x5", &ddc_geom::member::Shape::Pipe { d: 0.0889, t: 0.005 }, "S355").unwrap();
+    ed.reload().unwrap();
     let mut run = PureRun::of_editor(&ed, tag);
     run.core.rules = vec![&EVERY];
     for c in 0..n.div_ceil(100) {
