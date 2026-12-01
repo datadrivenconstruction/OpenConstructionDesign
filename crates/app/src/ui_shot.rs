@@ -606,6 +606,11 @@ pub fn run(
                     }
                 }
                 let before = app.ed.model.op_top().unwrap_or(0);
+                if !crate::ai::ui::card_on_screen() {
+                    // the first call only opens the card
+                    app.run("ai.apply");
+                    r.pass(&mut app, vec![], 20);
+                }
                 app.run("ai.apply");
                 r.pass(&mut app, vec![], 20);
                 if app.ed.model.op_top().unwrap_or(0) == before {
