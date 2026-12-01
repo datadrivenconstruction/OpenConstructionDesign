@@ -463,6 +463,27 @@ fn psets() -> B {
 }
 
 #[test]
+fn an_imported_tag_survives_export_and_import() {
+    use rusqlite::types::Value as V;
+    let tag_of = |m: &Model| {
+        let id = m.imported_meshes(None).unwrap()[0].id;
+        m.props("mesh", id)
+            .unwrap()
+            .into_iter()
+            .find(|p| p.0 == "IFC.Tag")
+            .map(|p| p.1)
+    };
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, psets().finish("IFC4").as_bytes()).unwrap();
+    assert_eq!(tag_of(&m), Some(V::Text("T1".into())));
+    let text = crate::ifc::export_ifc(&m).unwrap();
+    let mut back = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut back, text.as_bytes()).unwrap();
+    assert_eq!(rep.meshes, 1);
+    assert_eq!(tag_of(&back), Some(V::Text("T1".into())), "{text}");
+}
+
+#[test]
 fn property_sets_quantities_type_material_classification_go_to_prop() {
     use rusqlite::types::Value as V;
     let mut m = Model::open(":memory:").unwrap();

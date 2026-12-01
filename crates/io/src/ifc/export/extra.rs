@@ -70,6 +70,7 @@ fn element(
     id: i64,
     name: &str,
     object_type: Option<&str>,
+    tag: Option<&str>,
     predefined: &str,
     mesh: Option<&Mesh>,
     elev: f64,
@@ -89,7 +90,7 @@ fn element(
             object_type.map_or(s(NONE), text),
             r(pl),
             pds.map_or(s(NONE), r),
-            s(NONE),
+            tag.map_or(s(NONE), text),
             s(predefined),
         ],
     )
@@ -116,13 +117,13 @@ const MESH_CLASSES: [&str; 16] = [
     "IFCBUILDINGELEMENTPROXY",
 ];
 
-/// IFC class, predefined type and object type of a stored mesh: the class it was imported
+/// IFC class, predefined type, object type and Tag of a stored mesh: the class it was imported
 /// from (`IFC.Class`), else the class of its category, else a proxy.
 fn mesh_class(
     sql: &rusqlite::Connection,
     id: i64,
     category: &str,
-) -> (&'static str, String, Option<String>) {
+) -> (&'static str, String, Option<String>, Option<String>) {
     let prop = |key: &str| -> Option<String> {
         sql.query_row(
             "SELECT value FROM prop WHERE kind='mesh' AND ref=?1 AND key=?2",
@@ -159,7 +160,9 @@ fn mesh_class(
         })
         .unwrap_or_else(|| "NOTDEFINED".into());
     let object_type = prop("IFC.ObjectType").filter(|t| same && !t.is_empty());
-    (class, format!(".{predefined}."), object_type)
+    // the source's Tag (a mark or an authoring id) belongs to the element, whatever its class
+    let tag = prop("IFC.Tag").filter(|t| !t.is_empty());
+    (class, format!(".{predefined}."), object_type, tag)
 }
 
 fn layer_usage(c: &mut Ctx, kind: &str, id: i64, ent: u32, set: u32) {
@@ -260,6 +263,7 @@ pub(super) fn all(
             *id,
             tname,
             Some(tname),
+            None,
             pre,
             Some(mesh),
             elev,
@@ -334,6 +338,7 @@ pub(super) fn all(
             "roof",
             id,
             &format!("Roof {id}"),
+            None,
             None,
             ".NOTDEFINED.",
             mesh.as_ref(),
@@ -443,7 +448,7 @@ pub(super) fn all(
         if m.level.or(x.first) != Some(level) {
             continue;
         }
-        let (class, predefined, object_type) = mesh_class(sql, m.id, &m.category);
+        let (class, predefined, object_type, tag) = mesh_class(sql, m.id, &m.category);
         let ent = element(
             c,
             g,
@@ -452,6 +457,7 @@ pub(super) fn all(
             m.id,
             &m.name,
             Some(object_type.as_deref().unwrap_or(&m.category)),
+            tag.as_deref(),
             &predefined,
             Some(&m.mesh),
             elev,
