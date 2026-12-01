@@ -856,6 +856,26 @@ impl Family {
         Ok(b)
     }
 
+    /// Each visible solid body on its own, in component coordinates: what in-place editing puts
+    /// into the model. Voids, alternates, hidden solids and plants stay in the definition.
+    pub fn solid_meshes(&self, r: &Resolved, lod: Lod) -> Result<Vec<(String, Mesh)>, FamilyError> {
+        let mut out = vec![];
+        for s in &self.solids {
+            if s.void || s.alt || r.hidden.contains(&s.name) || matches!(s.shape, Shape::Plant { .. }) {
+                continue;
+            }
+            let (m, _, _) = shape(&s.shape, r, lod, &s.name)?;
+            if m.tris.is_empty() {
+                continue;
+            }
+            out.push((
+                s.name.clone(),
+                Mesh { face_of: vec![0; m.tris.len()], positions: m.pos, triangles: m.tris },
+            ));
+        }
+        Ok(out)
+    }
+
     /// Void bodies (cuts) in component coordinates: what a wall-hosted family removes from its
     /// host. Hidden voids are left out.
     pub fn void_meshes(&self, r: &Resolved, lod: Lod) -> Result<Vec<Mesh>, FamilyError> {

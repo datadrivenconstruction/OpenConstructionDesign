@@ -73,7 +73,8 @@ fn edit(a: &mut EditorApp) {
         .collect();
     a.view.e3.sel.clear();
     a.ed.revision += 1;
-    a.ed.status = Some(t("fam_inplace.edit_hint"));
+    let hint = if ses.parametric { "fam_inplace.edit_hint_param" } else { "fam_inplace.edit_hint" };
+    a.ed.status = Some(t(hint));
     STATE.with(|s| *s.borrow_mut() = Some(Editing { ses, depth, temp }));
 }
 
@@ -94,15 +95,26 @@ fn finish(a: &mut EditorApp) {
     };
     // selected elements join the parts; parts drawn while editing join without selecting
     let extra = crate::clip_tools::items(a);
+    let lits = Arc::new(Mutex::new(Vec::<String>::new()));
+    let l2 = lits.clone();
     let r = a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-        m.family_edit_finish(&ses, &refs(&extra)).map(|_| ())
+        let (_, names) = m.family_edit_finish_report(&ses, &refs(&extra))?;
+        if let Ok(mut g) = l2.lock() {
+            *g = names;
+        }
+        Ok(())
     })));
     match r {
         Ok(()) => {
             if let Some(e) = end(a) {
                 a.ed.selection = vec![Sel::Comp(e.ses.inst)];
             }
-            a.ed.status = Some(t("fam_inplace.updated"));
+            let names = lits.lock().map(|g| g.join(", ")).unwrap_or_default();
+            a.ed.status = Some(if names.is_empty() {
+                t("fam_inplace.updated")
+            } else {
+                crate::tr("fam_inplace.updated_literals", &[("names", names.as_str())])
+            });
         }
         Err(e) => crate::constraints_ui::show(&mut a.ed, &e),
     }

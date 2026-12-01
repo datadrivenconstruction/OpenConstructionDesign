@@ -9,5 +9,7 @@
  "fam_inplace.updated": "Family updated in every instance",
  "fam_inplace.cancelled": "Family edit cancelled",
  "fam_inplace.bar_title": "Editing family in place",
- "fam_inplace.advanced": "Advanced editor"
+ "fam_inplace.advanced": "Advanced editor",
+ "fam_inplace.edit_hint_param": "Edit the parts with any tool, then finish: parameters and formulas stay, a part you change gets fixed sizes, every instance updates",
+ "fam_inplace.updated_literals": "Family updated in every instance; changed parts now have fixed sizes: {names}"
 }

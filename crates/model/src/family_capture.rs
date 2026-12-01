@@ -63,6 +63,50 @@ struct WorldBody {
     parts: Vec<(Option<String>, Mesh)>,
 }
 
+/// Definition lines of captured bodies (`mesh B<n>`) and instances (`nest N<n>`), numbered from
+/// `b0` and `n0`, and the embedded definition of every distinct nested family.
+fn members_text(
+    members: &[Member],
+    bodies: &[BodyPart],
+    b0: usize,
+    n0: usize,
+) -> Result<(Vec<String>, BTreeMap<String, String>), Error> {
+    let len = |v: f64| expr::literal(expr::q(v, expr::LENGTH));
+    let mut lines = vec![];
+    for (k, b) in bodies.iter().enumerate() {
+        let mut l = format!("mesh B{} data({})", b0 + k + 1, b.body.encode());
+        if let Some(mat) = &b.material {
+            l.push_str(&format!(" mat({})", quoted(mat, "material")?));
+        }
+        lines.push(l);
+    }
+    let mut defs: BTreeMap<String, String> = BTreeMap::new();
+    for (k, m) in members.iter().enumerate() {
+        let mut l = format!("nest N{} {}", n0 + k + 1, quoted(&m.family, "family name")?);
+        if let Some(t) = &m.ty {
+            l.push_str(&format!(" type({})", quoted(t, "type name")?));
+        }
+        l.push_str(&format!(
+            " at({}, {}, {}) rot({})",
+            len(m.at[0]),
+            len(m.at[1]),
+            len(m.at[2]),
+            expr::literal(expr::q(m.rot, expr::ANGLE))
+        ));
+        if !m.set.is_empty() {
+            let parts: Vec<String> = m
+                .set
+                .iter()
+                .map(|kv| m.child.assignments_text(std::slice::from_ref(kv)))
+                .collect();
+            l.push_str(&format!(" set({})", parts.join(", ")));
+        }
+        lines.push(l);
+        defs.insert(m.family.clone(), m.def.clone());
+    }
+    Ok((lines, defs))
+}
+
 pub(crate) fn elevation(m: &Model, level: i64) -> Result<f64, Error> {
     m.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
         .optional()?
@@ -74,7 +118,7 @@ fn contains(f: &Family, name: &str) -> bool {
     f.name == name || f.ext.children.iter().any(|c| contains(c, name))
 }
 
-fn quoted(s: &str, what: &str) -> Result<String, Error> {
+pub(crate) fn quoted(s: &str, what: &str) -> Result<String, Error> {
     if s.contains('"') || s.contains('#') || s.trim().is_empty() || s.contains('\n') {
         return invalid(format!("family: {what} '{s}' cannot be written"));
     }
@@ -275,6 +319,19 @@ impl Model {
         Ok((out, bodies))
     }
 
+    /// New statements for `items` appended to an existing definition: body and nest lines
+    /// numbered from `b0`/`n0`, and the embedded definitions to add.
+    pub(crate) fn capture_lines(
+        &self,
+        items: &[(&str, i64)],
+        frame: &Frame,
+        b0: usize,
+        n0: usize,
+    ) -> Result<(Vec<String>, BTreeMap<String, String>), Error> {
+        let (members, bodies) = self.capture_members(items, frame)?;
+        members_text(&members, &bodies, b0, n0)
+    }
+
     /// Definition text of a family made of `items` in `frame`.
     pub(crate) fn capture_text(
         &self,
@@ -298,42 +355,15 @@ impl Model {
         if let Some(m) = members.iter().find(|m| contains(&m.child, name)) {
             return invalid(format!("family: {} contains {name}; a family cannot contain itself", m.family));
         }
-        let len = |v: f64| expr::literal(expr::q(v, expr::LENGTH));
         let mut body = format!(
             "family {name}\ncategory {}\nhost none\ntype {}\n",
             category.name(),
             quoted(name, "name")?
         );
-        for (k, b) in bodies.iter().enumerate() {
-            body.push_str(&format!("mesh B{} data({})", k + 1, b.body.encode()));
-            if let Some(mat) = &b.material {
-                body.push_str(&format!(" mat({})", quoted(mat, "material")?));
-            }
+        let (lines, defs) = members_text(&members, &bodies, 0, 0)?;
+        for l in lines {
+            body.push_str(&l);
             body.push('\n');
-        }
-        let mut defs: BTreeMap<&str, &str> = BTreeMap::new();
-        for (k, m) in members.iter().enumerate() {
-            body.push_str(&format!("nest N{} {}", k + 1, quoted(&m.family, "family name")?));
-            if let Some(t) = &m.ty {
-                body.push_str(&format!(" type({})", quoted(t, "type name")?));
-            }
-            body.push_str(&format!(
-                " at({}, {}, {}) rot({})",
-                len(m.at[0]),
-                len(m.at[1]),
-                len(m.at[2]),
-                expr::literal(expr::q(m.rot, expr::ANGLE))
-            ));
-            if !m.set.is_empty() {
-                let parts: Vec<String> = m
-                    .set
-                    .iter()
-                    .map(|kv| m.child.assignments_text(std::slice::from_ref(kv)))
-                    .collect();
-                body.push_str(&format!(" set({})", parts.join(", ")));
-            }
-            body.push('\n');
-            defs.insert(&m.family, &m.def);
         }
         for def in defs.values() {
             body.push_str("begin\n");
@@ -445,12 +475,37 @@ impl Model {
         })
     }
 
+    /// World origin (z with the level elevation) and plan rotation of an instance; a hosted one
+    /// follows its host.
+    pub(crate) fn comp_world(&self, inst: i64) -> Result<(f64, f64, f64, f64), Error> {
+        let spec = self.component(inst)?;
+        if spec.host == CompHost::None {
+            let e = elevation(self, spec.level)?;
+            return Ok((spec.at.0, spec.at.1, spec.at.2 + e, spec.rotation));
+        }
+        Ok(self.db.query_row(
+            "SELECT wx, wy, wz, wrot FROM comp_qty WHERE comp=?1",
+            [inst],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?)
+    }
+
     /// The parts of instance `inst` as model elements: nests become instances with their types
     /// and values, mesh bodies become mesh elements. The instance itself stays. Returns
     /// (table, id) of the new elements.
     pub(crate) fn family_parts(&mut self, inst: i64) -> Result<Vec<(&'static str, i64)>, Error> {
+        Ok(self.parts_inner(inst, false)?.into_iter().map(|x| (x.0, x.1)).collect())
+    }
+
+    /// `family_parts`, with the name of the solid or nest each element stands for. With
+    /// `parametric`, every visible solid becomes a mesh element built for this instance.
+    pub(crate) fn parts_inner(
+        &mut self,
+        inst: i64,
+        parametric: bool,
+    ) -> Result<Vec<(&'static str, i64, String)>, Error> {
         let spec = self.component(inst)?;
-        if spec.host != CompHost::None || spec.tilt.is_some() {
+        if (!parametric && spec.host != CompHost::None) || spec.tilt.is_some() {
             return invalid("family: explode needs an instance without a host or tilt");
         }
         let fid: i64 =
@@ -462,7 +517,7 @@ impl Model {
             self.db
                 .query_row("SELECT def FROM comp_family WHERE id=?1", [fid], |r| r.get(0))?;
         let f = Family::parse(&def).map_err(fam_err)?;
-        if let Some(s) = f.solids.iter().find(|s| {
+        if let Some(s) = f.solids.iter().filter(|_| !parametric).find(|s| {
             !matches!(&s.shape, Shape::Mesh { scale: None, .. }) || s.void || s.alt
         }) {
             return invalid(format!(
@@ -470,7 +525,7 @@ impl Model {
                 f.name, s.name
             ));
         }
-        if !f.symbols.is_empty() || !f.connectors.is_empty() {
+        if !parametric && (!f.symbols.is_empty() || !f.connectors.is_empty()) {
             return invalid(format!(
                 "family: {} has plan symbols or connectors; explode would lose them",
                 f.name
@@ -484,47 +539,77 @@ impl Model {
         let places = f.ext.nest_places(&r).map_err(fam_err)?;
         let o = f.ext.origin_at(&r).map_err(fam_err)?;
         let texts = ext::nested_texts(&def).map_err(fam_err)?;
-        let pl = Placement {
-            origin: spec.at,
-            rotation: spec.rotation,
-            mirror: spec.mirror,
-            tilt: None,
-        };
         let elev = elevation(self, spec.level)?;
+        let (wx, wy, wz, wrot) = self.comp_world(inst)?;
+        let pl = Placement { origin: (wx, wy, wz - elev), rotation: wrot, mirror: spec.mirror, tilt: None };
         self.compound("family_explode", |m| {
-            let mut out: Vec<(&'static str, i64)> = vec![];
-            for s in &f.solids {
-                let Shape::Mesh { body, .. } = &s.shape else {
-                    continue;
-                };
-                if r.hidden.contains(&s.name) {
-                    continue;
-                }
-                let positions = body
-                    .pos
-                    .iter()
-                    .map(|p| {
-                        let w = pl.apply((p.x - o.x, p.y - o.y, p.z - o.z));
-                        v3(w.0, w.1, w.2 + elev)
-                    })
-                    .collect();
-                let triangles: Vec<[u32; 3]> = body
-                    .tris
-                    .iter()
-                    .map(|t| if spec.mirror { [t[0], t[2], t[1]] } else { *t })
-                    .collect();
-                let face_of = vec![0; triangles.len()];
-                let mesh = Mesh { positions, triangles, face_of };
-                let id = m.add_mesh(Some(spec.level), f.category.name(), &s.name, &mesh)?;
-                if let Some(mat) = &s.material {
-                    let name = r.material_name(mat);
-                    if !name.trim().is_empty() {
-                        m.set_mesh_material(MeshScope::Element, &[id.to_string()], Some(&name))?;
+            let mut out: Vec<(&'static str, i64, String)> = vec![];
+            if parametric {
+                let metas = f.solid_meshes(&r, Lod::Medium).map_err(fam_err)?;
+                for (name, sm) in metas {
+                    let positions = sm
+                        .positions
+                        .iter()
+                        .map(|p| {
+                            let w = pl.apply((p.x - o.x, p.y - o.y, p.z - o.z));
+                            v3(w.0, w.1, w.2 + elev)
+                        })
+                        .collect();
+                    let triangles: Vec<[u32; 3]> = sm
+                        .triangles
+                        .iter()
+                        .map(|t| if spec.mirror { [t[0], t[2], t[1]] } else { *t })
+                        .collect();
+                    let face_of = vec![0; triangles.len()];
+                    let mesh = Mesh { positions, triangles, face_of };
+                    let id = m.add_mesh(Some(spec.level), f.category.name(), &name, &mesh)?;
+                    let mat = f
+                        .solids
+                        .iter()
+                        .find(|x| x.name == name)
+                        .and_then(|x| x.material.as_ref())
+                        .map(|x| r.material_name(x))
+                        .filter(|x| !x.trim().is_empty());
+                    if let Some(mat) = mat {
+                        m.set_mesh_material(MeshScope::Element, &[id.to_string()], Some(&mat))?;
                     }
+                    out.push(("mesh", id, name));
                 }
-                out.push(("mesh", id));
+            } else {
+                for s in &f.solids {
+                    let Shape::Mesh { body, .. } = &s.shape else {
+                        continue;
+                    };
+                    if r.hidden.contains(&s.name) {
+                        continue;
+                    }
+                    let positions = body
+                        .pos
+                        .iter()
+                        .map(|p| {
+                            let w = pl.apply((p.x - o.x, p.y - o.y, p.z - o.z));
+                            v3(w.0, w.1, w.2 + elev)
+                        })
+                        .collect();
+                    let triangles: Vec<[u32; 3]> = body
+                        .tris
+                        .iter()
+                        .map(|t| if spec.mirror { [t[0], t[2], t[1]] } else { *t })
+                        .collect();
+                    let face_of = vec![0; triangles.len()];
+                    let mesh = Mesh { positions, triangles, face_of };
+                    let id = m.add_mesh(Some(spec.level), f.category.name(), &s.name, &mesh)?;
+                    if let Some(mat) = &s.material {
+                        let name = r.material_name(mat);
+                        if !name.trim().is_empty() {
+                            m.set_mesh_material(MeshScope::Element, &[id.to_string()], Some(&name))?;
+                        }
+                    }
+                    out.push(("mesh", id, s.name.clone()));
+                }
             }
             let mut specs = vec![];
+            let mut names = vec![];
             for p in &places {
                 let cname = &p.family.name;
                 let cfid = match m.family_id(cname)? {
@@ -568,11 +653,8 @@ impl Model {
                     }
                 };
                 let at = pl.apply((p.at[0] - o.x, p.at[1] - o.y, p.at[2] - o.z));
-                let rotation = if spec.mirror {
-                    spec.rotation - p.rot
-                } else {
-                    spec.rotation + p.rot
-                };
+                let rotation = if spec.mirror { pl.rotation - p.rot } else { pl.rotation + p.rot };
+                names.push(p.name.clone());
                 specs.push(CompSpec {
                     level: spec.level,
                     ctype,
@@ -584,7 +666,9 @@ impl Model {
                     values: ivals,
                 });
             }
-            out.extend(m.add_components(&specs)?.into_iter().map(|i| ("comp", i)));
+            if !specs.is_empty() {
+                out.extend(m.add_components(&specs)?.into_iter().zip(names).map(|(i, n)| ("comp", i, n)));
+            }
             Ok(out)
         })
     }
