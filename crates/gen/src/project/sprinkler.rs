@@ -471,7 +471,13 @@ fn sprinklers(p: &mut GProject) {
     svc::spread_nodes(&mut rs);
     let ports = ports(p);
     let refs: Vec<&super::GRun> = p.fire.runs.iter().map(|r| &r.run).collect();
-    let faults = svc::net_faults(&refs, &ports);
+    // an upper zone draws from the top of the zone below through its pump
+    let at = |l: &GFireLink, name: &str| {
+        svc::port_world(p, l.storey, l.fixture, name).map(|c| v3(c.at.0, c.at.1, c.at.2))
+    };
+    let pumps: Vec<(V3, V3)> =
+        p.fire.links.iter().filter(|l| l.connector == "Inlet").filter_map(|l| Some((at(l, "Inlet")?, at(l, "Outlet")?))).collect();
+    let faults = svc::net_faults_through(&refs, &ports, &pumps);
     p.fire.issues.extend(faults);
 }
 

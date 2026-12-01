@@ -1081,6 +1081,12 @@ pub(crate) fn net_faults(runs: &[&GRun], ports: &[V3]) -> Vec<String> {
     net_faults_at(runs, ports).into_iter().map(|f| f.1).collect()
 }
 
+/// [`net_faults`] of a network whose water passes through equipment: each pair of connectors in
+/// `through` (a pump's inlet and outlet) joins the parts on its two sides.
+pub(crate) fn net_faults_through(runs: &[&GRun], ports: &[V3], through: &[(V3, V3)]) -> Vec<String> {
+    faults_at(runs, ports, through).into_iter().map(|f| f.1).collect()
+}
+
 /// How far the fitting at each node takes each edge end back from the node (tee or cross
 /// legs, elbow tangents, reducers, caps), with the node faults found on the way.
 fn node_trims(runs: &[&GRun], net: &Net, ports: &[V3], out: &mut Vec<(V3, String)>) -> Vec<[f64; 2]> {
@@ -1159,6 +1165,10 @@ fn node_trims(runs: &[&GRun], net: &Net, ports: &[V3], out: &mut Vec<(V3, String
 
 /// [`net_faults`] with the point each fault is at.
 pub(crate) fn net_faults_at(runs: &[&GRun], ports: &[V3]) -> Vec<(V3, String)> {
+    faults_at(runs, ports, &[])
+}
+
+fn faults_at(runs: &[&GRun], ports: &[V3], through: &[(V3, V3)]) -> Vec<(V3, String)> {
     let mut out: Vec<(V3, String)> = vec![];
     if runs.is_empty() {
         return out;
@@ -1207,6 +1217,13 @@ pub(crate) fn net_faults_at(runs: &[&GRun], ports: &[V3]) -> Vec<(V3, String)> {
             } else if !through_risers {
                 loops += 1;
             }
+        }
+    }
+    let node = |p: V3| net.nodes.iter().position(|q| (*q - p).len() < PORT_TOL);
+    for (a, b) in through {
+        if let (Some(a), Some(b)) = (node(*a), node(*b)) {
+            let (a, b) = (root(&mut parent, a), root(&mut parent, b));
+            parent[a] = b;
         }
     }
     let parts: HashSet<usize> = (0..net.nodes.len()).map(|i| root(&mut parent, i)).collect();
