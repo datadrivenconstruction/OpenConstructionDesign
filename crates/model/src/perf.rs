@@ -63,6 +63,58 @@ pub(crate) fn test_lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// CPU time of the calling thread in a unit of the platform's own (cycles or nanoseconds):
+/// for ratios of timing tests, which a loaded machine must not move. Wall clock is not used.
+#[cfg(all(test, windows))]
+pub(crate) fn thread_cpu() -> f64 {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentThread() -> isize;
+        fn QueryThreadCycleTime(thread: isize, cycles: *mut u64) -> i32;
+    }
+    let mut c = 0u64;
+    // SAFETY: the pseudo handle of the current thread is always valid; `c` is owned.
+    let ok = unsafe { QueryThreadCycleTime(GetCurrentThread(), &mut c) };
+    assert!(ok != 0, "QueryThreadCycleTime failed");
+    c as f64
+}
+
+#[cfg(all(test, target_pointer_width = "64", any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios")))]
+pub(crate) fn thread_cpu() -> f64 {
+    #[repr(C)]
+    struct Timespec {
+        sec: i64,
+        nsec: i64,
+    }
+    extern "C" {
+        fn clock_gettime(clock: i32, ts: *mut Timespec) -> i32;
+    }
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    const CLOCK_THREAD_CPUTIME_ID: i32 = 16;
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    const CLOCK_THREAD_CPUTIME_ID: i32 = 3;
+    let mut t = Timespec { sec: 0, nsec: 0 };
+    // SAFETY: `t` is a valid out parameter of the C `struct timespec` layout on 64-bit targets.
+    let ok = unsafe { clock_gettime(CLOCK_THREAD_CPUTIME_ID, &mut t) };
+    assert!(ok == 0, "clock_gettime(thread cpu) failed");
+    t.sec as f64 * 1e9 + t.nsec as f64
+}
+
+#[cfg(all(
+    test,
+    not(windows),
+    not(all(target_pointer_width = "64", any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios")))
+))]
+compile_error!("perf::thread_cpu has no implementation for this target: add one, do not fall back to wall clock");
+
+/// CPU time `f` took on this thread (see [`thread_cpu`]).
+#[cfg(test)]
+pub(crate) fn cpu_of<R>(f: impl FnOnce() -> R) -> (R, f64) {
+    let c0 = thread_cpu();
+    let r = f();
+    (r, thread_cpu() - c0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,5 +134,14 @@ mod tests {
         let on = got.iter().find(|p| p.name == "perf.test.on").unwrap();
         assert_eq!(on.calls, 2);
         assert!(on.ms >= 0.0);
+    }
+
+    #[test]
+    fn thread_cpu_counts_work_and_not_waiting() {
+        let (_, idle) = cpu_of(|| std::thread::sleep(std::time::Duration::from_millis(60)));
+        let (x, busy) = cpu_of(|| (0..4_000_000u64).fold(0u64, |a, i| std::hint::black_box(a ^ i.wrapping_mul(31))));
+        std::hint::black_box(x);
+        assert!(busy > 0.0, "work did not advance the thread's CPU time");
+        assert!(idle * 5.0 < busy, "waiting advanced it too: idle {idle} vs busy {busy}");
     }
 }

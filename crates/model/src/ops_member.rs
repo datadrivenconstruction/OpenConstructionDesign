@@ -434,9 +434,35 @@ mod tests {
         ops
     }
 
+    /// Twice the work may cost at most 2.5 times the processor time.
+    fn within_linear(cpu: &[f64]) -> bool {
+        cpu[1] <= 2.5 * cpu[0]
+    }
+
+    #[test]
+    fn a_quadratic_apply_is_not_within_linear() {
+        // control of the limit above: work that grows with the square of its size fails it
+        let burn = |n: u64| {
+            crate::perf::cpu_of(|| {
+                let mut a = 0u64;
+                for i in 0..n {
+                    for j in 0..n * 400 / 3 {
+                        a = std::hint::black_box(a ^ i.wrapping_mul(j));
+                    }
+                }
+                a
+            })
+            .1
+        };
+        let cpu = [burn(300), burn(600)];
+        assert!(cpu[0] > 0.0);
+        assert!(!within_linear(&cpu), "quadratic work passed as linear: {cpu:?}");
+    }
+
     #[test]
     fn a_long_member_envelope_applies_in_linear_time() {
-        // twice the members must cost about twice the time: derived tables recompute once
+        // twice the members must cost about twice the processor time of this thread (a loaded
+        // machine stretches the wall clock, not the work): derived tables recompute once
         let _g = crate::perf::test_lock();
         let mut ms = vec![];
         for levels in [4usize, 8] {
@@ -447,15 +473,21 @@ mod tests {
             let mut ticks = vec![];
             crate::perf::enable(true);
             crate::perf::take();
-            let t = web_time::Instant::now();
-            let r = m.apply_envelope_with(&env(ops), &mut |d, t| ticks.push((d, t))).unwrap();
-            ms.push(t.elapsed().as_secs_f64());
+            let (r, cpu) = crate::perf::cpu_of(|| {
+                m.apply_envelope_with(&env(ops), &mut |d, t| ticks.push((d, t))).unwrap()
+            });
+            ms.push(cpu);
             let regens: u64 = crate::perf::take()
                 .iter()
                 .filter(|p| p.name == "regen.full" || p.name == "regen.partial")
                 .map(|p| p.calls)
                 .sum();
             crate::perf::enable(false);
+            // thread CPU time does not see geom's par_map workers (walls, slabs, views): no such
+            // element may be in this load, or a quadratic there would pass unseen
+            for t in ["wall", "opening", "slab", "roof", "room"] {
+                assert_eq!(count(&m, t), 0, "{t} rows reach worker threads the CPU clock cannot see");
+            }
             assert_eq!(r.created.len(), n);
             assert!(regens < (n / 10) as u64, "{regens} recomputes for {n} members");
             assert_eq!(ticks.last(), Some(&(n, n)));
@@ -464,6 +496,6 @@ mod tests {
             m.undo().unwrap();
             assert_eq!(count(&m, "brace") + count(&m, "beam"), 0, "one undo step");
         }
-        assert!(ms[1] <= 2.5 * ms[0], "2x members took {:.2} s vs {:.2} s", ms[1], ms[0]);
+        assert!(within_linear(&ms), "2x members took {:.0} vs {:.0} cpu units (limit 2.5x)", ms[1], ms[0]);
     }
 }
