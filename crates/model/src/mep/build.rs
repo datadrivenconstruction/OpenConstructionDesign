@@ -80,7 +80,7 @@ impl Model {
             for (name, kind) in &b.systems {
                 match have.iter().find(|s| &s.name == name) {
                     Some(s) if s.kind == *kind => sys.push(s.id),
-                    Some(_) => return invalid(format!("system {name} is of another kind")),
+                    Some(s) => return invalid(format!("system {name} is of another kind {:?} vs {:?}", s.kind, kind)),
                     None => {
                         let id = m.add_mep_system(name, *kind)?;
                         out.systems.push(id);

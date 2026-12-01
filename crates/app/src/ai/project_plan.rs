@@ -643,6 +643,7 @@ fn skip(cx: &mut CompileCx<'_>, table: &str, id: i64, why: &str) {
 
 fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(), PlanError> {
     let id = r.id;
+    eprintln!("TRACEDEL {} {} {}", r.table, id, std::backtrace::Backtrace::force_capture().to_string().lines().filter(|l| l.contains("project_plan::sync") || l.contains("project_plan::delete_gone")).take(2).collect::<Vec<_>>().join(" | "));
     let step = match r.table.as_str() {
         "wall" => ModelStep::Edits(vec![Edit::Delete { table: "wall", id }]),
         "opening" => ModelStep::Edits(vec![Edit::Delete {
