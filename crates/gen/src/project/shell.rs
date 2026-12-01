@@ -539,6 +539,10 @@ fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
             rows += 1;
             (raw, pn) = grid(&Rows::Spacing(Spacing::Equal(rows)))?;
         }
+        {
+            let (_, p0) = grid(&Rows::Spacing(Spacing::Width(sh.panel.1)))?;
+            eprintln!("PROBE shell {} first{first} rows{rows} gap {:.4} off {:.4} | first gap {:.4} off {:.4}", patch.name, pn.max_planarity(), pn.off_surface(s), p0.max_planarity(), p0.off_surface(s));
+        }
         r.raw_gap = r.raw_gap.max(raw);
         r.gap = r.gap.max(pn.max_planarity());
         r.off_surface = r.off_surface.max(pn.off_surface(s));
