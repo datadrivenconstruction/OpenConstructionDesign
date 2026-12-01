@@ -1655,6 +1655,24 @@ fn type_or_first(cx: &CompileCx<'_>, r: &Option<ElRef>, table: &str) -> Result<i
     }
 }
 
+/// The type of a roof that names none: the project's flat-roof build-up, else the first slab
+/// type.
+fn roof_type_or_default(cx: &CompileCx<'_>, r: &Option<ElRef>) -> Result<i64, PlanError> {
+    if r.is_some() {
+        return type_or_first(cx, r, "slab_type");
+    }
+    let flat = cx
+        .ed
+        .model
+        .sql()
+        .query_row("SELECT min(id) FROM slab_type WHERE name LIKE 'Gen Flat Roof%'", [], |x| x.get::<_, Option<i64>>(0))
+        .map_err(|e| PlanError(e.to_string()))?;
+    match flat {
+        Some(id) => Ok(id),
+        None => first_id(cx, "slab_type"),
+    }
+}
+
 /// The standard type of an element that names none, when the model has no type of its kind:
 /// the one the drawing tools make. Walls have none there either.
 fn standard_type(cx: &mut CompileCx<'_>, e: &NewElem, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
@@ -1947,7 +1965,7 @@ pub(super) fn resolve_group(
                 };
                 return add(NewResolved::Roof(RoofSpec {
                     level: *level,
-                    slab_type: type_or_first(cx, stype, "slab_type")?,
+                    slab_type: roof_type_or_default(cx, stype)?,
                     offset: *offset,
                     overhang: if matches!(kind, RoofKind::Footprint { .. }) { *overhang } else { 0.0 },
                     fascia: 0.0,
@@ -2992,6 +3010,26 @@ mod tests {
                 i.checked = on;
             }
         }
+    }
+
+    #[test]
+    fn a_roof_naming_no_type_takes_the_flat_roof_type() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (mut slots, sets) = (HashMap::new(), Sets::default());
+        let mut pick = |ed: &mut Editor| {
+            let cx = CompileCx { ed, slots: &mut slots, sets: &sets, gens: &[], rules: &[], declared: HashSet::new(), skips: vec![] };
+            roof_type_or_default(&cx, &None)
+        };
+        let add = |ed: &Editor, n: &str| {
+            ed.model.sql().execute("INSERT INTO slab_type(name) VALUES(?1)", [n]).unwrap();
+            ed.model.sql().last_insert_rowid()
+        };
+        let floor = add(&ed, "Gen Intermediate Slab 220");
+        let first = pick(&mut ed).unwrap();
+        assert!(first <= floor, "no flat roof type: the first slab type");
+        let _pitched = add(&ed, "Gen Pitched Roof 300");
+        let flat = add(&ed, "Gen Flat Roof RC MW 350");
+        assert_eq!(pick(&mut ed).unwrap(), flat, "the flat roof, not the first type");
     }
 
     #[test]
