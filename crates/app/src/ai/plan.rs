@@ -733,6 +733,8 @@ pub struct PlanState {
     pub retaken: HashMap<u32, (u64, ddc_model::Retaken)>,
     /// Elements gone from the copy with each item, cascades too.
     pub gone: HashMap<u32, HashSet<ElKey>>,
+    /// Elements each item wrote into the copy, also those its steps do not name.
+    pub born: HashMap<u32, HashSet<ElKey>>,
     pub variants: Vec<VariantInfo>,
     pub variant: u32,
     pub allow_large: bool,
@@ -928,6 +930,7 @@ pub struct CompileCx<'a> {
 pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanError> {
     let top = cx.ed.model.op_top()?;
     let saved = cx.slots.clone();
+    cx.ed.model.watch_births();
     // derived tables once per item, as the Apply recomputes them once (`exec::exec_all`)
     cx.ed.model.hold_derived();
     let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op)));
@@ -2338,6 +2341,7 @@ fn replay_with(
     st.skips.clear();
     st.retaken.clear();
     st.gone.clear();
+    st.born.clear();
     let mut done: HashSet<u32> = HashSet::new();
     let mut slots = std::mem::take(&mut st.slots);
     let units = ed.tool.units;
@@ -2404,6 +2408,7 @@ fn replay_with(
                 }
                 it.sets = Arc::new(own);
                 st.gone.insert(it.id, cx.ed.model.gone_since(head));
+                st.born.insert(it.id, cx.ed.model.born_since(head));
                 if it.conflict.is_some() {
                     // the copy has the item's rows: compiled steps go with them, never applied
                     // while the conflict holds the item
@@ -2595,7 +2600,9 @@ impl ItemTally {
             c.2 += usize::from(self.removed(k));
         }
         if !touched.all {
-            let earlier: HashSet<ElKey> = named_new(st);
+            // a row of the base among the born is in the diff when it goes, so it counts once
+            let mut earlier: HashSet<ElKey> = named_new(st);
+            earlier.extend(st.steps.iter().filter_map(|s| st.born.get(&s.0)).flatten().cloned());
             // an element of an earlier item this one deleted and made again
             let again = |k: &&ElKey| self.removed(k) && self.seen.get(*k) == Some(&1);
             c.2 += earlier.iter().filter(again).count();

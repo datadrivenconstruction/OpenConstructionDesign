@@ -135,3 +135,14 @@ fn a_cascade_is_in_the_receipt_of_the_agent() {
     s.end();
     assert_eq!(done["receipt"]["counts"]["deleted"], json!(2), "the receipt: {done}");
 }
+
+#[test]
+fn an_unnamed_element_of_an_earlier_item_is_in_the_answer() {
+    let (mut ed, wall) = model();
+    let copy = json!({"title": "Copy", "target": {"refs": [format!("wall:{wall}")]}, "offsets": [[0.0, 100.0]]});
+    // the copied wall takes the next id; its washbasin is in no step
+    let s = turn(&mut ed, &[("copy_elements", copy), delete(wall + 1)]);
+    assert_eq!(s.answers, [0, 2], "the answers");
+    assert!(s.audit.len() == 2 && s.audit[1].ends_with(" -2"), "the audit: {:?}", s.audit);
+    assert_eq!(s.receipt, 0, "setup: the base loses nothing");
+}

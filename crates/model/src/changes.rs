@@ -90,6 +90,8 @@ struct Lives {
     gone: HashMap<RowKey, u64>,
     /// Ids taken again: (number of the deletion, number of the insert), oldest first.
     retaken: HashMap<RowKey, Vec<(u64, u64)>>,
+    /// Inserted elements with the number of the commit, once [`crate::Model::watch_births`] asked.
+    births: Option<HashMap<RowKey, u64>>,
     pending: Vec<(RowKey, Life)>,
 }
 
@@ -119,11 +121,17 @@ impl Lives {
                     self.gone.insert(k, at);
                 }
                 Life::Born => {
+                    if let Some(b) = &mut self.births {
+                        b.insert(k.clone(), at);
+                    }
                     if let Some(g) = self.gone.remove(&k) {
                         self.retaken.entry(k).or_default().push((g, at));
                     }
                 }
                 Life::Unborn => {
+                    if let Some(b) = &mut self.births {
+                        b.remove(&k);
+                    }
                     if let Some((g, _)) = self.retaken.get_mut(&k).and_then(Vec::pop) {
                         self.gone.insert(k, g);
                     }
@@ -737,6 +745,25 @@ impl crate::Model {
         };
         let gone = t.lives.gone.iter().filter(|(_, at)| **at >= since);
         gone.map(|((tb, id), _)| (tb.to_string(), *id)).collect()
+    }
+
+    /// From now on inserted elements are kept for [`Self::born_since`].
+    pub fn watch_births(&self) {
+        if let Ok(mut t) = self.tracker.lock() {
+            t.lives.births.get_or_insert_with(HashMap::new);
+        }
+    }
+
+    /// Elements inserted after `since` and not deleted again, a row written over by REPLACE too;
+    /// needs [`Self::watch_births`] before.
+    pub fn born_since(&self, since: u64) -> HashSet<(String, i64)> {
+        let Ok(t) = self.tracker.lock() else {
+            return HashSet::new();
+        };
+        let born = t.lives.births.iter().flatten();
+        born.filter(|(k, at)| **at >= since && !t.lives.gone.contains_key(*k))
+            .map(|((tb, id), _)| (tb.to_string(), *id))
+            .collect()
     }
 
     /// Element ids that another element took after `since`: the row was deleted, then inserted
