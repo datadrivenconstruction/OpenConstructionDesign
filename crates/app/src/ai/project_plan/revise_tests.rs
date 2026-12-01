@@ -48,6 +48,7 @@ fn step(
         given: BTreeSet::new(),
         ports: BTreeMap::new(),
         storeys: BTreeMap::new(),
+        spare: vec![],
     };
     let skips: Vec<String> = compiling(ed, |cx| {
         f(cx, &mut sy).map_err(|e| e.0).unwrap();
