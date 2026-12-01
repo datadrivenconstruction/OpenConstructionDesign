@@ -456,6 +456,59 @@ fn refused_changed_nothing(c: &Case, ed: &Editor, src: &Path, before: (u64, u64)
     }
 }
 
+/// What a line of `validate_ifc.py` says, with no numbers in it. The line that names the file
+/// says nothing about the model; a row of the class table says which class there is, its column
+/// padding does not count.
+fn finding(line: &str, file: &str) -> Option<String> {
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if let Some(rest) = line.strip_prefix(&format!("{file}: ")) {
+        let p: Vec<&str> = rest.split(", ").collect();
+        if p.len() == 3
+            && !p[0].contains(' ')
+            && p[1].strip_suffix(" entities").is_some_and(number)
+            && matches!(p[2], "external ok" | "external skipped")
+        {
+            return None;
+        }
+    }
+    let w: Vec<&str> = line.split_whitespace().collect();
+    let header = w == ["class", "products", "shape", "valid", "by", "parts", "none"];
+    let row = w.len() == 6
+        && line.starts_with("IFC")
+        && w[0].bytes().all(|b| b.is_ascii_alphanumeric())
+        && w[1..].iter().all(|n| number(n));
+    if header || row {
+        return Some(format!("class {}", w[0]));
+    }
+    let text: String = line.chars().filter(|c| !c.is_ascii_digit() && *c != '#').collect();
+    (!text.trim().is_empty()).then_some(text)
+}
+
+#[test]
+fn only_the_line_that_names_the_file_is_no_finding() {
+    let f = r"C:/t/a-edited.ifc";
+    assert_eq!(finding(r"C:/t/a-edited.ifc: IFC2X3, 120 entities, external skipped", f), None);
+    // a class is told by its name alone: neither the counts nor the padding
+    let wall = finding("IFCWALL  3         3      3      0         0   ", f);
+    assert_eq!(wall, finding("IFCWALL       12  12  11  0  1", f));
+    assert!(wall.is_some());
+    assert_ne!(wall, finding("IFCBEAM  3         3      3      0         0   ", f));
+    assert!(finding("class    products  shape  valid  by parts  none", f).is_some());
+    for l in [
+        "  ERROR G001 #12 twice",
+        "  warn  P003 #4 loose",
+        "IFC VALIDATION FAIL",
+        "IFCWALL 3 lost",
+        "IFCWALL  3  3  x  0  0",
+        r"C:/t/other.ifc: IFC2X3, 120 entities, external skipped",
+        r"C:/t/a-edited.ifc: IFC2X3, 120 entities, external failed",
+        r"C:/t/a-edited.ifc: file is cut off",
+        "Traceback (most recent call last):",
+    ] {
+        assert!(finding(l, f).is_some(), "{l}");
+    }
+}
+
 fn python_problems(file: &Path) -> Option<HashSet<String>> {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/validate_ifc.py");
     if !script.exists() {
@@ -469,12 +522,7 @@ fn python_problems(file: &Path) -> Option<HashSet<String>> {
     let text = String::from_utf8_lossy(&o.stdout).to_string();
     Some(
         text.lines()
-            .map(|l| {
-                l.chars()
-                    .filter(|c| !c.is_ascii_digit() && *c != '#')
-                    .collect::<String>()
-            })
-            .filter(|l| !l.trim().is_empty())
+            .filter_map(|l| finding(l, &file.display().to_string()))
             .collect(),
     )
 }
