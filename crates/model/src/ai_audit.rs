@@ -12,6 +12,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 use web_time::{SystemTime, UNIX_EPOCH};
 
+use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::{Error, Model};
@@ -339,6 +340,26 @@ impl Model {
                 r.get(0)
             })
             .optional()?)
+    }
+
+    /// [`Self::set_ai_policy`] as one undo step. Undo puts back the stored value, or `before`
+    /// when none is stored: without a value of its own the project follows the person's last pick.
+    /// `false`: the value is stored already, nothing is written.
+    pub fn set_ai_policy_step(&mut self, k: &str, v: &str, before: &str) -> Result<bool, Error> {
+        if self.ai_policy(k)?.as_deref() == Some(v) {
+            return Ok(false);
+        }
+        let key = [Value::Text(k.to_string())];
+        self.op("ai_policy", |db| {
+            let inv = crate::ops::Inv::default()
+                .sql(
+                    "INSERT OR REPLACE INTO ai_policy(key, value) VALUES (?1, ?2)",
+                    vec![key[0].clone(), Value::Text(before.to_string())],
+                )
+                .restore_where(db, "ai_policy", "key=?1", &key)?;
+            db.execute("INSERT OR REPLACE INTO ai_policy(key, value) VALUES (?1, ?2)", [k, v])?;
+            Ok((true, 0, inv))
+        })
     }
 
     pub fn set_ai_policy(&self, k: &str, v: &str) -> Result<(), Error> {

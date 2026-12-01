@@ -339,6 +339,17 @@ pub fn reach_of(m: &Model) -> Reach {
     policy(m, MODE_KEY).and_then(|v| Reach::parse(&v)).unwrap_or_else(ddc_ai::limits::default_reach)
 }
 
+/// The person's pick of the mode, as one undo step (the limits commands and the mode chip).
+/// Their own default and connection are not part of the project and stay.
+pub fn pick_reach(ed: &mut crate::editor::Editor, r: Reach) -> Result<(), ddc_model::Error> {
+    let before = policy(&ed.model, MODE_KEY)
+        .and_then(|v| Reach::parse(&v))
+        .unwrap_or_else(ddc_ai::limits::default_reach);
+    ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m| {
+        m.set_ai_policy_step(MODE_KEY, r.key(), before.key()).map(|_| ())
+    })))
+}
+
 pub fn set_reach(m: &Model, r: Reach) -> Result<(), ddc_model::Error> {
     m.set_ai_policy(MODE_KEY, r.key())
 }
