@@ -13,6 +13,7 @@
 pub mod clash;
 pub mod duct_sizing;
 pub mod fittings;
+pub mod pipe_catalog;
 pub mod route3d;
 #[cfg(test)]
 mod tests;
