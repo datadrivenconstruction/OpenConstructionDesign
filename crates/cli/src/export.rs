@@ -29,6 +29,8 @@ pub enum Format {
     Step(Schema, Units),
     /// 3MF core: one object per element, colours, a watertight check.
     ThreeMf(Unit),
+    /// COBie handover workbook (xlsx): Facility, Floor, Space, Type, Component.
+    Cobie,
     /// Estimate workbook (xlsx): summary, quantities by material and storey, rows by layer.
     Estimate,
     /// One SVG per sheet: the first at the output path, the others beside it.
@@ -76,11 +78,12 @@ impl Format {
             "xlsx" => Ok(Self::Xlsx),
             "csv" => Ok(Self::Csv),
             "estimate" => Ok(Self::Estimate),
+            "cobie" => Ok(Self::Cobie),
             "svg" => Ok(Self::Svg),
             "pdf" => Ok(Self::Pdf),
             "glb" => Ok(Self::Glb),
             o => Err(format!(
-                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, csv, stl, obj, step, step242, 3mf, svg, pdf or glb{}",
+                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf or glb{}",
                 if cfg!(feature = "dxf-export") { " or dxf" } else { "" }
             )),
         }
@@ -91,6 +94,7 @@ impl Format {
             Self::Xlsx => "xlsx",
             Self::Csv => "csv",
             Self::Estimate => "estimate",
+            Self::Cobie => "cobie",
             Self::Stl(_) => "stl",
             Self::Obj(_) => "obj",
             #[cfg(feature = "dxf-export")]
@@ -190,6 +194,7 @@ pub fn write_from(
             }
             Format::Xlsx => ddc_io::xlsx::export_xlsx(m, &tmp).map(|_| vec![]),
             Format::Estimate => ddc_io::takeoff::write_estimate_xlsx(m, &tmp).map(|_| vec![]),
+            Format::Cobie => ddc_io::cobie::write_cobie_xlsx(m, &tmp).map(|_| vec![]),
             Format::Csv => std::fs::write(&tmp, csv_text(m)?)
                 .map(|_| vec![])
                 .map_err(|e| e.to_string()),
