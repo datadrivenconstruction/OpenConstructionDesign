@@ -1208,6 +1208,7 @@ pub(crate) fn furnish(
             if !got.0.is_empty() && !(rule.tags.is_empty() && rule.name_has.is_empty()) {
                 got = again(rule).unwrap_or(got);
             }
+            eprintln!("PROBE fit room{i} {:?} '{}' area{:.2} w{:.2} tags{:?} rule {} of {:?} unmet {:?}", f.kind, f.name, f.area, f.width, f.tags, rule.id, matching.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), got.0);
             let done = got.0.is_empty();
             if best.as_ref().is_none_or(|b| got.0.len() < b.0.len()) {
                 best = Some(got);
