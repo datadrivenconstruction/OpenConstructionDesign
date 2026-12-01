@@ -160,9 +160,13 @@ pub fn anchor(ui: &mut egui::Ui, pane: Pane) -> egui::Response {
 /// Landmark over an existing widget (the canvas): same id scheme, no extra strip.
 pub fn land_canvas(ctx: &egui::Context, resp: &egui::Response) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("ddc.pane.canvas"), resp.id));
-    // screen readers (and the layout probe) tell the drawing from the chrome around it
-    ctx.accesskit_node_builder(resp.id, |n| n.set_role(egui::accesskit::Role::Canvas));
+    canvas_role(ctx, resp);
     land(ctx, Pane::Canvas, resp);
+}
+
+/// Screen readers (and the layout probe) tell the drawing from the chrome around it.
+pub fn canvas_role(ctx: &egui::Context, resp: &egui::Response) {
+    ctx.accesskit_node_builder(resp.id, |n| n.set_role(egui::accesskit::Role::Canvas));
 }
 
 fn h_next(_: &mut super::EditorApp) {
