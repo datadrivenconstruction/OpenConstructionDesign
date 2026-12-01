@@ -983,13 +983,30 @@ fn claim(cx: &CompileCx<'_>, sy: &mut Sync, wants: &[Want]) -> Result<Vec<Option
     }
     sy.stored = Some(all);
     let of = same::pair(&old, &new);
-    let mut out = vec![];
-    for i in of {
-        let r = i.and_then(|i| sy.prev.recs.get(&rels[i]).cloned());
-        sy.paired.extend(i.map(|i| rels[i]));
-        out.push(r);
+    let mut at: Vec<Option<u32>> = of.into_iter().map(|i| i.map(|i| rels[i])).collect();
+    sy.paired.extend(at.iter().flatten().copied());
+    for ((w, n), to) in wants.iter().zip(&new).zip(&mut at) {
+        if to.is_none() && same_slot(sy, w, n, part) {
+            *to = Some(w.rel);
+            sy.paired.insert(w.rel);
+        }
     }
-    Ok(out)
+    Ok(at.into_iter().map(|rel| rel.and_then(|rel| sy.prev.recs.get(&rel).cloned())).collect())
+}
+
+/// Whether the stored element in the slot of a planned one nothing names is written over: one of
+/// the same type and level, so equal fixtures of a changed room keep their rows. One deleted by
+/// hand has no type left: its slot remembers it.
+fn same_slot(sy: &Sync, w: &Want, n: &same::One, part: bool) -> bool {
+    let Some(o) = sy.stored.as_ref().and_then(|all| all.get(&w.rel)) else {
+        return false;
+    };
+    let table = sy.prev.recs.get(&w.rel).is_some_and(|r| r.table == w.table);
+    // the plan names another element by the stored one's key
+    let named = o.key.is_some_and(|k| n.key != Some(k) && sy.keys.values().any(|x| *x == k));
+    let kind = |c: &str| c.split_once('|').map(|x| x.1.to_string());
+    let alike = o.class.is_empty() || kind(&o.class) == kind(&n.class);
+    table && pool(w.rel) == part && alike && !named && !same::differ(o.key, n.key) && !sy.paired.contains(&w.rel)
 }
 
 /// A unit of the plant, of the mechanical design or of the data centre is named by its family,
