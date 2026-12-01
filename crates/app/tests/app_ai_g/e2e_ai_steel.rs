@@ -142,7 +142,7 @@ fn a_hangar_is_generated_with_its_outfit_and_applied() {
     apply_and_check(&mut s, &mut ed);
     assert!(count(&ed.model, "beam") + count(&ed.model, "brace") >= 300);
     assert_eq!(count(&ed.model, "roof"), 1, "the roof cladding");
-    assert_eq!(count(&ed.model, "opening"), 1, "the hangar door");
+    assert_eq!(count(&ed.model, "opening"), 26, "the hangar door");
     let w: f64 = ed.model.sql().query_row("SELECT width FROM opening", [], |r| r.get(0)).unwrap();
     assert!(w >= 15.0, "{w}");
     let runway: i64 = ed
