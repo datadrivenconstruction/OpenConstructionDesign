@@ -208,6 +208,12 @@ impl Registry {
             .collect();
         Ok(Self { cmds, by_id })
     }
+    /// The registry without the commands `ids`: they leave the ribbon, rail and palette.
+    pub fn without(mut self, ids: &[&str]) -> Self {
+        self.cmds.retain(|c| !ids.contains(&c.id.as_str()));
+        self.by_id = self.cmds.iter().enumerate().rev().map(|(i, c)| (c.id.clone(), i)).collect();
+        self
+    }
     pub fn builtin() -> Self {
         let mut srcs = vec![COMMANDS_JSON];
         srcs.extend(COMMAND_FRAGMENTS.iter().map(|f| f.1));

@@ -12,7 +12,9 @@ use crate::convo::{Mode, ToolOutcome};
 use crate::provider::ToolSchema;
 use crate::registry::ensure_coded;
 use serde_json::{json, Value as J};
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 pub const LOAD_TOOLS: &str = "load_tools";
@@ -83,8 +85,71 @@ fn data() -> &'static Data {
     })
 }
 
+/// The tools that run the project generator. Off by default (setting `ai.generator_tools`):
+/// the chat neither offers nor runs them, the code stays.
+pub const GENERATOR_TOOLS: [&str; 21] = [
+    "generate_project", "revise_project", "list_generators", "describe_generator", "run_generator",
+    "generate_options", "list_options", "discard_option", "deliver_project", "generate_block",
+    "plan_station", "design_plant", "list_rules", "get_rule", "set_rule", "lock", "unlock", "explain",
+    "conflicts", "compare_variants", "regenerate",
+];
+
+static GENERATOR_ON: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    static GENERATOR_LOCAL: Cell<Option<bool>> = const { Cell::new(None) };
+}
+
+/// Whether the chat offers the generator tools: this thread's override, else the process setting.
+pub fn generator_tools() -> bool {
+    GENERATOR_LOCAL.with(Cell::get).unwrap_or_else(|| GENERATOR_ON.load(Ordering::Relaxed))
+}
+
+/// The process-wide setting `ai.generator_tools`.
+pub fn set_generator_tools(on: bool) {
+    GENERATOR_ON.store(on, Ordering::Relaxed);
+}
+
+/// Overrides the setting on this thread until dropped (tests, one-off runs).
+pub struct GeneratorToolsScope(Option<bool>);
+
+pub fn generator_tools_scope(on: bool) -> GeneratorToolsScope {
+    GeneratorToolsScope(GENERATOR_LOCAL.with(|c| c.replace(Some(on))))
+}
+
+impl Drop for GeneratorToolsScope {
+    fn drop(&mut self) {
+        GENERATOR_LOCAL.with(|c| c.set(self.0));
+    }
+}
+
+/// A tool the chat may offer and run under the current setting.
+pub fn tool_on(name: &str) -> bool {
+    generator_tools() || !GENERATOR_TOOLS.contains(&name)
+}
+
+/// Every group, whatever the setting.
 pub fn groups() -> &'static [Group] {
     &data().groups
+}
+
+/// The groups the chat offers: those with a tool left under the current setting.
+pub fn active_groups() -> Vec<&'static Group> {
+    groups().iter().filter(|g| g.tools.iter().any(|t| tool_on(t))).collect()
+}
+
+/// The system prompt: `{gen}` lines only with the generator tools, `{nogen}` lines only without.
+pub fn system_text(raw: &str, on: bool) -> String {
+    let (keep, drop) = if on { ("{gen}", "{nogen}") } else { ("{nogen}", "{gen}") };
+    let mut out = String::with_capacity(raw.len());
+    for l in raw.lines() {
+        if l.starts_with(drop) {
+            continue;
+        }
+        out.push_str(l.strip_prefix(keep).unwrap_or(l));
+        out.push('\n');
+    }
+    out
 }
 
 pub fn core() -> &'static [String] {
@@ -120,9 +185,10 @@ fn at_word_start(text: &str, word: &str) -> bool {
 pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
     let t = text.to_lowercase();
     let mut out = BTreeSet::new();
+    let active = active_groups();
     for i in &data().intents {
         if i.words.iter().any(|w| at_word_start(&t, w)) {
-            out.extend(i.groups.iter().map(String::as_str));
+            out.extend(i.groups.iter().map(String::as_str).filter(|g| active.iter().any(|a| a.name == *g)));
         }
     }
     out
@@ -196,8 +262,8 @@ pub fn wire(s: &ToolSpec) -> ToolSchema {
 }
 
 fn load_tools_schema() -> ToolSchema {
-    let names: Vec<&str> = groups().iter().map(|g| g.name.as_str()).collect();
-    let about: Vec<String> = groups()
+    let names: Vec<&str> = active_groups().iter().map(|g| g.name.as_str()).collect();
+    let about: Vec<String> = active_groups()
         .iter()
         .map(|g| format!("{} ({})", g.name, g.about))
         .collect();
@@ -260,8 +326,13 @@ pub fn topics() -> &'static [Topic] {
     })
 }
 
+/// Generator and typology topics belong to the generator tools.
+fn shown(t: &&Topic) -> bool {
+    generator_tools() || !matches!(t.kind, "generator" | "typology")
+}
+
 fn names_of(kind: &str) -> String {
-    let v: Vec<&str> = topics().iter().filter(|t| t.kind == kind).map(|t| t.name.as_str()).collect();
+    let v: Vec<&str> = topics().iter().filter(shown).filter(|t| t.kind == kind).map(|t| t.name.as_str()).collect();
     v.join(", ")
 }
 
@@ -269,11 +340,11 @@ fn help_schema() -> ToolSchema {
     ToolSchema {
         name: HELP.to_string(),
         description: format!(
-            "Full description and input of any tool, or how to build something. Topics (ask in any language, the names are English): notes: {}; worked scripts for run_script: {}; script blocks: {}; generators: {}. A topic \"all\" lists them with summaries.",
+            "Full description and input of any tool, or how to build something. Topics (ask in any language, the names are English): notes: {}; worked scripts for run_script: {}; script blocks: {}{}. A topic \"all\" lists them with summaries.",
             names_of("note"),
             names_of("recipe"),
             names_of("block"),
-            names_of("generator"),
+            if generator_tools() { format!("; generators: {}", names_of("generator")) } else { String::new() },
         ),
         input_schema: json!({
             "type": "object",
@@ -295,6 +366,7 @@ fn normal(topic: &str) -> String {
 fn index_text() -> String {
     topics()
         .iter()
+        .filter(shown)
         .map(|t| format!("{} [{}]: {}", t.name, t.kind, t.summary))
         .collect::<Vec<_>>()
         .join("\n")
@@ -310,6 +382,7 @@ fn close_to(topic: &str) -> Vec<&'static Topic> {
         .collect();
     topics()
         .iter()
+        .filter(shown)
         .filter(|t| {
             let hay = format!("{} {}", t.name, t.summary).to_lowercase();
             words.iter().any(|w| hay.contains(w.as_str()))
@@ -329,7 +402,7 @@ fn topic_answer(t: &str) -> Option<ToolOutcome> {
         });
         return Some(ToolOutcome::ok(out.to_string()));
     }
-    if let Some(g) = ddc_gen::registry().iter().find(|g| g.id() == t) {
+    if let Some(g) = ddc_gen::registry().iter().find(|g| generator_tools() && g.id() == t) {
         let params: Vec<J> = g
             .params()
             .iter()
@@ -351,7 +424,7 @@ fn topic_answer(t: &str) -> Option<ToolOutcome> {
                          "note": "a block is called inside run_script as name{options}; script_recipes lists them all"});
         return Some(ToolOutcome::ok(out.to_string()));
     }
-    if ddc_gen::project::Typology::NAMES.contains(&t) {
+    if generator_tools() && ddc_gen::project::Typology::NAMES.contains(&t) {
         let out = json!({"typology": t, "kind": "typology",
                          "next": "generate_project with spec.typology; norms_programme gives its room programme"});
         return Some(ToolOutcome::ok(out.to_string()));
@@ -362,7 +435,7 @@ fn topic_answer(t: &str) -> Option<ToolOutcome> {
 /// The tools of a chat request: the core and the two meta tools first, then each loaded group
 /// in file order. A group loaded mid-chat only appends, so the cached core prefix still holds.
 pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<ToolSchema> {
-    let ok = |s: &&ToolSpec| catalog::allowed(s, mode, images);
+    let ok = |s: &&ToolSpec| catalog::allowed(s, mode, images) && tool_on(s.name);
     let mut out: Vec<ToolSchema> = catalog::catalog()
         .iter()
         .filter(ok)
@@ -371,7 +444,7 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
         .collect();
     out.push(load_tools_schema());
     out.push(help_schema());
-    for g in groups().iter().filter(|g| loaded.contains(&g.name)) {
+    for g in active_groups().into_iter().filter(|g| loaded.contains(&g.name)) {
         let of_g = |s: &&ToolSpec| g.tools.iter().any(|t| t == s.name);
         out.extend(catalog::catalog().iter().filter(ok).filter(of_g).map(wire));
     }
@@ -398,19 +471,20 @@ pub fn meta_call(
         return err("the arguments are not valid JSON");
     };
     if name == LOAD_TOOLS {
-        let known: Vec<&str> = groups().iter().map(|g| g.name.as_str()).collect();
+        let active = active_groups();
+        let known: Vec<&str> = active.iter().map(|g| g.name.as_str()).collect();
         let Some(list) = a["groups"].as_array() else {
             return err(format!("groups: expected a list of {}", known.join(", ")));
         };
         let (mut added, mut tools) = (Vec::new(), Vec::new());
         for g in list {
-            let Some(grp) = g.as_str().and_then(|n| groups().iter().find(|x| x.name == n)) else {
+            let Some(grp) = g.as_str().and_then(|n| active.iter().copied().find(|x| x.name == n)) else {
                 return err(format!("unknown group {g}; known: {}", known.join(", ")));
             };
             if loaded.insert(grp.name.clone()) {
                 added.push(grp.name.as_str());
             }
-            let usable = |t: &&String| catalog::find(t).is_some_and(|s| catalog::allowed(s, mode, images));
+            let usable = |t: &&String| catalog::find(t).is_some_and(|s| catalog::allowed(s, mode, images) && tool_on(s.name));
             tools.extend(grp.tools.iter().filter(usable).map(String::as_str));
         }
         let out = json!({"loaded": added, "tools": tools, "note": "callable from the next step"});
@@ -535,6 +609,7 @@ mod tests {
 
     #[test]
     fn h08_metro_station_brief_finds_its_recipe() {
+        let _on = generator_tools_scope(true);
         routes(
             [
                 "Underground metro station 18 m below ground",
@@ -644,6 +719,7 @@ mod tests {
 
     #[test]
     fn the_chat_sends_far_less_than_the_catalog_and_keeps_the_core() {
+        let _on = generator_tools_scope(true);
         let full = catalog::schemas(Mode::Propose, true);
         let before = tokens_est(&full);
         let core = chat_schemas(Mode::Propose, true, &BTreeSet::new());
@@ -813,6 +889,7 @@ mod tests {
 
     #[test]
     fn subjects_load_their_groups_at_word_starts() {
+        let _on = generator_tools_scope(true);
         let g = intent_groups("Route the supply DUCT to every fan coil");
         assert!(g.contains("mep"), "{g:?}");
         assert!(intent_groups("Remove the old note").is_empty());
@@ -941,6 +1018,7 @@ mod tests {
 
     #[test]
     fn help_finds_every_script_recipe_block_and_generator_in_any_wording() {
+        let _on = generator_tools_scope(true);
         let mut loaded = BTreeSet::new();
         let mut ask = |t: &str| meta_call(HELP, Some(&json!({"topic": t})), Mode::Propose, true, &mut loaded);
         for (topic, kind) in [("long_span_roof", "truss_hall"), ("arch_span", "arch_bridge"), ("cantilever_ring", "cantilever_ring")] {
@@ -981,6 +1059,7 @@ mod tests {
 
     #[test]
     fn the_help_tool_names_what_the_script_crate_and_the_registry_hold() {
+        let _on = generator_tools_scope(true);
         let d = help_schema().description;
         for (name, _) in ddc_script::recipes::RECIPES {
             assert!(d.contains(name), "{name} missing from the help description");
@@ -991,5 +1070,27 @@ mod tests {
         for b in ["tower", "space_frame", "bridge", "arch"] {
             assert!(d.contains(b), "{b}");
         }
+    }
+
+    #[test]
+    fn the_default_catalog_has_no_generator_tool_and_no_word_of_it() {
+        assert!(!generator_tools());
+        let all: BTreeSet<String> = active_groups().iter().map(|g| g.name.clone()).collect();
+        let sent = chat_schemas(Mode::Propose, true, &all);
+        for t in &sent {
+            assert!(!GENERATOR_TOOLS.contains(&t.name.as_str()), "{}", t.name);
+        }
+        for g in ["block", "station", "plant", "delivery", "gen"] {
+            assert!(active_groups().iter().all(|x| x.name != g), "{g}");
+            assert!(!intent_groups("lock the grid rule and explain, deliver ifc").contains(g), "{g}");
+        }
+        let load = meta_call(LOAD_TOOLS, Some(&json!({"groups": ["gen"]})), Mode::Propose, true, &mut BTreeSet::new());
+        assert!(load.is_error);
+        let sys = system_text(include_str!("../data/system.md"), false);
+        assert!(!sys.contains("generator") && !sys.contains("generate_project") && !sys.contains("{gen}"));
+        let on = system_text(include_str!("../data/system.md"), true);
+        assert!(on.contains("## Building briefs") && !on.contains("{nogen}"));
+        let _on = generator_tools_scope(true);
+        assert!(chat_schemas(Mode::Propose, true, &BTreeSet::new()).iter().any(|t| t.name == "generate_project"));
     }
 }

@@ -111,6 +111,7 @@ fn project(input: serde_json::Value) -> Editor {
 
 #[test]
 fn a_generated_house_has_its_walls_trimmed_under_every_roof_preset() {
+    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     for kind in ["pitched", "hip", "gable", "shed", "barrel"] {
         let ed = project(json!({"typology": "house", "floors": 2, "lang": "en", "roof": {"kind": kind}}));
         let ids: Vec<i64> = ed
