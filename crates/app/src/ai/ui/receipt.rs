@@ -234,12 +234,22 @@ pub fn undo(app: &mut EditorApp, log: &mut [Entry], op_seq: i64) -> bool {
 /// Rolls the model back to just before the receipt's apply: takes back the later steps on the
 /// undo stack and then the apply itself. All or nothing: when the walk meets a step that owns no
 /// journal row, or the apply is not on the stack any more, the steps already taken come back.
-/// Returns how many undo steps it took (Ctrl+Y brings each back).
-pub fn rollback(app: &mut EditorApp, log: &mut [Entry], op_seq: i64) -> Option<usize> {
-    let stamp = log.iter().rev().find_map(|e| match e {
+/// Returns how many undo steps it took (Ctrl+Y brings each back). An element pinned after the
+/// apply refuses the whole walk: `Err` names it, the person unpins it first.
+pub fn rollback_or_pins(
+    app: &mut EditorApp,
+    log: &mut [Entry],
+    op_seq: i64,
+) -> Result<Option<usize>, Vec<ElKey>> {
+    let pins = |app: &EditorApp| app.ed.model.pinned().unwrap_or_default();
+    let now = pins(app);
+    let Some(stamp) = log.iter().rev().find_map(|e| match e {
         Entry::Applied(r) if r.op_seq == op_seq && !r.undone && r.stamp != 0 => Some(r.stamp),
         _ => None,
-    })?;
+    }) else {
+        return Ok(None);
+    };
+    let mut lost: Vec<ElKey> = vec![];
     let mut taken = 0;
     let depth = app.ed.undo_len();
     let reached = loop {
@@ -249,6 +259,13 @@ pub fn rollback(app: &mut EditorApp, log: &mut [Entry], op_seq: i64) -> Option<u
             break false;
         }
         let hit = top == (op_seq, stamp);
+        if hit {
+            let then = pins(app);
+            lost = now.iter().filter(|p| !then.contains(p)).cloned().collect();
+            if !lost.is_empty() {
+                break false;
+            }
+        }
         app.ed.undo();
         taken += 1;
         if hit {
@@ -259,7 +276,7 @@ pub fn rollback(app: &mut EditorApp, log: &mut [Entry], op_seq: i64) -> Option<u
         for _ in 0..taken {
             app.ed.redo();
         }
-        return None;
+        return if lost.is_empty() { Ok(None) } else { Err(lost) };
     }
     for e in log.iter_mut() {
         if let Entry::Applied(r) = e {
@@ -268,7 +285,7 @@ pub fn rollback(app: &mut EditorApp, log: &mut [Entry], op_seq: i64) -> Option<u
             }
         }
     }
-    Some(taken)
+    Ok(Some(taken))
 }
 
 /// The card: quiet, one title line, categories, a collapsed element list, two small actions.
@@ -405,6 +422,10 @@ mod tests {
             label: String::new(),
             cells: Vec::new(),
         }
+    }
+
+    fn rollback(app: &mut EditorApp, log: &mut [Entry], op_seq: i64) -> Option<usize> {
+        rollback_or_pins(app, log, op_seq).unwrap()
     }
 
     fn app() -> EditorApp {
@@ -653,6 +674,36 @@ mod tests {
         assert_eq!(a.ed.model.last_op_seq().unwrap(), Some(before), "the model as before the apply");
         assert!(matches!(&log[0], Entry::Applied(r) if r.undone));
         assert_eq!(a.ed.redo_len(), 3, "Ctrl+Y brings each step back");
+    }
+
+    #[test]
+    fn rollback_keeps_a_pin_set_after_the_apply_and_names_it() {
+        let mut a = app();
+        let seq = edit(&mut a, "applied");
+        let lv: i64 = a.ed.model.sql().query_row("SELECT max(id) FROM level", [], |r| r.get(0)).unwrap();
+        let mut log = vec![Entry::Applied(receipt_of(&a, seq))];
+        edit(&mut a, "later");
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.pin(&[("level", lv)]).map(|_| ())))).unwrap();
+        let pin = ("level".to_string(), lv);
+        let (top, steps) = (a.ed.model.last_op_seq().unwrap(), a.ed.undo_len());
+        assert_eq!(rollback_or_pins(&mut a, &mut log, seq), Err(vec![pin.clone()]));
+        assert_eq!(a.ed.model.pinned().unwrap(), vec![pin]);
+        assert_eq!((a.ed.model.last_op_seq().unwrap(), a.ed.undo_len()), (top, steps));
+        assert!(matches!(&log[0], Entry::Applied(r) if !r.undone));
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.unpin(&[("level", lv)]).map(|_| ())))).unwrap();
+        assert_eq!(rollback(&mut a, &mut log, seq), Some(4));
+    }
+
+    #[test]
+    fn rollback_keeps_a_pin_set_before_the_apply() {
+        let mut a = app();
+        edit(&mut a, "before");
+        let lv: i64 = a.ed.model.sql().query_row("SELECT max(id) FROM level", [], |r| r.get(0)).unwrap();
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.pin(&[("level", lv)]).map(|_| ())))).unwrap();
+        let seq = edit(&mut a, "applied");
+        let mut log = vec![Entry::Applied(receipt_of(&a, seq))];
+        assert_eq!(rollback(&mut a, &mut log, seq), Some(1));
+        assert!(a.ed.model.is_pinned("level", lv).unwrap());
     }
 
     #[test]

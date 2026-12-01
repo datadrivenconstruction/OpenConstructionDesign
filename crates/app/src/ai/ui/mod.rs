@@ -1434,13 +1434,20 @@ impl PanelUi {
                 }
             }
             Action::RollbackApplied(seq) => {
-                let (level, text) = match receipt::rollback(app, &mut self.log, seq) {
-                    Some(n) => {
+                let (level, text) = match receipt::rollback_or_pins(app, &mut self.log, seq) {
+                    Ok(Some(n)) => {
                         audit(app, "rollback", "receipt");
                         self.chat_dirty = true;
                         (Level::Info, crate::tr("ai.receipt.toast_rolled", &[("n", &n.to_string())]))
                     }
-                    None => (Level::Warning, crate::tr("ai.receipt.rollback_failed", &[])),
+                    Ok(None) => (Level::Warning, crate::tr("ai.receipt.rollback_failed", &[])),
+                    Err(pins) => {
+                        let name = |(t, id): &ElKey| {
+                            format!("{} #{id}", ctx_chips::cat_name(&app.sh.cat, t))
+                        };
+                        let names: Vec<String> = pins.iter().map(name).collect();
+                        (Level::Warning, format!("{} ({})", crate::tr("clip.pinned", &[]), names.join(", ")))
+                    }
                 };
                 app.sh.toasts.push(level, text, None);
             }
