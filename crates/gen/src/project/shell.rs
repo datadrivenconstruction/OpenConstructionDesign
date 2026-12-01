@@ -522,8 +522,8 @@ fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
     let roof = build(&sh.roof)?;
     let n = f.ring.pts.len();
     for (patch, s) in sh.skin.iter().zip(&skin) {
-        let grid = |rows: &Rows| -> Result<(f64, Panels), GenError> {
-            let mut pn = panelize(s, Spacing::Width(sh.panel.0), rows, Pattern::Quad, limits)
+        let grid = |cols: Spacing, rows: &Rows| -> Result<(f64, Panels), GenError> {
+            let mut pn = panelize(s, cols, rows, Pattern::Quad, limits)
                 .map_err(|e| infeasible(format!("shell {}: panels: {e}", patch.name)))?;
             let raw = pn.max_planarity();
             if sh.planarize > 0 {
@@ -532,14 +532,15 @@ fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
             }
             Ok((raw, pn))
         };
-        let (mut raw, mut pn) = grid(&Rows::Spacing(Spacing::Width(sh.panel.1)))?;
+        let (mut raw, mut pn) = grid(Spacing::Width(sh.panel.0), &Rows::Spacing(Spacing::Width(sh.panel.1)))?;
         // a patch whose glass would not cold-bend, or whose corners leave the surface,
-        // takes shorter rows, up to twice as many
-        let first = pn.rows;
+        // takes smaller panels of the same proportion, down to half the size
+        let (cols, first) = (pn.cols, pn.rows);
         let mut rows = first;
         while (pn.max_planarity() > sh.cold || pn.off_surface(s) > off) && rows < 2 * first {
             rows += 1;
-            (raw, pn) = grid(&Rows::Spacing(Spacing::Equal(rows)))?;
+            let c = (cols * rows).div_ceil(first);
+            (raw, pn) = grid(Spacing::Equal(c), &Rows::Spacing(Spacing::Equal(rows)))?;
         }
         r.raw_gap = r.raw_gap.max(raw);
         r.gap = r.gap.max(pn.max_planarity());
