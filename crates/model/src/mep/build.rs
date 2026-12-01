@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! A whole planned network written as one journal entry: systems (reused by name), wall sleeves
-//! and slab holes for the crossings, runs, connector links and circuits. The networks it touched
-//! must still build at the end, or everything is rolled back. The planner (`autoroute`) yields a
+//! and slab holes for the crossings, runs new or standing, connector links and circuits. The
+//! networks it touched must still build at the end, or everything is rolled back. The planner (`autoroute`) yields a
 //! `MepBuild`; the AI applies it on the draft and replays it on Apply.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use ddc_geom::mep::SystemKind;
 
 use super::circuit::{insert_circuit, CircuitSpec};
 use super::manual::link_port;
-use super::{check_spec, invalid, write_run, RunSpec};
+use super::{check_spec, invalid, p3, read_run, write_run, RunSpec};
 use crate::ops::Inv;
 use crate::{Error, Model, OpeningSpec};
 
@@ -26,6 +28,9 @@ pub struct MepBuild {
     pub systems: Vec<(String, SystemKind)>,
     /// Runs; their `system` field is replaced by the reference.
     pub runs: Vec<(SysRef, RunSpec)>,
+    /// Runs that stand already, by place in `runs`: the row is written over, its id and all that
+    /// hangs on it stay. The others are new.
+    pub standing: BTreeMap<usize, i64>,
     /// Component connectors joined to a system: (component, connector, system).
     pub links: Vec<(i64, String, SysRef)>,
     /// Voids cut in walls where runs cross them.
@@ -36,13 +41,15 @@ pub struct MepBuild {
     pub circuits: Vec<(Option<SysRef>, CircuitSpec)>,
 }
 
-/// What a build made, by table, in order: systems, openings, runs, circuits.
+/// What a build made, by table, in order: systems, openings, runs, circuits. A standing run
+/// written over is in `changed` alone: nothing was made there.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Built {
     pub systems: Vec<i64>,
     pub openings: Vec<i64>,
     pub runs: Vec<i64>,
     pub circuits: Vec<i64>,
+    pub changed: Vec<i64>,
 }
 
 impl Built {
@@ -73,6 +80,12 @@ impl Model {
         if b.runs.iter().any(|(r, _)| matches!(r, SysRef::New(i) if *i >= b.systems.len())) {
             return invalid("mep build: system reference out of range");
         }
+        let mut ids = BTreeSet::new();
+        for (i, id) in &b.standing {
+            if *i >= b.runs.len() || !ids.insert(*id) {
+                return invalid(format!("mep build: run {id} is out of range or written twice"));
+            }
+        }
         self.mep_group("mep_build", |m| {
             let mut out = Built::default();
             let have = m.mep_systems()?;
@@ -98,9 +111,15 @@ impl Model {
             for (slab, ring) in &b.holes {
                 m.add_slab_opening(*slab, ring)?;
             }
+            // what the standing runs are now: a system they leave is checked like one they join
+            let mut old = BTreeMap::new();
+            for id in b.standing.values() {
+                old.insert(*id, read_run(&m.db, *id)?);
+            }
             let was: Vec<(i64, bool)> = {
                 let mut t: Vec<i64> = b.runs.iter().map(|(r, _)| id_of(*r)).collect();
                 t.extend(b.links.iter().map(|l| id_of(l.2)));
+                t.extend(old.values().map(|r| r.system));
                 t.sort_unstable();
                 t.dedup();
                 // the connections are read once for all the systems, not once per system
@@ -128,8 +147,15 @@ impl Model {
                     s
                 })
                 .collect();
-            for s in &specs {
+            for (i, s) in specs.iter().enumerate() {
                 check_spec(&m.db, s)?;
+                // the pin triggers hold the place alone; a planned network changes no field of
+                // a pinned run
+                let Some(id) = b.standing.get(&i) else { continue };
+                let stored = RunSpec { points: s.pts().into_iter().map(p3).collect(), ..s.clone() };
+                if old[id] != stored && crate::groups::is_pinned_in(&m.db, "mep_run", *id)? {
+                    return invalid(format!("element is pinned: mep_run {id}"));
+                }
             }
             let links: Vec<(i64, String, i64)> = b
                 .links
@@ -144,10 +170,16 @@ impl Model {
                     ..c.clone()
                 })
                 .collect();
-            let (runs, cids) = m.op("mep_build_runs", |db| {
+            let (runs, changed, cids) = m.op("mep_build_runs", |db| {
                 let mut inv = Inv::default();
-                let mut runs = vec![];
-                for s in &specs {
+                let (mut runs, mut changed) = (vec![], vec![]);
+                for (i, s) in specs.iter().enumerate() {
+                    if let Some(id) = b.standing.get(&i) {
+                        inv = inv.restore(db, "mep_run", "id", *id)?;
+                        write_run(db, s, Some(*id))?;
+                        changed.push(*id);
+                        continue;
+                    }
                     let id = write_run(db, s, None)?;
                     inv = inv.then(Inv::default().delete("mep_run", "id", id));
                     runs.push(id);
@@ -161,10 +193,11 @@ impl Model {
                     inv = i.then(inv);
                     cids.push(id);
                 }
-                let head = runs.first().copied().unwrap_or(0);
-                Ok(((runs, cids), head, inv))
+                let head = runs.first().or(changed.first()).copied().unwrap_or(0);
+                Ok(((runs, changed, cids), head, inv))
             })?;
             out.runs = runs;
+            out.changed = changed;
             out.circuits = cids;
             if was.iter().any(|w| w.1) {
                 let ports = m.component_ports(None)?;

@@ -26,3 +26,142 @@ fn a_planned_leg_too_short_for_its_elbow_gives_its_corner_to_the_next() {
         assert!(run.points.len() < pts.len(), "{kind:?}: {:?}", run.points);
     }
 }
+
+type P3 = (f64, f64, f64);
+
+fn round(level: i64, d: f64, pts: &[P3]) -> RunSpec {
+    RunSpec::new(0, level, Section::new(Domain::Duct, Shape::Round { d }), pts.to_vec())
+}
+
+/// Two ducts end to end in "Supply".
+fn two_ducts() -> (Model, i64, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let b = MepBuild {
+        systems: vec![("Supply".into(), SystemKind::SupplyAir)],
+        runs: vec![
+            (SysRef::New(0), round(l, 0.2, &[(0.0, 0.0, 2.5), (5.0, 0.0, 2.5)])),
+            (SysRef::New(0), round(l, 0.2, &[(5.0, 0.0, 2.5), (9.0, 0.0, 2.5)])),
+        ],
+        ..MepBuild::default()
+    };
+    let ids = m.mep_build(&b).unwrap().runs;
+    (m, l, ids)
+}
+
+/// Both ducts moved, wider, into another system, with a new one after them.
+fn revised(l: i64, ids: &[i64]) -> MepBuild {
+    MepBuild {
+        systems: vec![("Extract".into(), SystemKind::ExhaustAir)],
+        runs: vec![
+            (SysRef::New(0), round(l, 0.25, &[(0.0, 1.0, 2.5), (5.0, 1.0, 2.5)])),
+            (SysRef::New(0), round(l, 0.25, &[(9.0, 1.0, 2.5), (13.0, 1.0, 2.5)])),
+            (SysRef::New(0), round(l, 0.25, &[(5.0, 1.0, 2.5), (9.0, 1.0, 2.5)])),
+        ],
+        standing: [(0, ids[0]), (2, ids[1])].into(),
+        ..MepBuild::default()
+    }
+}
+
+/// Notes on their own run, and parameter locks.
+fn hung(m: &Model) -> (i64, i64) {
+    let n = |sql: &str| m.sql().query_row(sql, [], |r| r.get(0)).unwrap();
+    let own = "SELECT count(*) FROM prop WHERE kind='mep_run' AND key='Note' AND value='n'||ref";
+    (n(own), n("SELECT count(*) FROM param_lock WHERE tbl='mep_run'"))
+}
+
+fn all(m: &Model) -> Vec<(i64, RunSpec)> {
+    m.mep_runs(None).unwrap().into_iter().map(|i| (i, m.mep_run(i).unwrap())).collect()
+}
+
+#[test]
+fn a_build_writes_standing_runs_in_place_with_new_ones_as_one_step() {
+    let (mut m, l, ids) = two_ducts();
+    let before = all(&m);
+    for id in &ids {
+        m.set_prop("mep_run", *id, "Note", Some((rusqlite::types::Value::Text(format!("n{id}")), ""))).unwrap();
+        m.set_param_lock(&[("mep_run", *id, "Note")]).unwrap();
+    }
+    let built = m.mep_build(&revised(l, &ids)).unwrap();
+    assert_eq!(built.changed, ids);
+    assert_eq!(built.runs.len(), 1);
+    assert!(built.keys().iter().all(|k| k.0 != "mep_run" || !ids.contains(&k.1)), "nothing was made there");
+    let now = m.mep_run(ids[0]).unwrap();
+    assert_eq!(now.system, built.systems[0]);
+    assert_eq!(now.points, vec![(0.0, 1.0, 2.5), (5.0, 1.0, 2.5)]);
+    assert_eq!(now.section.shape, Shape::Round { d: 0.25 });
+    assert_eq!(hung(&m), (2, 2));
+    m.undo().unwrap();
+    assert_eq!(all(&m), before);
+    assert_eq!(hung(&m), (2, 2));
+}
+
+#[test]
+fn a_build_of_standing_runs_alone_is_written() {
+    let (mut m, l, ids) = two_ducts();
+    let mut b = revised(l, &ids);
+    b.runs.truncate(1);
+    b.standing = [(0, ids[0])].into();
+    let built = m.mep_build(&b).unwrap();
+    assert!(built.runs.is_empty());
+    assert_eq!(m.mep_run(ids[0]).unwrap().points[0], (0.0, 1.0, 2.5));
+}
+
+/// Place, section and system each on their own; the same run planned again is no change.
+#[test]
+fn a_build_that_would_change_a_pinned_run_is_refused_whole() {
+    let (mut m, l, ids) = two_ducts();
+    m.pin(&[("mep_run", ids[0])]).unwrap();
+    let before = all(&m);
+    let was = before[0].1.clone();
+    let own = [(0.0, 0.0, 2.5), (5.0, 0.0, 2.5)];
+    let tries = [
+        ("Supply", SystemKind::SupplyAir, round(l, 0.2, &[(0.0, 0.5, 2.5), (5.0, 0.5, 2.5)])),
+        ("Supply", SystemKind::SupplyAir, round(l, 0.25, &own)),
+        ("Extract", SystemKind::ExhaustAir, round(l, 0.2, &own)),
+    ];
+    for (name, kind, spec) in tries {
+        let b = MepBuild {
+            systems: vec![(name.into(), kind)],
+            // the second run would move too: it stays with the pinned one
+            runs: vec![
+                (SysRef::New(0), round(l, 0.2, &[(5.0, 3.0, 2.5), (9.0, 3.0, 2.5)])),
+                (SysRef::New(0), spec),
+            ],
+            standing: [(0, ids[1]), (1, ids[0])].into(),
+            ..MepBuild::default()
+        };
+        let e = m.mep_build(&b).expect_err(name);
+        assert!(e.to_string().contains("element is pinned"), "{e}");
+        assert_eq!(all(&m), before);
+        assert_eq!(m.mep_systems().unwrap().len(), 1, "the system of a refused build stays behind");
+    }
+    let b = MepBuild {
+        runs: vec![(SysRef::Id(was.system), was)],
+        standing: [(0, ids[0])].into(),
+        ..MepBuild::default()
+    };
+    m.mep_build(&b).unwrap();
+    assert_eq!(all(&m), before);
+}
+
+#[test]
+fn a_build_names_each_standing_run_once_and_only_real_ones() {
+    let (mut m, l, ids) = two_ducts();
+    let before = all(&m);
+    for standing in [vec![(0, ids[0]), (1, ids[0])], vec![(7, ids[0])], vec![(0, 9001)]] {
+        let mut b = revised(l, &ids);
+        b.standing = standing.into_iter().collect();
+        assert!(m.mep_build(&b).is_err(), "{:?}", b.standing);
+        assert_eq!(all(&m), before);
+    }
+}
+
+#[test]
+fn appended_builds_keep_their_standing_runs() {
+    let (_, l, ids) = two_ducts();
+    let mut a = revised(l, &ids);
+    a.standing.clear();
+    a.append(MepBuild { standing: [(1, ids[1])].into(), ..revised(l, &ids) });
+    assert_eq!(a.standing, std::collections::BTreeMap::from([(4, ids[1])]));
+}

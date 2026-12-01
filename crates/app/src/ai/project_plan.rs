@@ -2075,6 +2075,7 @@ fn sync_mep(
     let part = ddc_model::MepBuild {
         systems: build.systems.clone(),
         runs: new_runs.iter().map(|&i| build.runs[i].clone()).collect(),
+        standing: Default::default(),
         links: build.links.iter().filter(|l| !old_comps.contains(&l.0)).cloned().collect(),
         sleeves: build.sleeves.clone(),
         holes: build.holes.clone(),

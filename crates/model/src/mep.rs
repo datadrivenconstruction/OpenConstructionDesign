@@ -389,13 +389,25 @@ fn route_fitted(
     mep::route(&p, radius, (trim.0 * k, trim.1 * k))
 }
 
+/// Writes run `id` in place, so what hangs on its row stays; a run that is not there, or has no
+/// id yet, is inserted.
 fn write_run(db: &Connection, s: &RunSpec, id: Option<i64>) -> Result<i64, Error> {
     let (k, w, h) = shape_cols(s.section.shape);
     let pts: Vec<(f64, f64, f64)> = s.pts().into_iter().map(p3).collect();
+    let sql = match id {
+        Some(i) if db.query_row("SELECT EXISTS(SELECT 1 FROM mep_run WHERE id=?1)", [i], |r| r.get(0))? => {
+            "UPDATE mep_run SET system=?2,level=?3,domain=?4,shape=?5,w=?6,h=?7,wall=?8,\
+             insulation=?9,lining=?10,material=?11,dn=?12,bend=?13,slope=?14,points=?15,cap0=?16,\
+             cap1=?17 WHERE id=?1"
+        }
+        _ => {
+            "INSERT INTO mep_run(id,system,level,domain,shape,w,h,wall,insulation,lining,\
+             material,dn,bend,slope,points,cap0,cap1) \
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)"
+        }
+    };
     db.execute(
-        "INSERT OR REPLACE INTO mep_run(id,system,level,domain,shape,w,h,wall,insulation,lining,\
-         material,dn,bend,slope,points,cap0,cap1) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)",
+        sql,
         params![
             id,
             s.system,
@@ -416,7 +428,7 @@ fn write_run(db: &Connection, s: &RunSpec, id: Option<i64>) -> Result<i64, Error
             s.caps.1 as i64
         ],
     )?;
-    Ok(db.last_insert_rowid())
+    Ok(id.unwrap_or_else(|| db.last_insert_rowid()))
 }
 
 /// Writes a run without journaling (for importers inside their own operation).
@@ -655,7 +667,7 @@ impl Model {
         check_spec(&self.db, s)?;
         self.op("mep_run_edit", |db| {
             let inv = Inv::default().restore(db, "mep_run", "id", id)?;
-            // REPLACE in place, no DELETE: the delete trigger would drop the run's clash statuses
+            // in place, no DELETE: the delete trigger would drop the run's clash statuses
             let n: i64 = db.query_row("SELECT count(*) FROM mep_run WHERE id=?1", [id], |r| {
                 r.get(0)
             })?;
