@@ -61,8 +61,15 @@ pub fn options_of(a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String
     ))
 }
 
+/// `options_of` for the project `m`: without `language` the words follow the project's document
+/// language, as a set made by hand does, and only then the interface language `ui`.
+pub fn options_for(m: &ddc_model::Model, a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
+    let doc = crate::doc_lang::doc_lang_in(m, ddc_ui::Lang::from_code(ui));
+    options_of(a, doc.code())
+}
+
 pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let (opt, lang) = options_of(a, cx.lang)?;
+    let (opt, lang) = options_for(&c.ed.model, a, cx.lang)?;
     let title = fmt::text(a["title"].as_str().unwrap_or_default());
     // doors and windows the set marks by type, counted before its item changes the model
     let marks = crate::sheet_view::marks_to_assign(&c.ed)?;
@@ -131,4 +138,20 @@ fn natural(s: &str) -> (String, u64) {
     let d = s.len() - s.trim_end_matches(|c: char| c.is_ascii_digit()).len();
     let (head, tail) = s.split_at(s.len() - d);
     (head.to_string(), tail.parse().unwrap_or(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddc_ui::Lang;
+
+    #[test]
+    fn a_set_without_language_follows_the_document_language() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let lang = |ed: &crate::editor::Editor, a: J| options_for(&ed.model, &a, "en").unwrap().1;
+        assert!(lang(&ed, json!({})) == Lang::from_code("en"));
+        ed.model.set_document_lang(Some("de")).unwrap();
+        assert!(lang(&ed, json!({})) == Lang::from_code("de"), "the stamp words of the project");
+        assert!(lang(&ed, json!({"language": "ru"})) == Lang::Ru, "an asked language still wins");
+    }
 }
