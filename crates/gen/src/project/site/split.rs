@@ -751,6 +751,7 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
         return Err("no storey".into());
     };
     let l = &g.layout;
+    eprintln!("SPLITPROBE slab {:?} court {:?}", l.slab, p.court);
     let tol = rule("site.tolerance");
     let skew = rule("site.split_skew");
     let drop = g.height * 0.5;
@@ -783,7 +784,9 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
     let mut why = String::from("site.split_skew: no wall line of the ground floor runs across the slope");
     let mut ok: Vec<GCut> = vec![];
     for c in cands {
-        match check_cut(spec, p, &c, drop, tol) {
+        let r = check_cut(spec, p, &c, drop, tol);
+        eprintln!("SPLITPROBE cut {:?}-{:?} {:?}", c.a, c.b, r);
+        match r {
             Ok(()) => ok.push(c),
             Err(e) => why = e,
         }
@@ -794,7 +797,9 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
     let mut sets: Vec<(f64, usize, GSplit)> = vec![];
     each_set(ok.len(), most, &mut |set: &[usize]| {
         let mut sp = GSplit::new(set.iter().map(|&i| ok[i].clone()).collect(), tol, drop);
-        if let Some((_, lo)) = sp.pieces(&l.slab, &l.slab_holes) {
+        let pc = sp.pieces(&l.slab, &l.slab_holes);
+        eprintln!("SPLITPROBE set {set:?} pieces {:?}", pc.as_ref().map(|(_, lo)| lo.iter().map(face_area).sum::<f64>() / total));
+        if let Some((_, lo)) = pc {
             let share = if total > 0.0 { lo.iter().map(face_area).sum::<f64>() / total } else { 0.0 };
             if share >= least && share <= 1.0 - least {
                 sp.share = share;
