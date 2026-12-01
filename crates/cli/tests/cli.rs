@@ -183,6 +183,27 @@ fn open_exports_the_estimate_workbook() {
 }
 
 #[test]
+fn open_exports_the_cobie_workbook() {
+    let d = tmp("cobie");
+    let (ddc_file, _) = fixture(&d);
+    let out = d.join("cobie.xlsx");
+    let o = ddc(&["open", s(&ddc_file), "--export", "cobie", s(&out), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let mut z = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
+    let read = |z: &mut zip::ZipArchive<std::fs::File>, name: &str| {
+        let mut t = String::new();
+        std::io::Read::read_to_string(&mut z.by_name(name).unwrap(), &mut t).unwrap();
+        t
+    };
+    let book = read(&mut z, "xl/workbook.xml");
+    for name in ["Facility", "Floor", "Space", "Type", "Component"] {
+        assert!(book.contains(&format!("name=\"{name}\"")), "no sheet {name}: {book}");
+    }
+    assert_eq!(read(&mut z, "xl/worksheets/sheet2.xml").matches("<row ").count(), 3, "header and two floors");
+    assert_eq!(read(&mut z, "xl/worksheets/sheet5.xml").matches("<row ").count(), 4, "header and three walls");
+}
+
+#[test]
 fn open_exports_meshes_and_reads_them_back() {
     use ddc_io::meshx::{self, Units};
     let d = tmp("mesh");

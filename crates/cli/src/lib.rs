@@ -34,7 +34,7 @@ pub const LOG_SCHEMA: &str = "ddc-cli-log/1";
 const HELP_HEAD: &str = "\
 ddc <command> [options]     batch work on model files, no window, no GPU
 
-  ddc open <file> --export <ifc|xlsx|estimate|csv|stl|obj|step|3mf|svg> <out> [--export <fmt> <out> ...]
+  ddc open <file> --export <ifc|xlsx|estimate|cobie|csv|stl|obj|step|3mf|svg> <out> [--export <fmt> <out> ...]
       Open a file and write the exports. The input file is never overwritten, and an existing
       output is kept unless --force (alias --overwrite).
       ifc keeps the schema of an IFC input (IFC4X3_ADD2 otherwise); ifc2x3, ifc4 and ifc4x3
