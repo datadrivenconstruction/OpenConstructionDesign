@@ -300,6 +300,10 @@ pub(super) fn all(
             ];
             super::qto(c, g, &format!("{table}-qto"), *id, qname, ent, &q);
         }
+        if !mat.is_empty() {
+            let m = c.material(mat);
+            c.rel("IFCRELASSOCIATESMATERIAL", &format!("{table}-mat"), *id, &[super::list(&[ent]), r(m)]);
+        }
         out.push(ent);
     }
 
