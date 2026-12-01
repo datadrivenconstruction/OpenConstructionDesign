@@ -337,7 +337,8 @@ impl Critic for RuleCritic {
         }
         scores.push(("entrance".to_string(), entrance));
         let site = if d.trees > 0 && d.paving > 0.0 { 9.0 } else { 5.0 };
-        if !has("trees") && d.trees == 0 {
+        // trees the brief does not name came only from the default of an asked design, not the person
+        if !has("trees") && (d.trees == 0 || d.trees == Design::asked().trees) {
             fix("site.trees", json!(6), "fix_bare_site");
         }
         scores.push(("site".to_string(), site));
