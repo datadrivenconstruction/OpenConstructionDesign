@@ -1,0 +1,337 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A revision keeps the runs of the networks, and all else as it was kept before.
+
+use std::collections::{HashMap, HashSet};
+
+use ddc_gen::project::dc::{DcLink, DcRun, DcUnit, GDc, Kind, Net};
+use ddc_model::{MemberShape, MepBuild, MepDomain, MepSection, MepShape, RunSpec, SysRef, SystemKind};
+
+use super::*;
+use crate::ai::plan::{compile_one, PlanOp};
+use crate::ai::sets::Sets;
+use crate::editor::Editor;
+
+type P3 = (f64, f64, f64);
+type Recs = BTreeMap<u32, Rec>;
+
+fn compiling<T>(ed: &mut Editor, f: impl FnOnce(&mut CompileCx<'_>) -> T) -> T {
+    let (sets, mut slots) = (Sets::default(), HashMap::new());
+    let mut cx = CompileCx {
+        ed,
+        slots: &mut slots,
+        sets: &sets,
+        gens: &[],
+        rules: &[],
+        declared: HashSet::new(),
+        skips: vec![],
+    };
+    f(&mut cx)
+}
+
+/// One step of a revision: `f` with the records of the step before. Gives the records as the
+/// next step reads them, and what was left out.
+fn step(
+    ed: &mut Editor,
+    prev: &Recs,
+    f: impl FnOnce(&mut CompileCx<'_>, &mut Sync) -> Result<(), PlanError>,
+) -> (Recs, Vec<String>) {
+    let mut sy = Sync {
+        slot0: 0,
+        prev: Stored { recs: prev.clone(), ..Stored::default() },
+        recs: BTreeMap::new(),
+        fresh: BTreeSet::new(),
+        roles: BTreeMap::new(),
+        opens: BTreeMap::new(),
+        fires: BTreeMap::new(),
+        door_fires: BTreeMap::new(),
+        given: BTreeSet::new(),
+        ports: BTreeMap::new(),
+        storeys: BTreeMap::new(),
+    };
+    let skips: Vec<String> = compiling(ed, |cx| {
+        f(cx, &mut sy).map_err(|e| e.0).unwrap();
+        cx.skips.iter().map(|s| format!("{} {}: {}", s.cat, s.id, s.why)).collect()
+    });
+    ed.model.settle_derived().unwrap();
+    let mut out = Recs::new();
+    for (rel, mut r) in sy.recs {
+        if sy.fresh.contains(&rel) {
+            r.row = row_hash(&ed.model, &r.table, r.id).unwrap().unwrap_or(0);
+        }
+        let read = Rec::parse(&r.line(rel)).unwrap();
+        assert_eq!(read, (rel, r));
+        out.insert(read.0, read.1);
+    }
+    (out, skips)
+}
+
+fn editor() -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+fn ids(recs: &Recs) -> Vec<i64> {
+    recs.values().map(|r| r.id).collect()
+}
+
+fn types(ed: &mut Editor, family: &str) -> Vec<i64> {
+    let fam = ed.model.load_library_family(family).unwrap();
+    ed.model.comp_types(fam).unwrap().into_iter().map(|t| t.0).collect()
+}
+
+fn comp(rel: u32, level: i64, ctype: i64, at: P3) -> Want {
+    let ctype = type_ref("comp_type", ctype);
+    let elem = NewElem::Comp { level, ctype, at, rotation: 0.0, host: None, scale: 1.0, min_clear: 0.0 };
+    Want { rel, table: "comp", elem, role: None, wall_rel: None }
+}
+
+fn beam(rel: u32, level: i64, mtype: i64, z: f64) -> Want {
+    let mtype = Some(type_ref("member_type", mtype));
+    let elem = NewElem::Beam { level, mtype, a: (0.0, 0.0, z), b: (5.0, 0.0, z) };
+    Want { rel, table: "beam", elem, role: None, wall_rel: None }
+}
+
+fn section(ed: &mut Editor, b: f64) -> i64 {
+    ed.model.add_member_type(&format!("revise-{b}"), &MemberShape::Rect { b, h: 0.4 }, "Concrete").unwrap()
+}
+
+fn duct(level: i64, d: f64, a: P3, b: P3) -> RunSpec {
+    RunSpec::new(0, level, MepSection::new(MepDomain::Duct, MepShape::Round { d }), vec![a, b])
+}
+
+fn net(name: &str, runs: &[RunSpec]) -> MepBuild {
+    MepBuild {
+        systems: vec![(name.to_string(), SystemKind::SupplyAir)],
+        runs: runs.iter().map(|r| (SysRef::New(0), r.clone())).collect(),
+        ..MepBuild::default()
+    }
+}
+
+fn sync_net(ed: &mut Editor, prev: &Recs, build: MepBuild) -> (Recs, Vec<String>) {
+    step(ed, prev, |cx, sy| sync_mep(cx, &mut vec![], sy, [slots::WATER, slots::CIRCUITS], build))
+}
+
+#[test]
+fn a_run_of_another_size_and_length_keeps_its_id_and_its_lock() {
+    let mut ed = editor();
+    let l = ed.level;
+    let of = |d: f64, x: f64| net("Revised", &[duct(l, d, (0.0, 0.0, 2.5), (x, 0.0, 2.5))]);
+    let (was, _) = sync_net(&mut ed, &Recs::new(), of(0.2, 5.0));
+    let id = ids(&was)[0];
+    ed.model.set_param_lock(&[("mep_run", id, "Note")]).unwrap();
+    let (now, skips) = sync_net(&mut ed, &was, of(0.25, 6.0));
+    assert_eq!(ids(&now), [id]);
+    assert!(skips.is_empty(), "{skips:?}");
+    assert!(ed.model.param_locked("mep_run", id, "Note").unwrap());
+    let run = ed.model.mep_run(id).unwrap();
+    assert_eq!((run.section.shape, run.points[1]), (MepShape::Round { d: 0.25 }, (6.0, 0.0, 2.5)));
+    // and again, from the record of the run written over
+    let (again, skips) = sync_net(&mut ed, &now, of(0.2, 5.0));
+    assert_eq!(ids(&again), [id]);
+    assert!(skips.is_empty(), "{skips:?}");
+}
+
+#[test]
+fn a_run_next_to_the_one_that_goes_is_another_run() {
+    let mut ed = editor();
+    let l = ed.level;
+    let first = duct(l, 0.2, (0.0, 0.0, 2.5), (5.0, 0.0, 2.5));
+    let next = duct(l, 0.2, (5.0, 0.0, 2.5), (9.0, 0.0, 2.5));
+    let (was, _) = sync_net(&mut ed, &Recs::new(), net("Revised", &[first]));
+    let stays = duct(l, 0.2, (0.0, 9.0, 2.5), (5.0, 9.0, 2.5));
+    // the id of the run that goes is not the last: it is not given out again
+    ed.model.mep_build(&net("Drawn", &[stays])).unwrap();
+    let (now, _) = sync_net(&mut ed, &was, net("Revised", &[next]));
+    assert_eq!(now.len(), 1);
+    assert_ne!(ids(&now), ids(&was));
+    assert_eq!(ed.model.mep_runs(None).unwrap().len(), 2);
+}
+
+#[test]
+fn a_run_stored_by_an_earlier_program_is_built_anew() {
+    let mut ed = editor();
+    let l = ed.level;
+    let of = |d: f64| net("Revised", &[duct(l, d, (0.0, 0.0, 2.5), (5.0, 0.0, 2.5))]);
+    let (mut was, _) = sync_net(&mut ed, &Recs::new(), of(0.2));
+    for r in was.values_mut() {
+        r.what = None;
+    }
+    let (now, _) = sync_net(&mut ed, &was, of(0.25));
+    assert_eq!(ed.model.mep_runs(None).unwrap(), ids(&now));
+    assert!(now.values().all(|r| r.what.is_some()));
+}
+
+/// The id of the run deleted by hand is given to a run of another network, which is neither
+/// claimed nor deleted for the stored one, in this revision and in the next.
+#[test]
+fn the_last_run_deleted_by_hand_leaves_no_double_after_two_revisions() {
+    let mut ed = editor();
+    let l = ed.level;
+    let a = duct(l, 0.2, (0.0, 0.0, 2.5), (5.0, 0.0, 2.5));
+    let b = duct(l, 0.2, (0.0, 3.0, 2.5), (5.0, 3.0, 2.5));
+    let more = duct(l, 0.2, (0.0, 6.0, 2.5), (5.0, 6.0, 2.5));
+    let both = |ed: &mut Editor, prev: &Recs, first: &[RunSpec]| {
+        let (first, second) = (net("First", first), net("Second", std::slice::from_ref(&b)));
+        step(ed, prev, |cx, sy| {
+            sync_mep(cx, &mut vec![], sy, [slots::WATER, slots::CIRCUITS], first)?;
+            sync_mep(cx, &mut vec![], sy, [slots::SPRINKLER, slots::CIRCUITS], second)
+        })
+    };
+    let (mut recs, _) = both(&mut ed, &Recs::new(), std::slice::from_ref(&a));
+    let last = *ed.model.mep_runs(None).unwrap().last().unwrap();
+    ed.model.delete_mep_run(last).unwrap();
+    for _ in 0..2 {
+        let (now, skips) = both(&mut ed, &recs, &[a.clone(), more.clone()]);
+        assert!(skips.is_empty(), "{skips:?}");
+        let mut of = ids(&now);
+        of.sort_unstable();
+        assert_eq!(of, ed.model.mep_runs(None).unwrap(), "one record for every run");
+        assert_eq!(of.len(), 3);
+        recs = now;
+    }
+}
+
+#[test]
+fn a_pinned_run_the_plan_changes_stays_and_is_named() {
+    let mut ed = editor();
+    let l = ed.level;
+    let of = |d: f64| net("Revised", &[duct(l, d, (0.0, 0.0, 2.5), (5.0, 0.0, 2.5))]);
+    let (was, _) = sync_net(&mut ed, &Recs::new(), of(0.2));
+    let id = ids(&was)[0];
+    ed.model.pin(&[("mep_run", id)]).unwrap();
+    let (now, skips) = sync_net(&mut ed, &was, of(0.25));
+    assert_eq!(ids(&now), [id]);
+    assert_eq!(skips.len(), 1, "{skips:?}");
+    assert_eq!(ed.model.mep_run(id).unwrap().section.shape, MepShape::Round { d: 0.2 });
+    assert!(ed.model.is_pinned("mep_run", id).unwrap());
+}
+
+/// Components and beams are written in place by their slot.
+#[test]
+fn a_higher_storey_keeps_its_two_equal_fixtures_and_its_beam() {
+    let mut ed = editor();
+    let l3 = ed.model.add_level("Revised", 3.0).unwrap();
+    let l33 = ed.model.add_level("Higher", 3.3).unwrap();
+    let ctype = types(&mut ed, "Distribution Board")[0];
+    let mtype = section(&mut ed, 0.2);
+    let all = |ed: &mut Editor, prev: &Recs, l: i64, z: f64| {
+        step(ed, prev, |cx, sy| {
+            let two = vec![comp(0, l, ctype, (1.0, 1.0, 0.0)), comp(1, l, ctype, (2.0, 1.0, 0.0))];
+            sync_group(cx, &mut vec![], sy, two)?;
+            sync_group(cx, &mut vec![], sy, vec![beam(10, l, mtype, z)])
+        })
+    };
+    let (was, _) = all(&mut ed, &Recs::new(), l3, 2.8);
+    let (now, skips) = all(&mut ed, &was, l33, 3.1);
+    assert!(skips.is_empty(), "{skips:?}");
+    assert_eq!(ids(&now), ids(&was));
+    assert_eq!(ed.model.component(now[&1].id).unwrap().level, l33);
+    assert_eq!(ed.model.beam(now[&10].id).unwrap().level, l33);
+}
+
+#[test]
+fn a_beam_of_another_section_is_the_same_beam_pinned_or_not() {
+    let mut ed = editor();
+    let l = ed.level;
+    let (thin, thick) = (section(&mut ed, 0.2), section(&mut ed, 0.3));
+    let set = |ed: &mut Editor, prev: &Recs, t: i64| {
+        step(ed, prev, |cx, sy| sync_group(cx, &mut vec![], sy, vec![beam(0, l, t, 2.8)]))
+    };
+    let (was, _) = set(&mut ed, &Recs::new(), thin);
+    let id = ids(&was)[0];
+    let (now, _) = set(&mut ed, &was, thick);
+    assert_eq!(ids(&now), [id]);
+    assert_eq!(ed.model.beam(id).unwrap().member_type, thick);
+    ed.model.pin(&[("beam", id)]).unwrap();
+    let (now, _) = set(&mut ed, &now, thin);
+    assert_eq!(ids(&now), [id]);
+    assert_eq!(ed.model.beam(id).unwrap().member_type, thin);
+    assert!(ed.model.is_pinned("beam", id).unwrap());
+}
+
+#[test]
+fn a_vav_box_of_another_type_is_the_same_box() {
+    let mut ed = editor();
+    let l = ed.level;
+    let t = types(&mut ed, "VAV Box");
+    let set = |ed: &mut Editor, prev: &Recs, t: i64| {
+        step(ed, prev, |cx, sy| sync_group(cx, &mut vec![], sy, vec![comp(0, l, t, (1.0, 1.0, 2.4))]))
+    };
+    let (was, _) = set(&mut ed, &Recs::new(), t[0]);
+    let (now, _) = set(&mut ed, &was, t[1]);
+    assert_eq!(ids(&now), ids(&was));
+    assert_eq!(ed.model.component(ids(&now)[0]).unwrap().ctype, t[1]);
+}
+
+#[test]
+fn the_first_pipe_to_a_standing_data_centre_unit_joins_its_port() {
+    let mut ed = editor();
+    let l = ed.level;
+    let sql = "SELECT elevation FROM level WHERE id=?1";
+    let z: f64 = ed.model.sql().query_row(sql, [l], |r| r.get(0)).unwrap();
+    let spec = project::parse_spec(&json!({"typology": "office", "floors": 1})).unwrap();
+    let unit = DcUnit {
+        kind: Kind::Crah,
+        family: "CRAH Unit".into(),
+        ty: "CRAH 100 kW".into(),
+        storey: 0,
+        at: (5.0, 5.0),
+        z: 0.0,
+        rot: 0.0,
+        path: 0,
+    };
+    let mut dc = GDc { units: vec![unit], ..GDc::default() };
+    let set = |ed: &mut Editor, prev: &Recs, dc: &GDc| {
+        step(ed, prev, |cx, sy| dc_plan::sync(cx, &mut vec![], sy, &spec, dc, &[l]))
+    };
+    let (was, _) = set(&mut ed, &Recs::new(), &dc);
+    let id = ids(&was)[0];
+    let ports = ed.model.component_ports(Some(id)).unwrap();
+    let at = ports.iter().find(|p| p.name == "CHWS").unwrap().at;
+    let from = (at.0, at.1, at.2 - z);
+    dc.runs.push(DcRun {
+        net: Net::ChwSupply,
+        storey: 0,
+        points: vec![from, (from.0, from.1 - 3.0, from.2)],
+        dn: 80,
+        tray: (0.0, 0.0),
+        caps: (false, true),
+    });
+    dc.links.push(DcLink { unit: 0, connector: "CHWS".into(), net: Net::ChwSupply });
+    let (now, _) = set(&mut ed, &was, &dc);
+    assert!(ids(&now).contains(&id));
+    assert_eq!(ed.model.mep_runs(None).unwrap().len(), 1);
+    let links = ed.model.mep_port_links(None).unwrap();
+    assert!(links.iter().any(|x| x.comp == id && x.connector == "CHWS" && x.system.is_some()));
+}
+
+/// A generated house with higher storeys: runs the plan changed keep their id and their lock.
+#[test]
+fn a_house_with_higher_storeys_keeps_locks_on_runs_that_changed() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, height: f64| {
+        let input = json!({"typology": "house", "floors": 2, "services": true, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    };
+    set(&mut ed, 3.0);
+    let runs = ed.model.mep_runs(None).unwrap();
+    let was: Vec<(i64, RunSpec)> = runs.into_iter().map(|i| (i, ed.model.mep_run(i).unwrap())).collect();
+    assert!(!was.is_empty());
+    for (id, _) in &was {
+        ed.model.set_param_lock(&[("mep_run", *id, "Note")]).unwrap();
+    }
+    set(&mut ed, 3.3);
+    let m = &ed.model;
+    let kept = was.iter().filter(|(id, s)| {
+        m.param_locked("mep_run", *id, "Note").unwrap() && m.mep_run(*id).is_ok_and(|now| now.points != s.points)
+    });
+    assert!(kept.count() > 0, "every run that changed lost its lock");
+    let recs = load(m, "P1").unwrap().recs;
+    let mut runs: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
+    runs.sort_unstable();
+    assert_eq!(runs, m.mep_runs(None).unwrap(), "one record for every run");
+}
