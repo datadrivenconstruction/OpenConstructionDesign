@@ -1950,6 +1950,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
             view3d,
             palette_open,
         };
+        eprintln!("DIAG show docked={} clean={clean} open={} modes={} tab={} rev={} card_rev={:?}", st.docked(), st.open, st.modes.cur.is_some(), st.tab, facts.plan_rev, st.card_rev);
         if st.docked() && !clean {
             let frame = panel_frame(th);
             let r = egui::SidePanel::right("ddc.panel.ai")
@@ -2160,6 +2161,7 @@ pub fn card_on_screen() -> bool {
 /// is written: the person applies what they see, with the next call.
 pub(super) fn apply_command(a: &mut EditorApp) {
     let waiting = Facts::read().plan.is_some_and(|p| !p.items.is_empty());
+    eprintln!("DIAG apply_command waiting={waiting} rev={} card_rev={:?}", Facts::read().plan_rev, with(|st| st.card_rev));
     if !waiting || card_on_screen() {
         act(a, Action::Apply);
         return;
