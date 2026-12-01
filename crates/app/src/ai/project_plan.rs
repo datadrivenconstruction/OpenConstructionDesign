@@ -1052,87 +1052,66 @@ fn fixture_keys(p: &GProject, building: u32) -> BTreeMap<u32, u64> {
     keys
 }
 
-/// What a guard rail stands on: a side of a stair (by its slot), the edge of the roof, or the
-/// n-th other run of its storey block.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum RailAt {
-    Stair(u32, u8),
-    Roof,
-    Run(u32, u32),
-}
-
 /// A rail higher than this over its storey's floor guards the roof, m.
 const ROOF_RAIL: f64 = 1.0;
 
-/// Stored guard rails moved to the slot the plan gives the rail of the same place. Slots count a
-/// storey's rails in order, so a stair or a floor more or less shifts them; a rail of a stair
-/// that goes must leave its slot, or it would hold the stair.
-fn settle_rails(m: &Model, p: &GProject, sy: &mut Sync) -> Result<(), PlanError> {
-    let rails = slots::RAILINGS..slots::RAILINGS + slots::RAILINGS_ALL;
-    let old: Vec<(u32, Rec)> = sy.prev.recs.range(rails).map(|(k, r)| (*k, r.clone())).collect();
-    if old.is_empty() {
-        return Ok(());
-    }
-    let stairs: BTreeMap<i64, u32> =
-        sy.prev.recs.iter().filter(|x| x.1.table == "stair").map(|(rel, r)| (r.id, *rel)).collect();
-    let nth = |runs: &mut BTreeMap<u32, u32>, blk: u32| {
-        let n = runs.entry(blk).or_default();
-        *n += 1;
-        RailAt::Run(blk, *n)
-    };
-    let mut want: BTreeMap<RailAt, u32> = BTreeMap::new();
-    let mut runs: BTreeMap<u32, u32> = BTreeMap::new();
+/// Key of every planned guard rail by its slot: the side of the stair (by its slot), the edge of
+/// the roof, or its place among the other runs of its storey block.
+fn rail_keys(p: &GProject) -> BTreeMap<u32, u64> {
+    let mut n: BTreeMap<String, u32> = BTreeMap::new();
+    let mut keys = BTreeMap::new();
     for (blk, s) in p.blocks() {
         for (i, r) in s.railings.iter().enumerate() {
             let at = match &r.on {
                 RailOn::Stair { stair, side } => {
-                    RailAt::Stair(slots::block_base(blk) + slots::STAIRS + *stair as u32, *side)
+                    format!("stair|{}|{side}", slots::block_base(blk) + slots::STAIRS + *stair as u32)
                 }
-                RailOn::Path(q) if q.iter().all(|q| q.2 > ROOF_RAIL) => RailAt::Roof,
-                RailOn::Path(_) => nth(&mut runs, blk),
+                RailOn::Path(q) if q.iter().all(|q| q.2 > ROOF_RAIL) => "roof".to_string(),
+                RailOn::Path(_) => format!("run|{blk}"),
             };
-            want.entry(at).or_insert(slots::railing_base(blk) + i as u32);
+            let k = n.entry(at.clone()).or_default();
+            *k += 1;
+            keys.insert(slots::railing_base(blk) + i as u32, fnv(&format!("rail|{at}|{k}")));
         }
     }
-    runs.clear();
+    keys
+}
+
+/// Stored guard rails moved to the slot the plan gives the rail of the same key. Slots count a
+/// storey's rails in order, so a stair or a floor more or less shifts them; a rail of a stair
+/// that goes must leave its slot, or it would hold the stair. Only what Apply recorded is read,
+/// never the rail as it is now: a person may have deleted or changed it. Unless every record
+/// carries its key, all stay in their slots.
+fn settle_rails(_: &Model, p: &GProject, sy: &mut Sync) -> Result<(), PlanError> {
+    let rails = slots::RAILINGS..slots::RAILINGS + slots::RAILINGS_ALL;
+    let want = rail_keys(p);
+    sy.keys.extend(want.iter().map(|(rel, k)| (*rel, *k)));
+    let old: Vec<(u32, Rec)> = sy.prev.recs.range(rails).map(|(k, r)| (*k, r.clone())).collect();
+    if old.iter().any(|(_, r)| r.key.is_none()) {
+        return Ok(());
+    }
+    let slot: BTreeMap<u64, u32> = want.iter().map(|(rel, k)| (*k, *rel)).collect();
     let mut placed: BTreeMap<u32, Rec> = BTreeMap::new();
     let mut left = vec![];
     for (rel, r) in old {
         sy.prev.recs.remove(&rel);
-        let sql = "SELECT stair, side, (SELECT min(v.z) FROM railing_vertex v WHERE v.railing=r.id) \
-                   FROM railing r WHERE r.id=?1";
-        let host: Option<(Option<i64>, Option<i64>, Option<f64>)> =
-            match m.sql().query_row(sql, [r.id], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?))) {
-                Ok(h) => Some(h),
-                Err(rusqlite::Error::QueryReturnedNoRows) => None,
-                Err(e) => return Err(e.into()),
-            };
-        let at = match host {
-            Some((Some(st), side, _)) => stairs.get(&st).map(|s| RailAt::Stair(*s, side.unwrap_or(0) as u8)),
-            Some((None, _, Some(z))) if z > ROOF_RAIL => Some(RailAt::Roof),
-            Some(_) => Some(nth(&mut runs, (rel - slots::RAILINGS) / slots::RAILINGS_MAX)),
-            None => None,
-        };
-        match at.and_then(|at| want.get(&at).copied()) {
-            Some(to) if !placed.contains_key(&to) => {
-                placed.insert(to, r);
+        match r.key.and_then(|k| slot.get(&k)) {
+            Some(to) if !placed.contains_key(to) => {
+                placed.insert(*to, r);
             }
-            _ => left.push((rel, r, host.is_none())),
+            _ => left.push((rel, r)),
         }
     }
-    // one deleted by hand keeps the slot that remembers it; any other goes, from a slot no rail
-    // asks for
+    // a rail the plan has no more goes, from a slot no rail asks for
     let mut spare = KEPT;
-    for (rel, r, missing) in left {
-        let asked = want.values().any(|w| *w == rel);
-        let to = if !placed.contains_key(&rel) && (missing || !asked) {
-            rel
-        } else {
+    for (rel, r) in left {
+        let mut to = rel;
+        if want.contains_key(&rel) || placed.contains_key(&rel) {
             while sy.prev.recs.contains_key(&spare) || placed.contains_key(&spare) {
                 spare += 1;
             }
-            spare
-        };
+            to = spare;
+        }
         placed.insert(to, r);
     }
     sy.prev.recs.extend(placed);
