@@ -67,6 +67,7 @@ ARITY_BY_SCHEMA = {
         "IFCSTAIRFLIGHT": 12,
         "IFCRAMPFLIGHT": 8,
         "IFCMATERIAL": 1,
+        "IFCMEMBER": 8,
         "IFCTRIANGULATEDFACESET": None,
         "IFCCARTESIANPOINTLIST3D": None,
     },
