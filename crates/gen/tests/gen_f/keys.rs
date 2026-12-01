@@ -221,3 +221,25 @@ fn reordering_the_asked_rooms_keeps_most_keys() {
     assert_eq!(ka.len(), kb.len());
     assert!(r >= 0.95, "reordering the asked rooms moved keys: retained {r}");
 }
+
+#[test]
+fn zz_probe_school_keys() {
+    let b = |n: u32| build_project(&parse_spec(&json!({"typology": "school", "floors": n})).unwrap()).unwrap();
+    let (a, c) = (b(3), b(4));
+    for k in 0..3 {
+        for (p, tag) in [(&a, "3"), (&c, "4")] {
+            let s = &p.storeys[k];
+            for (gr, pr) in s.layout.rooms.iter().zip(&s.rooms) {
+                if pr.kind == ddc_gen::project::RoomKind::Staff {
+                    let fx: Vec<_> = s.layout.fixtures.iter().filter(|f| {
+                        let r = &gr.polygon; let q = f.at; let mut ins = false;
+                        for i in 0..r.len() { let (u, v) = (r[i], r[(i + 1) % r.len()]); if (u.1 > q.1) != (v.1 > q.1) && q.0 < u.0 + (q.1 - u.1) / (v.1 - u.1) * (v.0 - u.0) { ins = !ins; } }
+                        ins
+                    }).map(|f| (f.family, ((f.at.0 * 100.0).round() / 100.0, (f.at.1 * 100.0).round() / 100.0))).collect();
+                    eprintln!("KPROBE f{tag} s{k} {} {:?} poly {:?} fx {:?}", pr.number, pr.kind, gr.polygon, fx);
+                }
+            }
+        }
+    }
+    panic!("probe end");
+}
