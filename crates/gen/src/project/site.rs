@@ -73,6 +73,9 @@ pub struct SiteSpec {
     pub lock_ground: Option<f64>,
     pub lock_stepped: Option<bool>,
     pub lock_split: Option<bool>,
+    /// Set by the builder, never by the brief: a band plan drawn again to leave room for the
+    /// half-level flights beside its core.
+    pub split_plan: bool,
 }
 
 /// A level platform: the building pad or a terrace of the plinth; `z` absolute.
@@ -488,6 +491,7 @@ pub(super) fn read(v: &J, rs: &RuleSet, issues: &mut Issues) -> SiteSpec {
         lock_ground,
         lock_stepped,
         lock_split,
+        split_plan: false,
     }
 }
 

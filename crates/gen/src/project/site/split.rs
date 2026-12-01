@@ -595,8 +595,17 @@ fn flight(
             }
             _ => None,
         };
-        for origin in [(mid.0 + c.low.0 * run, mid.1 + c.low.1 * run), mid] {
-            let st = make(origin);
+        let mut tries = vec![((mid.0 + c.low.0 * run, mid.1 + c.low.1 * run), width)];
+        // doors beside the flight keep a passage past it: it narrows before it leaves the lower block
+        let narrow = clear - rule("access.route_width");
+        if aside.is_none() && narrow >= least {
+            for m in [along(narrow * 0.5), along(clear - narrow * 0.5)] {
+                tries.push(((m.0 + c.low.0 * run, m.1 + c.low.1 * run), narrow));
+            }
+        }
+        tries.push((mid, width));
+        for (origin, width) in tries {
+            let st = GStair { width, landing: width, ..make(origin) };
             let Some(ring) = stair_ring(&st) else { continue };
             let apart = platform.as_ref().is_none_or(|f| !inside(f.at, &ring));
             if within(&ring) && clear_of(&ring) && apart {
