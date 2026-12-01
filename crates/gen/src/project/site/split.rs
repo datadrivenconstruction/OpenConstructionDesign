@@ -752,6 +752,11 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
     };
     let l = &g.layout;
     eprintln!("SPLITPROBE slab {:?} court {:?}", l.slab, p.court);
+    for (st_i, st) in p.storeys.iter().enumerate() {
+        for (gr, pr) in st.layout.rooms.iter().zip(&st.rooms) {
+            eprintln!("SPLITROOM {st_i} {} {:?} {:?}", pr.number, pr.kind, gr.polygon.iter().map(|q| ((q.0 * 10.0).round() / 10.0, (q.1 * 10.0).round() / 10.0)).collect::<Vec<_>>());
+        }
+    }
     let tol = rule("site.tolerance");
     let skew = rule("site.split_skew");
     let drop = g.height * 0.5;
