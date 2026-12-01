@@ -862,6 +862,7 @@ impl Model {
             return invalid("no meshes to convert");
         }
         // operation kind set to "wall": recomputes derived tables (walls, slabs, members)
+        let tracker = self.tracker.clone();
         self.op("wall_from_mesh", |db| {
             let mut tables: Vec<&str> = CONVERT_TABLES.to_vec();
             if has_table(db, "solid")? {
@@ -872,9 +873,11 @@ impl Model {
             let mut restores = Inv::default();
             for (id, fit) in items {
                 db.execute_batch("SAVEPOINT mesh_convert")?;
+                let lives = crate::changes::Rewind::new(&tracker);
                 match convert_one(db, *id, fit, keep_source) {
                     Ok((c, inv, warn)) => {
                         db.execute_batch("RELEASE mesh_convert")?;
+                        lives.keep();
                         restores = restores.then(inv);
                         report.done.push(c);
                         report.warnings.extend(warn.into_iter().map(|w| (*id, w)));

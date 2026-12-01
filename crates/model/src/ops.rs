@@ -411,6 +411,7 @@ impl Model {
     ) -> Result<T, Error> {
         let _all = crate::perf::span("model.op");
         crate::struct_ext::clear_stash();
+        let lives = crate::changes::Rewind::new(&self.tracker);
         let tx = scope(&mut self.db)?;
         let pre = crate::perf::span("model.op.pre");
         let orphans = if crate::derives(kind) {
@@ -529,6 +530,7 @@ impl Model {
         };
         log(&tx, kind, element, meta, &inv)?;
         tx.commit()?;
+        lives.keep();
         if crate::derives(kind) {
             self.regen.promote(self.change_head());
         }
@@ -731,6 +733,7 @@ impl Model {
 
     pub fn undo(&mut self) -> Result<(), Error> {
         let _s = crate::perf::span("model.undo");
+        let lives = crate::changes::Rewind::new(&self.tracker);
         let tx = scope(&mut self.db)?;
         let (seq, inv): (i64, String) = tx
             .query_row(
@@ -753,6 +756,7 @@ impl Model {
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         tx.commit()?;
+        lives.keep();
         self.regen.promote(self.change_head());
         self.adopt_struct();
         Ok(())
@@ -762,6 +766,7 @@ impl Model {
     /// a rollback of n entries costs one regeneration, not n.
     pub(crate) fn undo_to(&mut self, seq: i64) -> Result<usize, Error> {
         let _s = crate::perf::span("model.undo_to");
+        let lives = crate::changes::Rewind::new(&self.tracker);
         let tx = scope(&mut self.db)?;
         let mut n = 0;
         loop {
@@ -790,6 +795,7 @@ impl Model {
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         tx.commit()?;
+        lives.keep();
         self.regen.promote(self.change_head());
         self.adopt_struct();
         Ok(n)
@@ -807,6 +813,7 @@ pub(crate) fn run_inv(
     let J::Array(stmts) = serde_json::from_str::<J>(inv)? else {
         return Err(Error::Invalid("bad op log".into()));
     };
+    let _rows = crate::changes::RowsAs::new(crate::changes::Rows::Undo);
     for s in &stmts {
         let sql = s[0].as_str().unwrap_or_default();
         let args: Vec<Value> = s[1]

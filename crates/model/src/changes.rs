@@ -23,6 +23,156 @@ const COALESCE: usize = 1 << 12;
 /// Row number meaning "the whole table changed" (`Changes::whole`).
 pub const WHOLE: i64 = i64::MIN;
 
+/// Tables whose rows are elements: an id there names one element until its row is deleted.
+pub const ELEMENT_TABLES: [&str; 14] = [
+    "wall",
+    "opening",
+    "curtain_wall",
+    "slab",
+    "room",
+    "col",
+    "beam",
+    "roof",
+    "ceiling",
+    "stair",
+    "railing",
+    "mep_run",
+    "comp",
+    "mesh",
+];
+
+/// What a delete and an insert say about the element of the row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Rows {
+    /// The element goes; an insert at a freed id is another element.
+    Live,
+    /// Inverse commands: the deleted element comes back, the one at its id never was.
+    Undo,
+    /// The row is written anew for the same element.
+    Same,
+}
+
+thread_local! {
+    static ROWS: std::cell::Cell<Rows> = const { std::cell::Cell::new(Rows::Live) };
+}
+
+/// Until dropped, the writes of this thread are of the given kind.
+pub(crate) struct RowsAs(Rows);
+
+impl RowsAs {
+    pub(crate) fn new(kind: Rows) -> RowsAs {
+        RowsAs(ROWS.with(|c| c.replace(kind)))
+    }
+}
+
+impl Drop for RowsAs {
+    fn drop(&mut self) {
+        ROWS.with(|c| c.set(self.0));
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Life {
+    Gone,
+    Born,
+    /// Deleted and inserted by inverse commands.
+    Unborn,
+    Back,
+}
+
+type RowKey = (Arc<str>, i64);
+
+/// Elements deleted and element ids taken again, whatever wrote them. Apart from `log`, which
+/// keeps no action and folds a large transaction into `WHOLE`.
+#[derive(Debug, Default)]
+struct Lives {
+    /// Deleted elements whose id is free, with the number of the commit.
+    gone: HashMap<RowKey, u64>,
+    /// Ids taken again: (number of the deletion, number of the insert), oldest first.
+    retaken: HashMap<RowKey, Vec<(u64, u64)>>,
+    pending: Vec<(RowKey, Life)>,
+}
+
+impl Lives {
+    fn note(&mut self, t: &Arc<str>, rowid: i64, a: Action) {
+        let born = match a {
+            Action::SQLITE_DELETE => false,
+            Action::SQLITE_INSERT => true,
+            _ => return,
+        };
+        let life = match (ROWS.with(|c| c.get()), born) {
+            (Rows::Live, false) => Life::Gone,
+            (Rows::Live, true) => Life::Born,
+            (Rows::Undo, false) => Life::Unborn,
+            (Rows::Undo, true) => Life::Back,
+            (Rows::Same, _) => return,
+        };
+        if ELEMENT_TABLES.contains(&&**t) {
+            self.pending.push(((t.clone(), rowid), life));
+        }
+    }
+
+    fn commit(&mut self, at: u64) {
+        for (k, life) in std::mem::take(&mut self.pending) {
+            match life {
+                Life::Gone => {
+                    self.gone.insert(k, at);
+                }
+                Life::Born => {
+                    if let Some(g) = self.gone.remove(&k) {
+                        self.retaken.entry(k).or_default().push((g, at));
+                    }
+                }
+                Life::Unborn => {
+                    if let Some((g, _)) = self.retaken.get_mut(&k).and_then(Vec::pop) {
+                        self.gone.insert(k, g);
+                    }
+                }
+                Life::Back => {
+                    self.gone.remove(&k);
+                }
+            }
+        }
+    }
+}
+
+/// Element ids another element took, see [`crate::Model::retaken_since`]. `true`: the element
+/// that had the id was deleted in the same span; `false`: before it.
+pub type Retaken = HashMap<(String, i64), bool>;
+
+/// Forgets the births and deletions of a part of the open transaction that was rolled back to
+/// its savepoint: on drop, unless [`Rewind::keep`] was called.
+pub(crate) struct Rewind {
+    tracker: Arc<Mutex<Tracker>>,
+    at: usize,
+    txn: u64,
+    kept: bool,
+}
+
+impl Rewind {
+    pub(crate) fn new(tracker: &Arc<Mutex<Tracker>>) -> Rewind {
+        let (at, txn) = tracker.lock().map_or((0, 0), |t| (t.lives.pending.len(), t.txn));
+        Rewind { tracker: tracker.clone(), at, txn, kept: false }
+    }
+
+    pub(crate) fn keep(mut self) {
+        self.kept = true;
+    }
+}
+
+impl Drop for Rewind {
+    fn drop(&mut self) {
+        if self.kept {
+            return;
+        }
+        if let Ok(mut t) = self.tracker.lock() {
+            if t.txn == self.txn {
+                t.lives.pending.truncate(self.at);
+            }
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Tracker {
     /// Number of the first entry of `log`.
@@ -46,6 +196,7 @@ pub(crate) struct Tracker {
     written: HashMap<Arc<str>, u64>,
     /// First number this tracker gave out: no other connection of the process shares it.
     origin: u64,
+    lives: Lives,
 }
 
 /// Placed drawings, written by the app outside the undo journal: their own change kind.
@@ -116,12 +267,13 @@ impl Tracker {
             }
         }
     }
-    fn note(&mut self, table: &str, rowid: i64, deleted: bool) {
+    fn note(&mut self, table: &str, rowid: i64, a: Action) {
         let t = self.name(table);
         self.tx_tables.insert(t.clone());
-        if deleted {
+        if matches!(a, Action::SQLITE_DELETE) {
             self.tx_deleted.insert(t.clone());
         }
+        self.lives.note(&t, rowid, a);
         self.pending.push((t, rowid));
     }
     fn commit(&mut self) {
@@ -135,6 +287,7 @@ impl Tracker {
         self.tx_tables.clear();
         self.tx_deleted.clear();
         let start = self.head();
+        self.lives.commit(start);
         let step = pending.iter().any(|(t, _)| &**t == "op");
         let mut seen: HashSet<&Arc<str>> = HashSet::new();
         for (t, _) in &pending {
@@ -168,6 +321,7 @@ impl Tracker {
     fn rollback(&mut self) {
         self.txn += 1;
         self.pending.clear();
+        self.lives.pending.clear();
         self.tx_tables.clear();
         self.tx_deleted.clear();
     }
@@ -284,7 +438,7 @@ pub(crate) fn install(db: &mut rusqlite::Connection) -> rusqlite::Result<Arc<Mut
             return;
         }
         if let Ok(mut g) = h.lock() {
-            g.note(table, rowid, matches!(a, Action::SQLITE_DELETE));
+            g.note(table, rowid, a);
         }
     }))?;
     let h = t.clone();
@@ -532,6 +686,23 @@ impl crate::Model {
             all: false,
             rows,
         }
+    }
+
+    /// Element ids that another element took after `since`: the row was deleted, then inserted
+    /// again, by whatever operation. Undone steps and rows rewritten in place are not among
+    /// them. `since` is a [`Self::change_head`] of this model object.
+    pub fn retaken_since(&self, since: u64) -> Retaken {
+        let Ok(t) = self.tracker.lock() else {
+            return Retaken::new();
+        };
+        t.lives
+            .retaken
+            .iter()
+            .filter_map(|((tb, id), v)| {
+                let (gone, _) = v.iter().find(|(_, born)| *born >= since)?;
+                Some(((tb.to_string(), *id), *gone >= since))
+            })
+            .collect()
     }
 }
 

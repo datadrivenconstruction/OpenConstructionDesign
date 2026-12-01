@@ -342,22 +342,7 @@ fn sql_text(v: Sql) -> Option<String> {
 }
 
 /// Tables whose rows are elements the person can see in a plan card.
-pub const ELEMENT_TABLES: [&str; 14] = [
-    "wall",
-    "opening",
-    "curtain_wall",
-    "slab",
-    "room",
-    "col",
-    "beam",
-    "roof",
-    "ceiling",
-    "stair",
-    "railing",
-    "mep_run",
-    "comp",
-    "mesh",
-];
+pub use ddc_model::ELEMENT_TABLES;
 
 const TYPE_COLS: [(&str, &str, &str); 7] = [
     ("wall", "wtype", "wall_type"),
