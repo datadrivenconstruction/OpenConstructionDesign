@@ -219,7 +219,7 @@ mod tests {
         let far: [P3; 2] = [(0.0, 50.0, 3.0), (5.0, 50.0, 3.0)];
         let old = [run(1, Some(10), &A), run(2, Some(11), &B)];
         let new = [run(3, Some(11), &A), run(4, Some(10), &far)];
-        assert_eq!(pair(&old, &new), [Some(0), None], "key 10 is of the run that stands");
+        assert_eq!(pair(&old, &new), [Some(1), Some(0)], "a run of another key takes no place");
         let new = [run(3, Some(11), &far), run(4, None, &A)];
         assert_eq!(pair(&old, &new), [Some(1), Some(0)]);
     }
