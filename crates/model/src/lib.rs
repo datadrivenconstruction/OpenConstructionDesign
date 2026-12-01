@@ -262,6 +262,8 @@ mod trial;
 #[cfg(test)]
 mod qa_core_tests;
 #[cfg(test)]
+mod leftover_rows_tests;
+#[cfg(test)]
 mod qa_methods_tests;
 #[cfg(test)]
 mod qa_ufcs_tests;
