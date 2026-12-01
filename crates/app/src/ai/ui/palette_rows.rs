@@ -285,6 +285,10 @@ pub fn palette_ai(app: &mut EditorApp, query: &str) -> Offers {
 
 /// A picked `@aid:<kind>` row or a draft command.
 pub fn run_draft(app: &mut EditorApp, d: Draft) {
+    if d == Draft::Apply {
+        super::apply_command(app);
+        return;
+    }
     let Some(plan) = Facts::read().plan else {
         return;
     };

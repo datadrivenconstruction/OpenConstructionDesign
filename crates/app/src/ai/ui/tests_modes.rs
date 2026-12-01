@@ -483,6 +483,45 @@ fn build_steps_follow_the_conversation() {
     assert_eq!(step(false, true), S::Brief, "a newer request");
 }
 
+/// Apply from the palette or its command writes only a card that is on screen; otherwise it opens
+/// the card, however it was hidden, and the next call applies.
+#[test]
+fn apply_opens_a_card_that_is_not_on_screen_and_writes_nothing() {
+    type Run = fn(&mut EditorApp);
+    let ways: [Run; 2] = [
+        |a| super::palette_rows::draft_pick(a, "apply"),
+        |a| assert!(a.run("ai.apply")),
+    ];
+    let hidden: [Run; 3] = [
+        |_| with(|st| st.open = false),
+        |_| with(|st| (st.open, st.tab) = (true, 1)),
+        |a| {
+            with(|st| st.open = true);
+            assert!(a.run(crate::shell::fold::CMD_CLEAN));
+        },
+    ];
+    for (w, apply) in ways.iter().enumerate() {
+        for (h, hide) in hidden.iter().enumerate() {
+            let mut sh = Shell::new(Lang::En, SIZES[0]);
+            connect();
+            draft(&mut sh.app);
+            hide(&mut sh.app);
+            sh.settle();
+            assert!(!super::card_on_screen(), "way {w} hidden {h}: the fixture shows the card");
+            let before = sh.app.ed.model.op_top().unwrap();
+            apply(&mut sh.app);
+            // twice before a frame is drawn: still not seen
+            apply(&mut sh.app);
+            assert_eq!(sh.app.ed.model.op_top().unwrap(), before, "way {w} hidden {h}: an unseen card was applied");
+            sh.settle();
+            assert!(super::card_on_screen(), "way {w} hidden {h}: the card did not open");
+            assert_eq!(walls(&sh.app), 0, "way {w} hidden {h}");
+            apply(&mut sh.app);
+            assert!(walls(&sh.app) > 0, "way {w} hidden {h}: the card on screen was not applied");
+        }
+    }
+}
+
 /// What one tab shows in one state, for the layout probes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum State {
