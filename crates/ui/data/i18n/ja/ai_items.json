@@ -8,6 +8,8 @@
  "ai.items.check.tip": "「{title}」を適用に含める",
  "ai.items.expand": "要素を表示",
  "ai.items.collapse": "要素を隠す",
+ "ai.items.edit_family": "その場で編集",
+ "ai.items.edit_family.tip": "配置する前にこのファミリを開いて変更します。項目は適用から外れます",
  "ai.items.apply": {
   "one": "# 項目を適用",
   "other": "# 項目を適用"

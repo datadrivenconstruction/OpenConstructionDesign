@@ -9,6 +9,8 @@
  "ai.items.check.tip": "Zahrnout „{title}“ do Použít",
  "ai.items.expand": "Zobrazit prvky",
  "ai.items.collapse": "Skrýt prvky",
+ "ai.items.edit_family": "Upravit na místě",
+ "ai.items.edit_family.tip": "Otevřete tuto rodinu a změňte ji před umístěním; položka vypadne z použití",
  "ai.items.apply": {
   "one": "Použít # položku",
   "few": "Použít # položky",

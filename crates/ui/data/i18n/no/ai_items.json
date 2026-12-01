@@ -8,6 +8,8 @@
  "ai.items.check.tip": "Ta med «{title}» i Bruk",
  "ai.items.expand": "Vis elementer",
  "ai.items.collapse": "Skjul elementer",
+ "ai.items.edit_family": "Rediger på stedet",
+ "ai.items.edit_family.tip": "Åpne familien for å endre den før den plasseres; punktet går ut av Bruk",
  "ai.items.apply": {
   "one": "Bruk # punkt",
   "other": "Bruk # punkter"

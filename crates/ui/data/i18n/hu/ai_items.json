@@ -8,6 +8,8 @@
  "ai.items.check.tip": "A(z) „{title}” bevonása az Alkalmazásba",
  "ai.items.expand": "Elemek megjelenítése",
  "ai.items.collapse": "Elemek elrejtése",
+ "ai.items.edit_family": "Szerkesztés helyben",
+ "ai.items.edit_family.tip": "Nyissa meg a családot, hogy elhelyezés előtt módosítsa; a tétel kikerül az Alkalmazásból",
  "ai.items.apply": {
   "one": "# tétel alkalmazása",
   "other": "# tétel alkalmazása"

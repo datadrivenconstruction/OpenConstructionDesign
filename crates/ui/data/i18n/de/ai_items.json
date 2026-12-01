@@ -8,6 +8,8 @@
  "ai.items.check.tip": "„{title}“ in Anwenden einschließen",
  "ai.items.expand": "Elemente anzeigen",
  "ai.items.collapse": "Elemente ausblenden",
+ "ai.items.edit_family": "Vor Ort bearbeiten",
+ "ai.items.edit_family.tip": "Familie öffnen und vor dem Platzieren ändern; der Punkt fällt aus Anwenden heraus",
  "ai.items.apply": {
   "one": "# Punkt anwenden",
   "other": "# Punkte anwenden"

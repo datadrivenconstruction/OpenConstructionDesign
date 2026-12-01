@@ -9,6 +9,8 @@
  "ai.items.check.tip": "Uključi „{title}“ u Primijeni",
  "ai.items.expand": "Prikaži elemente",
  "ai.items.collapse": "Sakrij elemente",
+ "ai.items.edit_family": "Uredi na mjestu",
+ "ai.items.edit_family.tip": "Otvorite obitelj i promijenite je prije postavljanja; stavka izlazi iz primjene",
  "ai.items.apply": {
   "one": "Primijeni # stavku",
   "few": "Primijeni # stavke",

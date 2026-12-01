@@ -8,6 +8,8 @@
  "ai.items.check.tip": "“{title}” को लागू में शामिल करें",
  "ai.items.expand": "तत्व दिखाएँ",
  "ai.items.collapse": "तत्व छिपाएँ",
+ "ai.items.edit_family": "जगह पर संपादित करें",
+ "ai.items.edit_family.tip": "रखने से पहले बदलने के लिए यह फ़ैमिली खोलें; आइटम लागू करने से हट जाता है",
  "ai.items.apply": {
   "one": "# आइटम लागू करें",
   "other": "# आइटम लागू करें"

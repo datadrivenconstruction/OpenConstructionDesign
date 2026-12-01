@@ -8,6 +8,8 @@
  "ai.items.check.tip": "“{title}” öğesini Uygula'ya dahil et",
  "ai.items.expand": "Elemanları göster",
  "ai.items.collapse": "Elemanları gizle",
+ "ai.items.edit_family": "Yerinde düzenle",
+ "ai.items.edit_family.tip": "Yerleştirmeden önce değiştirmek için bu aileyi açın; öğe Uygula dışında kalır",
  "ai.items.apply": {
   "one": "# öğeyi uygula",
   "other": "# öğeyi uygula"

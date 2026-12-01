@@ -8,6 +8,8 @@
  "ai.items.check.tip": "«{title}» را در «اعمال» بگنجان",
  "ai.items.expand": "نمایش عنصرها",
  "ai.items.collapse": "پنهان کردن عنصرها",
+ "ai.items.edit_family": "ویرایش در محل",
+ "ai.items.edit_family.tip": "این خانواده را باز کنید تا پیش از قرار دادن تغییرش دهید؛ این مورد از اعمال خارج می‌شود",
  "ai.items.apply": {
   "one": "اعمال # مورد",
   "other": "اعمال # مورد"

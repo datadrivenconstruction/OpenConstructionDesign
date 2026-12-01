@@ -9,6 +9,8 @@
  "ai.items.check.tip": "כלול את “{title}” בהחלה",
  "ai.items.expand": "הצג אלמנטים",
  "ai.items.collapse": "הסתר אלמנטים",
+ "ai.items.edit_family": "עריכה במקום",
+ "ai.items.edit_family.tip": "פתח את המשפחה כדי לשנות אותה לפני ההצבה; הפריט יוצא מהחלה",
  "ai.items.apply": {
   "one": "החל # פריט",
   "two": "החל # פריטים",

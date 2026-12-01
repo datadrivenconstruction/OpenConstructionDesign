@@ -8,6 +8,8 @@
  "ai.items.check.tip": "“{title}”을 적용에 포함",
  "ai.items.expand": "요소 보기",
  "ai.items.collapse": "요소 숨기기",
+ "ai.items.edit_family": "제자리에서 편집",
+ "ai.items.edit_family.tip": "배치하기 전에 이 패밀리를 열어 변경합니다. 항목은 적용에서 빠집니다",
  "ai.items.apply": {
   "one": "항목 #개 적용",
   "other": "항목 #개 적용"
