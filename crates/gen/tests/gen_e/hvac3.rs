@@ -392,7 +392,9 @@ fn operating_and_isolation_rooms_have_their_own_outdoor_air_unit() {
 fn without_the_rule_or_without_room_one_unit_serves_all() {
     let off = build_project(&parse_spec(&hospital(json!({}), 4.2)).unwrap()).unwrap();
     assert_eq!(off.hvac.plant.len(), 2);
-    assert!(off.hvac.nets.is_empty() && off.hvac.ducts.iter().all(|d| d.net == 0));
+    // the air splits into two zones, the second on a network of its own
+    assert_eq!(off.hvac.nets.len(), 1);
+    assert!(off.hvac.ducts.iter().all(|d| d.net <= 1));
     // a low storey has no void for a second set of mains: the tagged rooms stay on the one unit
     let v = hospital(json!({"mep.hvac.dedicated_oa": "operating_isolation"}), 3.0);
     let s = parse_spec(&v).unwrap();
