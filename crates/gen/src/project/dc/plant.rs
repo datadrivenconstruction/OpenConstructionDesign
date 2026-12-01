@@ -263,8 +263,10 @@ fn cap(dc: &mut GDc, t: &Tap) {
 /// kept clear of by the next.
 struct Router {
     ix: Index,
-    /// Units a line may end on (cooling): an obstacle to every line but those joining them.
-    joinable: Vec<Obstacle>,
+    /// Units by their body, and with the gap kept round them: a line ending at one gives up the gap.
+    units: Vec<(Obstacle, Obstacle)>,
+    /// Headers not laid yet: their pieces are known once the mains that tap them are.
+    planned: Vec<DcRun>,
     bounds: ((f64, f64), (f64, f64)),
 }
 
@@ -293,6 +295,9 @@ fn beyond(s: V3, e: V3, q: V3, d: f64) -> Vec<(V3, V3)> {
 
 impl Router {
     fn new(p: &GProject, dc: &GDc) -> Router {
+        // units and columns keep the unit gap, runs the pitch (see `route`)
+        let gap = rule("dc.unit_gap");
+        let body = |b: [f64; 4], z0: f64, z1: f64| Obstacle::aabb(v3(b[0] - gap, b[1] - gap, z0 - gap), v3(b[2] + gap, b[3] + gap, z1 + gap), Pass::Block, 0);
         let mut obs = vec![];
         let mut lo = (f64::INFINITY, f64::INFINITY);
         let mut hi = (f64::NEG_INFINITY, f64::NEG_INFINITY);
@@ -305,10 +310,10 @@ impl Router {
                 grow(q.0, q.1);
             }
             for c in columns(p, k) {
-                obs.push(Obstacle::aabb(v3(c[0], c[1], st.elevation), v3(c[2], c[3], st.elevation + st.height), Pass::Block, 0));
+                obs.push(body(c, st.elevation, st.elevation + st.height));
             }
         }
-        let mut joinable = vec![];
+        let mut units = vec![];
         let libs: HashMap<(String, String), Lib> = Kind::ALL
             .iter()
             .flat_map(|k| types(*k))
@@ -320,38 +325,35 @@ impl Router {
             grow(fp[0], fp[1]);
             grow(fp[2], fp[3]);
             let e = p.storeys[u.storey].elevation + u.z;
-            let o = Obstacle::aabb(v3(fp[0], fp[1], e), v3(fp[2], fp[3], e + l.h()), Pass::Block, 0);
-            if matches!(u.kind, Kind::Crah | Kind::Chiller) {
-                joinable.push(o);
-            } else {
-                obs.push(o);
-            }
+            let bare = Obstacle::aabb(v3(fp[0], fp[1], e), v3(fp[2], fp[3], e + l.h()), Pass::Block, 0);
+            units.push((bare, body(fp, e, e + l.h())));
         }
         let m = rule("dc.yard_gap") + rule("dc.pipe_pitch");
-        Router { ix: Index::new(obs), joinable, bounds: ((lo.0 - m, lo.1 - m), (hi.0 + m, hi.1 + m)) }
+        Router { ix: Index::new(obs), units, planned: vec![], bounds: ((lo.0 - m, lo.1 - m), (hi.0 + m, hi.1 + m)) }
     }
 
-    /// A line from `a` (leaving up) to `b` at the high levels of storey `k`, clear by `r` of the
-    /// columns, the units but those its ends join, and every run laid so far but its parts
-    /// within reach of the line's own ends.
+    /// A line of half size `r` from `a` (leaving up) to `b` at the high levels of storey `k`, the
+    /// unit gap off the columns and the units but those its ends join, and the pitch off every
+    /// run laid so far but its parts within reach of the line's own ends.
     #[allow(clippy::too_many_arguments)]
     fn route(&mut self, p: &GProject, runs: &[DcRun], k: usize, a: V3, b: V3, b_up: bool, r: f64) -> Option<Vec<V3>> {
+        let pitch = rule("dc.pipe_pitch");
         let mut laid = RoutedIndex::default();
-        for run in runs {
-            let c = run.half();
+        for run in runs.iter().chain(&self.planned) {
+            // axis to axis the pitch the halls lay parallel runs at, never less than the bodies
+            let apart = pitch.max(r + run.half());
             for w in run.points.windows(2) {
                 let (s, e) = (v3(w[0].0, w[0].1, w[0].2), v3(w[1].0, w[1].1, w[1].2));
                 let mut parts = vec![(s, e)];
                 for q in [a, b] {
-                    parts = parts.into_iter().flat_map(|(s, e)| beyond(s, e, q, r + c)).collect();
+                    parts = parts.into_iter().flat_map(|(s, e)| beyond(s, e, q, apart)).collect();
                 }
                 for (s, e) in parts {
-                    laid.push(Routed { a: s, b: e, clearance: c });
+                    laid.push(Routed { a: s, b: e, clearance: apart - r });
                 }
             }
         }
         let st = &p.storeys[k];
-        let pitch = rule("dc.pipe_pitch");
         let types = types(Kind::Rack);
         let rack_h = types.iter().map(|l| l.h()).fold(0.0, f64::max);
         let lo = st.elevation + rule("dc.raised_floor") + rack_h + rule("dc.tray_gap") + rule("dc.tray_h") + pitch;
@@ -376,8 +378,12 @@ impl Router {
             q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1 && q.z > o.z0 - r && q.z < o.z1 + r
         };
         let mut ix = self.ix.clone();
-        for o in self.joinable.iter().filter(|o| !near(o, a) && !near(o, b)) {
-            ix.push(o.clone());
+        for (bare, full) in &self.units {
+            if !near(full, a) && !near(full, b) {
+                ix.push(full.clone());
+            } else if !near(bare, a) && !near(bare, b) {
+                ix.push(bare.clone());
+            }
         }
         let tree = route3d::route_tree(&ix, &rules, &src, &tgt, &mut laid);
         if !tree.failed.is_empty() {
@@ -410,8 +416,8 @@ fn dc_red(w: &mut Whys, path: usize, duty: usize, built: usize) {
 }
 
 /// The chillers' supply and return headers with a tap at each end per hall, branches to the
-/// chillers, and the mains: path A from the start of the headers to each hall's wall A, path
-/// B from their end to wall B.
+/// chillers, and the mains: one path from each end of the headers to
+/// each hall's walls, the end nearer to the walls it serves.
 #[allow(clippy::too_many_arguments)]
 fn chw_plant(p: &GProject, l: &Lib, storey: usize, chillers: &[usize], laid: &[LaidHall], heat: f64, dc: &mut GDc, w: &mut Whys, net: &mut Router) {
     let ports = super::data()["ports"].clone();
@@ -448,13 +454,21 @@ fn chw_plant(p: &GProject, l: &Lib, storey: usize, chillers: &[usize], laid: &[L
         }
         let (x0, x1) = xs.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, &x| (a.0.min(x), a.1.max(x)));
         let spacing = pitch * 2.0 + gap;
+        // the ends of the headers serve the walls nearer to them: crossed mains need two levels
+        let way = |near: usize| -> f64 {
+            let ends = [at(x0), at(x1)];
+            laid.iter().flat_map(|h| (0..2).filter_map(|path| Some((ends[(path + near) % 2] - h.chw[path][k]?.at).len()))).sum()
+        };
+        let first = usize::from(way(1) < way(0));
+        let reach = spacing * laid.len() as f64;
+        net.planned = vec![pipe(nt, storey, hdn, &[at(x0 - reach), at(x1 + reach)])];
         let mut taps = vec![];
         for (i, h) in laid.iter().enumerate() {
             for path in 0..2 {
                 let Some(ht) = h.chw[path][k] else { continue };
-                let x = if path == 0 { x0 - spacing * (i + 1) as f64 } else { x1 + spacing * (i + 1) as f64 };
+                let x = if path == first { x0 - spacing * (i + 1) as f64 } else { x1 + spacing * (i + 1) as f64 };
                 let (hdn_h, _) = dn_for(flow_of(h.heat_kw));
-                let r = ddc_geom::mep::PipeMaterial::Steel.by_dn(hdn_h).map_or(0.0, |q| q.od) / 2.0 + gap;
+                let r = ddc_geom::mep::PipeMaterial::Steel.by_dn(hdn_h).map_or(0.0, |q| q.od) / 2.0;
                 match net.route(p, &dc.runs, h.storey, at(x), ht.at, true, r) {
                     Some(pts) => {
                         dc.runs.push(pipe(nt, h.storey, hdn_h, &pts));
@@ -469,6 +483,7 @@ fn chw_plant(p: &GProject, l: &Lib, storey: usize, chillers: &[usize], laid: &[L
                 }
             }
         }
+        net.planned.clear();
         xs.extend(taps);
         xs.sort_by(f64::total_cmp);
         xs.dedup_by(|a, b| (*a - *b).abs() < EPS);
@@ -488,7 +503,7 @@ fn chw_plant(p: &GProject, l: &Lib, storey: usize, chillers: &[usize], laid: &[L
 /// path, ending capped above it.
 fn feeders(p: &GProject, laid: &[LaidHall], ups_at: &[Option<usize>; 2], dc: &mut GDc, w: &mut Whys, net: &mut Router) {
     let ups = types(Kind::Ups);
-    let (tw, gap) = (rule("dc.tray_w"), rule("dc.unit_gap"));
+    let tw = rule("dc.tray_w");
     for h in laid {
         for (path, nt) in [(0usize, Net::PowerA), (1, Net::PowerB)] {
             let Some(tap) = h.feed[path] else { continue };
@@ -504,7 +519,7 @@ fn feeders(p: &GProject, laid: &[LaidHall], ups_at: &[Option<usize>; 2], dc: &mu
                 let e = p.storeys[u.storey].elevation;
                 Some(v3(u.at.0, u.at.1, e + u.z + l.h() + rule("dc.tray_gap") + rule("dc.tray_h") / 2.0))
             });
-            let routed = target.and_then(|b| net.route(p, &dc.runs, h.storey, tap.at, b, false, tw / 2.0 + gap));
+            let routed = target.and_then(|b| net.route(p, &dc.runs, h.storey, tap.at, b, false, tw / 2.0));
             match routed {
                 Some(pts) => dc.runs.push(tray(nt, h.storey, &pts, (false, true))),
                 None => {
