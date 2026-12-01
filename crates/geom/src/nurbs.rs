@@ -289,6 +289,73 @@ fn ders_basis(knots: &[f64], span: usize, u: f64, p: usize, nd: usize) -> Vec<Ve
     ders
 }
 
+/// Highest degree the heap-free evaluation takes.
+const STACK_DEG: usize = 5;
+
+/// [`ders_basis`] to order 2 for degrees up to [`STACK_DEG`]: the same operations on the stack.
+fn ders_basis2(knots: &[f64], span: usize, u: f64, p: usize) -> [[f64; STACK_DEG + 1]; 3] {
+    let mut ndu = [[0.0; STACK_DEG + 1]; STACK_DEG + 1];
+    let mut left = [0.0; STACK_DEG + 1];
+    let mut right = [0.0; STACK_DEG + 1];
+    ndu[0][0] = 1.0;
+    for j in 1..=p {
+        left[j] = u - knots[span + 1 - j];
+        right[j] = knots[span + j] - u;
+        let mut saved = 0.0;
+        for r in 0..j {
+            ndu[j][r] = right[r + 1] + left[j - r];
+            let temp = ndu[r][j - 1] / ndu[j][r];
+            ndu[r][j] = saved + right[r + 1] * temp;
+            saved = left[j - r] * temp;
+        }
+        ndu[j][j] = saved;
+    }
+    let mut ders = [[0.0; STACK_DEG + 1]; 3];
+    for j in 0..=p {
+        ders[0][j] = ndu[j][p];
+    }
+    let n = p.min(2);
+    let mut a = [[0.0; STACK_DEG + 1]; 2];
+    for r in 0..=p {
+        let (mut s1, mut s2) = (0usize, 1usize);
+        a[0][0] = 1.0;
+        for k in 1..=n {
+            let mut d = 0.0;
+            let rk = r as isize - k as isize;
+            let pk = p - k;
+            if r >= k {
+                a[s2][0] = a[s1][0] / ndu[pk + 1][rk as usize];
+                d = a[s2][0] * ndu[rk as usize][pk];
+            }
+            let j1: usize = if rk >= -1 { 1 } else { (-rk) as usize };
+            let j2: usize = if r as isize - 1 <= pk as isize {
+                k - 1
+            } else {
+                p - r
+            };
+            for j in j1..=j2 {
+                let idx = (rk + j as isize) as usize;
+                a[s2][j] = (a[s1][j] - a[s1][j - 1]) / ndu[pk + 1][idx];
+                d += a[s2][j] * ndu[idx][pk];
+            }
+            if r <= pk {
+                a[s2][k] = -a[s1][k - 1] / ndu[pk + 1][r];
+                d += a[s2][k] * ndu[r][pk];
+            }
+            ders[k][r] = d;
+            std::mem::swap(&mut s1, &mut s2);
+        }
+    }
+    let mut f = p as f64;
+    for k in 1..=n {
+        for j in 0..=p {
+            ders[k][j] *= f;
+        }
+        f *= (p - k) as f64;
+    }
+    ders
+}
+
 /// Boehm insertion of `u` up to `r` times (capped so multiplicity stays <= p).
 fn insert_hom(p: usize, knots: &[f64], pw: &[H], u: f64, r: usize) -> (Vec<f64>, Vec<H>) {
     let n = pw.len() - 1;

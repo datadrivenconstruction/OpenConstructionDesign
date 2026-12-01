@@ -434,7 +434,7 @@ impl Panels {
             let mut sum = vec![V3::default(); self.nodes.len()];
             let mut cnt = vec![0usize; self.nodes.len()];
             for q in &quads {
-                let p: Vec<V3> = q.iter().map(|&k| self.nodes[k]).collect();
+                let p = q.map(|k| self.nodes[k]);
                 let n = (p[2] - p[0]).cross(p[3] - p[1]);
                 if n.len() <= 1e-15 {
                     continue;
@@ -474,7 +474,7 @@ impl Panels {
 fn foot(s: &Surface, p: V3, t: [f64; 2], fix_u: bool, fix_v: bool, du: (f64, f64), dv: (f64, f64)) -> [f64; 2] {
     let (mut u, mut v) = (t[0], t[1]);
     for _ in 0..8 {
-        let d = s.derivs(u, v, 2);
+        let d = s.derivs2(u, v);
         let f = d[0][0] - p;
         let (su, sv) = (d[1][0], d[0][1]);
         let g = [f.dot(su), f.dot(sv)];

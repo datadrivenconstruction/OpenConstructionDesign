@@ -444,3 +444,31 @@ fn loft_through_refuses_bad_parameters() {
     }
     assert!(loft_through(&rows[..1], 2, &[0.0]).is_err());
 }
+
+/// The heap-free derivatives are the general ones to the last bit: rational, of unequal degrees,
+/// linear along one side, over the stack's degree, at the ends and outside the domain.
+#[test]
+fn stack_derivatives_are_the_general_ones_to_the_bit() {
+    for (pu, pv) in [(1, 1), (1, 3), (3, 2), (3, 3), (5, 4), (6, 3)] {
+        let (nu, nv) = (pu + 3, pv + 2);
+        let knots = |p: usize, n: usize| -> Vec<f64> {
+            (0..n + p + 1).map(|i| i.clamp(p, n) as f64 - p as f64).collect()
+        };
+        let at = |i: usize, j: usize| (i as f64, j as f64);
+        let grid: Vec<(f64, f64)> = (0..nu).flat_map(|i| (0..nv).map(move |j| at(i, j))).collect();
+        let ctrl = grid.iter().map(|&(x, y)| v3(2.3 * x + 0.1 * y, 1.7 * y, (0.9 * x).sin() * (1.1 * y).cos())).collect();
+        let weights = grid.iter().map(|&(x, y)| 1.0 + 0.1 * ((x * 3.0 + y) % 4.0)).collect();
+        let s = Surface::new(pu, pv, knots(pu, nu), knots(pv, nv), nu, nv, ctrl, weights).unwrap();
+        for i in -1..=12 {
+            for j in -1..=12 {
+                let (u, v) = (i as f64 * 0.3, j as f64 * 0.2);
+                let (a, b) = (s.derivs(u, v, 2), s.derivs2(u, v));
+                for k in 0..3 {
+                    for l in 0..3 - k {
+                        assert_eq!(a[k][l], b[k][l], "degrees {pu} {pv} at {u} {v}: d{k}{l}");
+                    }
+                }
+            }
+        }
+    }
+}
