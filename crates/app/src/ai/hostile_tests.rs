@@ -125,6 +125,12 @@ fn sweep(shard: usize) {
         if let Ok(p) = std::env::var("DDC_HOSTILE_TRACE") {
             let _ = std::fs::write(format!("{p}.{shard}"), format!("{tool} {}", args.to_string().chars().take(300).collect::<String>()));
         }
+        // what call_tool lets through to a handler: only these can touch state, so only these
+        // are read in full, before and after (a gate refusal never reaches a handler)
+        let reaches = ddc_ai::catalog::find(tool).is_some_and(|sp| {
+            ddc_ai::catalog::allowed(sp, ddc_ai::Mode::Propose, false) && ddc_ai::catalog::validate(sp, args).is_ok()
+        });
+        let (fast0, deep0) = (run.fast(), reaches.then(|| run.deep()));
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run.call(tool, args)));
         let short: String = args.to_string().chars().take(120).collect();
         let Ok(out) = r else {
@@ -137,19 +143,22 @@ fn sweep(shard: usize) {
             if out.text.trim().is_empty() {
                 bad.push(format!("{tool} empty refusal {short}"));
             }
-        }
-        // anything that moved the plan or the journal is read in full, then the run starts over
-        if run.fast() != base_fast {
-            let deep = run.deep();
-            if out.is_error && deep.0 != base_deep.0 {
-                bad.push(format!("{tool} refusal changed the model {short}"));
-            }
-            if out.is_error && run.fast().0 != base_fast.0 {
+            if run.fast().0 != fast0.0 {
                 bad.push(format!("{tool} refusal left plan items {short}"));
             }
-            if deep.1 > base_deep.1 {
+        }
+        let mut moved = run.fast() != base_fast;
+        if let Some(d0) = deep0 {
+            let d1 = run.deep();
+            if out.is_error && d1.0 != d0.0 {
+                bad.push(format!("{tool} refusal changed the model {short}"));
+            }
+            if d1.1 > d0.1 {
                 bad.push(format!("{tool} integrity broken {short}"));
             }
+            moved |= d1 != base_deep;
+        }
+        if moved {
             run = PureRun::of_editor(&ed, &tag);
         }
     }
