@@ -70,6 +70,11 @@ impl PureRun {
         self.core.build_view(false)
     }
 
+    /// The mode whose size rule the card follows.
+    pub fn set_reach(&mut self, r: ddc_ai::limits::Reach) {
+        self.core.reach = r;
+    }
+
     pub fn items(&self) -> usize {
         self.core.plan.items.len()
     }

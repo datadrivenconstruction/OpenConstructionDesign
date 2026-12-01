@@ -400,6 +400,12 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
     let o = run.call(name, args);
     let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
     if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
+        // the size rule of the project's mode, as in `run`
+        run.set_reach(if ddc_ai::limits::env_unlimited() {
+            ddc_ai::limits::Reach::Unlimited
+        } else {
+            crate::ai::ui::connect::reach_of(&ed.model)
+        });
         match checked(&mut run).and_then(|c| crate::ai::exec::apply(&mut ed, &c).map_err(|e| format!("apply: {e:?}"))).and_then(|_| {
             ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
         }) {
@@ -638,5 +644,41 @@ mod tests {
         let _ = std::fs::remove_file(&out);
         let r = call_tool(None, None, "no_such_tool", &json!({}));
         assert!(r.is_error && r.text.contains("unknown tool"), "{}", r.text);
+    }
+
+    /// A plan over the project's own size rule is refused with the card's reason and writes no
+    /// file; under the rule, or in the unlimited mode, the same call saves.
+    #[test]
+    fn a_tool_call_with_out_obeys_the_size_rule() {
+        let dir = std::env::temp_dir().join(format!("ddc-tool-rule-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut ed = editor();
+        let items = json!([{"a": [0, 0], "b": [5, 0]}, {"a": [0, 9], "b": [5, 9]}]);
+        let walls = json!({"title": "Walls", "cat": "wall", "items": items});
+        let src = dir.join("src.ddc");
+        ed.save_project_as(&src).unwrap();
+        let two = dir.join("two.ddc");
+        let r = call_tool(Some(&src), Some(&two), "create_elements", &walls);
+        assert!(r.saved, "{}", r.text);
+        let args = json!({"title": "Taller", "target": {"filter": "wall"}, "set": {"height": "3500"}});
+        for (cap, mode, saved) in [
+            ("1", "normal", false),
+            ("2", "normal", true),
+            ("1", "large", false),
+            ("1", "unlimited", true),
+        ] {
+            let mut p = open(Some(&two)).unwrap();
+            p.model.set_ai_policy("plan.confirm_above", cap).unwrap();
+            p.model.set_ai_policy(crate::ai::ui::connect::MODE_KEY, mode).unwrap();
+            let file = dir.join(format!("{cap}-{mode}.ddc"));
+            p.save_project_as(&file).unwrap();
+            let out = dir.join(format!("{cap}-{mode}-out.ddc"));
+            let r = call_tool(Some(&file), Some(&out), "update_elements", &args);
+            assert_eq!((r.items, r.saved, out.exists()), (1, saved, saved), "{cap} {mode}: {}", r.text);
+            assert_eq!(r.is_error, !saved, "{cap} {mode}: {}", r.text);
+            assert_eq!(r.text.starts_with("not applied: "), !saved, "{cap} {mode}: {}", r.text);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
