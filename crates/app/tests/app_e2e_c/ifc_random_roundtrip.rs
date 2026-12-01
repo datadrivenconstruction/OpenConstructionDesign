@@ -467,8 +467,11 @@ fn python_problems(file: &Path) -> Option<HashSet<String>> {
         return None;
     }
     let text = String::from_utf8_lossy(&o.stdout).to_string();
+    // problems are the ERROR / warn lines and the verdict; the class rows of the coverage table
+    // lose their counts here, so a row only says which classes the file holds
     Some(
         text.lines()
+            .filter(|l| l.starts_with("  ERROR") || l.starts_with("  warn") || l.starts_with("IFC VALIDATION"))
             .map(|l| {
                 l.chars()
                     .filter(|c| !c.is_ascii_digit() && *c != '#')
