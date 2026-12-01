@@ -125,6 +125,19 @@ pub(super) fn sync(
 ) -> Result<(), PlanError> {
     let Net { at, circuits, build, what, whole } = net;
     let full = || PlanError(format!("the {what} are larger than their slot block"));
+    // a system of this network the revision gives another kind keeps its id and runs
+    let ran: HashSet<i64> = sy
+        .prev
+        .recs
+        .range(at.clone())
+        .filter(|(_, r)| r.table == "mep_run")
+        .filter_map(|(_, r)| cx.ed.model.mep_run(r.id).ok().map(|x| x.system))
+        .collect();
+    for s in cx.ed.model.mep_systems()? {
+        if let Some((_, kind)) = build.systems.iter().find(|b| b.0 == s.name && b.1 != s.kind && ran.contains(&s.id)) {
+            push(cx, out, ModelStep::MepSystemKind { id: s.id, kind: *kind })?;
+        }
+    }
     if build.runs.len() > at.len() || build.circuits.len() > circuits.len() {
         return Err(full());
     }

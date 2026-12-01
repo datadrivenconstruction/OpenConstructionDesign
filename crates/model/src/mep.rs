@@ -644,6 +644,21 @@ impl Model {
         Ok(out)
     }
 
+    /// The kind of a system changed in place: its runs and links stay on it.
+    pub fn set_mep_system_kind(&mut self, id: i64, kind: SystemKind) -> Result<(), Error> {
+        self.op("mep_system_kind", |db| {
+            let inv = Inv::default().restore(db, "mep_system", "id", id)?;
+            let name: String = db
+                .query_row("SELECT name FROM mep_system WHERE id=?1", [id], |r| r.get(0))
+                .optional()?
+                .ok_or_else(|| Error::Invalid(format!("no such system {id}")))?;
+            let c = crate::material_look::service_rgb(&name, kind);
+            let rgb = (c[0] as i64) << 16 | (c[1] as i64) << 8 | c[2] as i64;
+            db.execute("UPDATE mep_system SET kind=?2, color=?3 WHERE id=?1", params![id, kind.name(), rgb])?;
+            Ok(((), id, inv))
+        })
+    }
+
     /// Deletes a system together with its runs.
     pub fn delete_mep_system(&mut self, id: i64) -> Result<(), Error> {
         self.op("mep_system_delete", |db| {
