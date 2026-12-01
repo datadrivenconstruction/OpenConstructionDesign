@@ -38,7 +38,8 @@
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
 //!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
 //!   shots N [EXTRA]   N frames into the sequence      ai-wait [MAXSEC [EVERYSEC]]  until the assistant settles
-//!   ai-apply          review and apply the plan of the assistant      save FILE.ddc   write the project
+//!   ai-apply [optional]  review and apply the plan of the assistant; `optional`: nothing to apply
+//!                     or a blocked plan is a note, not a failure     save FILE.ddc   write the project
 //!   assert KIND [>=|<=]N   selected, walls, doors, windows, slabs, rooms, curtains; a miss exits non-zero
 //!   mark NAME  /  assert same|changed NAME  the model content against the mark  ·  assert no-dangling
 use crate::shell::EditorApp;
@@ -122,6 +123,9 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             }
         } else if !ACTIONS.contains(&verb) {
             return Err(format!("line {}: unknown step {verb}", s.line));
+        }
+        if verb == "ai-apply" {
+            apply_optional(&s.arg).map_err(|e| format!("line {}: {e}", s.line))?;
         }
         out.push(s);
     }
@@ -584,6 +588,8 @@ pub fn run(
                 }
             }
             "ai-apply" => {
+                let optional = apply_optional(&s.arg).map_err(|e| err(&e))?;
+                let skip = |why: &str| not_applied(optional, why).map_err(|e| err(&e));
                 let planned = crate::ai::session::with_session(|x| {
                     x.as_mut().map(|u| {
                         let rev = u.plan_rev();
@@ -591,18 +597,33 @@ pub fn run(
                     })
                 });
                 if planned.is_none() {
-                    return Err(err("no assistant session"));
+                    skip("no assistant session")?;
+                    continue;
                 }
                 r.pass(&mut app, vec![], 20);
                 let can = || crate::ai::session::with_session(|x| x.as_ref().is_some_and(|u| u.can_apply()));
+                // a settled session whose plan cannot be applied: waiting longer changes nothing
+                let why = || {
+                    crate::ai::session::with_session(|x| {
+                        x.as_ref()
+                            .filter(|u| u.is_settled())
+                            .and_then(|u| nothing_to_apply(u.plan().map(|p| &**p)))
+                    })
+                };
                 if !can() {
                     crate::ai::session::with_session(|x| x.as_mut().map(|u| u.allow_large(true)));
+                    let mut calm = 0;
                     for _ in 0..600 {
                         r.pass(&mut app, vec![], 2);
-                        if can() {
+                        calm = if why().is_some() { calm + 1 } else { 0 };
+                        if can() || calm >= 15 {
                             break;
                         }
                         std::thread::sleep(std::time::Duration::from_millis(200));
+                    }
+                    if let Some(w) = why().filter(|_| !can()) {
+                        skip(w)?;
+                        continue;
                     }
                 }
                 let before = app.ed.model.op_top().unwrap_or(0);
@@ -690,6 +711,35 @@ pub fn run(
         }
     }
     Ok(out)
+}
+
+/// `ai-apply` takes no argument or `optional`.
+fn apply_optional(arg: &str) -> Result<bool, String> {
+    match arg {
+        "" => Ok(false),
+        "optional" => Ok(true),
+        _ => Err(format!("ai-apply [optional], not '{arg}'")),
+    }
+}
+
+/// Why the plan on the card cannot be applied however long the step waits.
+fn nothing_to_apply(p: Option<&crate::ai::plan::PlanView>) -> Option<&'static str> {
+    match p {
+        None => Some("the assistant has no plan to apply"),
+        Some(p) if p.blocked() || p.main_gate_blocks() => Some("the plan is blocked"),
+        Some(p) if p.compiled.steps.is_empty() => Some("the plan has nothing to apply"),
+        Some(_) => None,
+    }
+}
+
+/// A plan that cannot be applied: the reason on stderr for an optional step, else the failure.
+fn not_applied(optional: bool, why: &str) -> Result<(), String> {
+    if optional {
+        eprintln!("ui-shot: ai-apply skipped: {why}");
+        Ok(())
+    } else {
+        Err(why.to_string())
+    }
 }
 
 /// `assert KIND N` or `assert KIND >=N` / `<=N`; KIND is `selected` or a model total
@@ -834,6 +884,17 @@ shot a.png").is_ok());
     fn presentation_and_ai_steps_parse() {
         let s = parse("seq out\ndrag 1,2 3,4 5 l 1\nbox 0,0 1,1\nscroll 5,5 0,-40\ncam 1,2,3 0,0,0\nai-wait 60 5\nai-apply\nsave a.ddc\nshots 2\nshot a.png\n").unwrap();
         assert_eq!(s.len(), 10);
+    }
+
+    #[test]
+    fn ai_apply_may_be_optional_and_nothing_to_apply_is_named() {
+        assert_eq!(parse("ai-apply optional
+shot a.png").unwrap()[0].arg, "optional");
+        assert!(parse("ai-apply maybe
+shot a.png").unwrap_err().contains("line 1"));
+        assert!(not_applied(true, "the plan is blocked").is_ok());
+        assert_eq!(not_applied(false, "the plan is blocked").unwrap_err(), "the plan is blocked");
+        assert_eq!(nothing_to_apply(None), Some("the assistant has no plan to apply"));
     }
 
     #[test]
