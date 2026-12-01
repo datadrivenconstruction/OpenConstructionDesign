@@ -132,6 +132,10 @@ impl Core {
             return self.group_call(spec, &args, actor, &h);
         }
         if self.group_open(actor) {
+            // a write told busy leaves a trace: the person sees the agent was held back
+            if !matches!(spec.access, Access::Read) {
+                self.audit_as(actor, "apply", None, None, "busy");
+            }
             return busy_because("changeset_open");
         }
         if spec.name == "family_draft" {
