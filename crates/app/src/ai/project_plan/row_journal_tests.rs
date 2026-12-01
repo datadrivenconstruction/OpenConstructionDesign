@@ -228,3 +228,13 @@ fn a_railing_put_in_place_is_the_same_railing() {
     m.batch_walls("wall_railing", |db| ddc_model::put_railing(db, &higher, Some(id))).unwrap();
     assert!(m.retaken_since(h).is_empty());
 }
+
+#[test]
+fn a_wall_undo_brought_back_is_not_waiting_for_another() {
+    let (mut m, _, ids) = model(3);
+    let h = m.change_head();
+    m.delete_wall(ids[2]).unwrap();
+    m.undo().unwrap();
+    m.batch_walls("wall_over", |db| Ok(db.execute(SAME_ROW, [ids[2]])?)).unwrap();
+    assert!(m.retaken_since(h).is_empty());
+}

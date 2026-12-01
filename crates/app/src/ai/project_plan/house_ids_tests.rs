@@ -20,6 +20,9 @@ use crate::ai::rows::ELEMENT_TABLES;
 use crate::ai::{SessionCfg, UiSession};
 use crate::editor::Editor;
 
+/// The answer of a tool that an element's pin stopped.
+const REFUSED: i64 = -1;
+
 const WAIT: Duration = Duration::from_secs(180);
 
 /// Past the capture of the test harness.
@@ -29,8 +32,15 @@ fn say(s: &str) {
     }
 }
 
+/// What the card says of locks: the rows it lists, each with its item and its cells before, and
+/// the issues that speak of a lock.
+struct Locks {
+    rows: Vec<(Option<u32>, Vec<Option<String>>)>,
+    issues: Vec<String>,
+}
+
 /// One tool call, then Apply: the deletions of the answer, of the card and of the steps by name.
-fn step(ed: &mut Editor, tool: &str, args: J) -> (i64, BTreeSet<Key>, BTreeSet<Key>) {
+fn step(ed: &mut Editor, tool: &str, args: J) -> (i64, BTreeSet<Key>, BTreeSet<Key>, Locks) {
     let provider = ScriptedProvider::new(vec![
         vec![Script::Tool { name: tool.into(), args }],
         vec![Script::Text("done".into())],
@@ -63,6 +73,11 @@ fn step(ed: &mut Editor, tool: &str, args: J) -> (i64, BTreeSet<Key>, BTreeSet<K
         }
     }
     let parsed: J = serde_json::from_str(&reply).unwrap_or(J::Null);
+    if parsed["error"].as_str().is_some_and(|e| e.contains("pinned")) {
+        assert!(s.plan().is_none_or(|p| p.items.is_empty()), "a refused revision drafted something");
+        s.end();
+        return (REFUSED, BTreeSet::new(), BTreeSet::new(), Locks { rows: vec![], issues: vec![] });
+    }
     let answer = parsed["changes"]["deleted"].as_i64().unwrap_or_else(|| panic!("setup: {tool}: {reply}"));
     let plan = s.plan().unwrap_or_else(|| panic!("setup: no plan")).clone();
     if !plan.unreviewed.is_empty() || s.redraft().is_some() {
@@ -85,7 +100,15 @@ fn step(ed: &mut Editor, tool: &str, args: J) -> (i64, BTreeSet<Key>, BTreeSet<K
         .filter(|e| e.kind == RowKind::Deleted && ELEMENT_TABLES.contains(&e.key.0.as_str()))
         .map(|e| e.key.clone())
         .collect();
-    (answer, card, deletes(&plan.compiled.steps))
+    let gone = |e: &&crate::ai::plan::ElemDiff| e.key.0 == "param_lock" && e.kind == RowKind::Deleted;
+    let rows = plan
+        .diff
+        .iter()
+        .filter(gone)
+        .map(|e| (e.item, e.cells.iter().map(|c| c.before.clone()).collect()))
+        .collect();
+    let issues = plan.issues.iter().map(|i| i.text_key.to_string()).filter(|k| k.contains("lock")).collect();
+    (answer, card, deletes(&plan.compiled.steps), Locks { rows, issues })
 }
 
 /// What a person put on elements, with its text: (what, element, text).
@@ -118,7 +141,7 @@ fn run(what: &str) {
             ed.model.set_param_lock(&l).unwrap();
         }
         "pin" => {
-            let p: Vec<(&str, i64)> = keys.iter().map(|k| (k.0.as_str(), k.1)).collect();
+            let p: Vec<(&str, i64)> = keys.iter().filter(|k| k.0 == "mep_run").map(|k| (k.0.as_str(), k.1)).collect();
             ed.model.pin(&p).unwrap();
         }
         "note" | "mark" => {
@@ -135,12 +158,17 @@ fn run(what: &str) {
     let mine = |x: &(String, Key, String)| x.0 == what;
     let put: BTreeSet<_> = marks(&ed).into_iter().filter(mine).collect();
     assert!(what == "bare" || !put.is_empty(), "setup: {what}");
-    let (answer, card, named) = step(&mut ed, "revise_project", json!({"changes": {"floors": 3}}));
+    let (answer, card, named, locks) = step(&mut ed, "revise_project", json!({"changes": {"floors": 3}}));
     let after = elements(&ed);
     let kept: BTreeSet<_> = marks(&ed).into_iter().filter(mine).collect();
     // by the commands of the plan and the rows alone
     let real: BTreeSet<Key> =
         before.keys().filter(|k| !after.contains_key(*k) || named.contains(*k)).cloned().collect();
+    if what == "pin" {
+        // a pinned duct stops the whole revision: nothing is lost
+        assert_eq!((answer, after == before, kept == put), (REFUSED, true, true), "{what}");
+        return;
+    }
     let lost: BTreeSet<Key> = put.difference(&kept).map(|x| x.1.clone()).collect();
     say(&format!(
         "IDS {what}: before {}, answer {answer}, card {}, named or gone {}, put {}, not as put {}",
@@ -177,6 +205,14 @@ fn run(what: &str) {
             was.map_or("-", |s| s.as_str()),
             now.map_or("-", |s| s.as_str())
         ));
+    }
+    say(&format!("IDS {what} locks on the card: {} rows, issues {:?}, first {:?}", locks.rows.len(), locks.issues, locks.rows.first()));
+    if what == "lock" {
+        assert_eq!(lost.len(), 28, "setup: the locks lost");
+        // as it is: a row of the lock table for each, under no item, and no issue about locks
+        assert_eq!(locks.rows.len(), lost.len());
+        assert!(locks.rows.iter().all(|r| r.0.is_none() && r.1.contains(&Some("mep_run".to_string()))));
+        assert!(locks.issues.is_empty(), "{:?}", locks.issues);
     }
     let over: Vec<&Key> = card.difference(&real).collect();
     let under: Vec<&Key> = real.difference(&card).collect();
