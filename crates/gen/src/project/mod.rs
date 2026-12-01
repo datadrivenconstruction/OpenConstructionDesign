@@ -726,7 +726,7 @@ pub struct GCurtain {
 }
 
 /// The fit-out of one room: the rule set it took and what the checks found.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct RoomFit {
     /// Index into the storey rooms.
     pub room: usize,
@@ -734,6 +734,8 @@ pub struct RoomFit {
     pub rule: String,
     /// The drain stack in the plan, when the room has drained pieces.
     pub stack: Option<(f64, f64)>,
+    /// A second drain stack of a WC whose pieces one stack cannot serve within the drain rules.
+    pub stack2: Option<(f64, f64)>,
     /// Item id, branch length to the stack along the walls, its drop at the rule fall.
     pub drains: Vec<(String, f64, f64)>,
     /// Floor fall drops of the walk-in showers.
@@ -744,6 +746,28 @@ pub struct RoomFit {
     pub triangle: Option<[f64; 3]>,
     /// What the rule set asked for and did not get, and drains past their limits.
     pub issues: Vec<String>,
+}
+
+impl RoomFit {
+    /// The stack a piece at `at` drains to: the nearer one along the walls.
+    pub fn stack_at(&self, at: (f64, f64)) -> Option<(f64, f64)> {
+        let run = |s: &(f64, f64)| (at.0 - s.0).abs() + (at.1 - s.1).abs();
+        self.stack.into_iter().chain(self.stack2).min_by(|a, b| run(a).total_cmp(&run(b)))
+    }
+}
+
+/// As derived, the second stack named only where there is one.
+impl std::fmt::Debug for RoomFit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let RoomFit { room, rule, stack, stack2, drains, falls, turning, triangle, issues } = self;
+        let mut d = f.debug_struct("RoomFit");
+        d.field("room", room).field("rule", rule).field("stack", stack);
+        if let Some(s) = stack2 {
+            d.field("stack2", s);
+        }
+        d.field("drains", drains).field("falls", falls).field("turning", turning);
+        d.field("triangle", triangle).field("issues", issues).finish()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
