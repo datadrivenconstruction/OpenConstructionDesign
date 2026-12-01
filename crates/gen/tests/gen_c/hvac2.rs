@@ -144,9 +144,11 @@ fn no_duct_clashes_with_structure() {
     assert!(m.clashes.is_empty(), "{:#?}", m.clashes);
     let depth = 0.2;
     let mut beams = vec![];
+    // the grid axes are the building's, kept on the ground storey: a beam line on every storey
+    let xs: Vec<f64> = p.storeys[0].layout.grids.iter().filter(|g| (g.a.0 - g.b.0).abs() < 1e-6).map(|g| g.a.0).collect();
     for st in &p.storeys {
         let soffit = st.elevation + st.height - rule("services.slab");
-        let xs: Vec<f64> = st.layout.grids.iter().filter(|g| (g.a.0 - g.b.0).abs() < 1e-6).map(|g| g.a.0).collect();
+        let xs = xs.clone();
         let (y0, y1) = st.layout.slab.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
         for x in xs {
             beams.push(Beam { a: (x, y0), b: (x, y1), bottom: soffit - depth, top: soffit, width: 0.3 });
