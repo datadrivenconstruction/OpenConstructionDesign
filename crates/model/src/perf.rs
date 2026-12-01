@@ -26,14 +26,21 @@ pub fn enable(on: bool) {
 
 /// Times the enclosing scope as phase `name` when recording is on.
 #[must_use = "the span measures until it is dropped"]
-pub struct Span(Option<(&'static str, Instant)>);
+pub struct Span(Option<(&'static str, Instant)>, (&'static str, Instant));
 
 pub fn span(name: &'static str) -> Span {
-    Span(ON.load(Ordering::Relaxed).then(|| (name, Instant::now())))
+    Span(ON.load(Ordering::Relaxed).then(|| (name, Instant::now())), (name, Instant::now()))
 }
 
 impl Drop for Span {
     fn drop(&mut self) {
+        // EXPERIMENT, not for merge: every phase over 2 s goes past the test capture
+        let s = self.1 .1.elapsed().as_secs_f64();
+        if s > 2.0 {
+            let line = format!("TRACE {:?} {} {s:.1} s
+", std::thread::current().id(), self.1 .0);
+            let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
+        }
         let Some((name, t)) = self.0.take() else {
             return;
         };
