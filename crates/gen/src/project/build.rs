@@ -1676,13 +1676,16 @@ fn build_ruled(spec: &ProjectSpec) -> Result<GProject, GenError> {
     if may_replan(spec, &p) {
         let mut s = spec.clone();
         s.site.split_plan = true;
-        if let Ok(mut q) = sited(&s) {
-            if let Some(sp) = &mut q.site.split {
-                (sp.plinth_cut, sp.plinth_fill) = (p.site.cut, p.site.fill);
-                p = q;
-            } else {
-                p.site.split_why = q.site.split_why;
+        match sited(&s) {
+            Ok(mut q) => {
+                if let Some(sp) = &mut q.site.split {
+                    (sp.plinth_cut, sp.plinth_fill) = (p.site.cut, p.site.fill);
+                    p = q;
+                } else {
+                    p.site.split_why = q.site.split_why;
+                }
             }
+            Err(e) => p.site.split_why = format!("{}; the plan with room for the flights: {e}", p.site.split_why),
         }
     }
     finished(spec, p)
