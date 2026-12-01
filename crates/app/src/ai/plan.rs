@@ -728,6 +728,9 @@ pub struct PlanState {
     pub steps: Vec<(u32, Vec<ModelStep>)>,
     pub declared: HashMap<u32, HashSet<ElKey>>,
     pub skips: HashMap<u32, Vec<Skip>>,
+    /// Freed ids the items took, from the journal of the copy, with the change head each item
+    /// was compiled at; read for the items in `steps`.
+    pub retaken: HashMap<u32, (u64, ddc_model::Retaken)>,
     pub variants: Vec<VariantInfo>,
     pub variant: u32,
     pub allow_large: bool,
@@ -2331,6 +2334,7 @@ fn replay_with(
     st.steps.clear();
     st.declared.clear();
     st.skips.clear();
+    st.retaken.clear();
     let mut done: HashSet<u32> = HashSet::new();
     let mut slots = std::mem::take(&mut st.slots);
     let units = ed.tool.units;
@@ -2399,9 +2403,11 @@ fn replay_with(
                 if it.conflict.is_some() {
                     // the copy has the item's rows: compiled steps go with them, never applied
                     // while the conflict holds the item
+                    st.retaken.insert(it.id, (head, cx.ed.model.retaken_since(head)));
                     st.steps.push((it.id, steps));
                     continue;
                 }
+                st.retaken.insert(it.id, (head, cx.ed.model.retaken_since(head)));
                 let declared = std::mem::take(&mut cx.declared);
                 let skips = std::mem::take(&mut cx.skips);
                 if !skips.is_empty() {
@@ -2481,14 +2487,24 @@ pub fn group_diff(d: &ModelDiff) -> Vec<ElemDiff> {
     out
 }
 
-/// Every row the plan created. One that reads as changed against the base took a freed id:
-/// without AUTOINCREMENT a new row may reuse the top one, after a delete by name or a cascade.
-pub fn reused_ids(st: &PlanState) -> HashSet<ElKey> {
+/// The rows the plan's steps name as created.
+fn named_new(st: &PlanState) -> HashSet<ElKey> {
     st.steps
         .iter()
         .flat_map(|x| x.1.iter())
         .flat_map(exec::created_keys)
         .collect()
+}
+
+/// Every row the plan created. One that reads as changed against the base took a freed id:
+/// without AUTOINCREMENT a new row may reuse the top one, after a delete by name or a cascade.
+/// The steps name only part of what they write, the journal of the copy has every freed id taken.
+pub fn reused_ids(st: &PlanState) -> HashSet<ElKey> {
+    let mut out = named_new(st);
+    for (id, _) in &st.steps {
+        out.extend(st.retaken.get(id).into_iter().flat_map(|r| r.1.keys().cloned()));
+    }
+    out
 }
 
 /// What one new item did, for the reply to the model. `diff` covers the rows it touched but
@@ -2499,7 +2515,7 @@ pub fn item_counts(
     diff: &ModelDiff,
     touched: &ddc_model::Changes,
 ) -> (usize, usize, usize) {
-    let mut t = ItemTally::new(steps);
+    let mut t = ItemTally::new(steps, 0, ddc_model::Retaken::new());
     t.add(diff);
     t.finish(st, touched)
 }
@@ -2508,14 +2524,24 @@ pub fn item_counts(
 /// counts once, as on one page.
 pub struct ItemTally {
     own: HashSet<ElKey>,
+    /// Ids of `own` an earlier element had; deleted from `head` on: this item deleted it.
+    head: u64,
+    retaken: ddc_model::Retaken,
     seen: HashMap<ElKey, u8>,
     c: (usize, usize, usize),
 }
 
 impl ItemTally {
-    pub fn new(steps: &[ModelStep]) -> ItemTally {
-        let own = steps.iter().flat_map(exec::created_keys).collect();
-        ItemTally { own, seen: HashMap::new(), c: (0, 0, 0) }
+    /// `retaken`: since `head`, where the item was compiled.
+    pub fn new(steps: &[ModelStep], head: u64, retaken: ddc_model::Retaken) -> ItemTally {
+        let mut own: HashSet<ElKey> = steps.iter().flat_map(exec::created_keys).collect();
+        own.extend(retaken.keys().cloned());
+        ItemTally { own, head, retaken, seen: HashMap::new(), c: (0, 0, 0) }
+    }
+
+    /// The item deleted the element whose id it took.
+    fn removed(&self, k: &ElKey) -> bool {
+        self.retaken.get(k).is_some_and(|gone| *gone >= self.head)
     }
 
     pub fn add(&mut self, diff: &ModelDiff) {
@@ -2534,7 +2560,17 @@ impl ItemTally {
             }
             *had |= bit;
             match e.kind {
-                _ if self.own.contains(&e.key) => self.c.0 += 1,
+                // the new element is gone again: only what had its id before is lost
+                RowKind::Deleted if self.retaken.contains_key(&e.key) => {
+                    self.c.2 += usize::from(self.removed(&e.key));
+                }
+                _ if self.own.contains(&e.key) => {
+                    self.c.0 += 1;
+                    // the element that had the id, when this item deleted it
+                    if e.kind == RowKind::Changed && self.removed(&e.key) {
+                        self.c.2 += 1;
+                    }
+                }
                 RowKind::Created | RowKind::Changed => self.c.1 += 1,
                 RowKind::Deleted => self.c.2 += 1,
             }
@@ -2544,7 +2580,10 @@ impl ItemTally {
     pub fn finish(self, st: &PlanState, touched: &ddc_model::Changes) -> (usize, usize, usize) {
         let mut c = self.c;
         if !touched.all {
-            let earlier: HashSet<ElKey> = reused_ids(st);
+            let earlier: HashSet<ElKey> = named_new(st);
+            // an element of an earlier item this one deleted and made again
+            let again = |k: &&ElKey| self.removed(k) && self.seen.get(*k) == Some(&1);
+            c.2 += earlier.iter().filter(again).count();
             c.2 += earlier
                 .iter()
                 .filter(|k| {
@@ -2635,7 +2674,16 @@ pub fn attribute(diff: &mut [ElemDiff], st: &PlanState, ed: &Editor) -> usize {
         .map(|r| ((rows::key_of(r).table(), r.id()), r))
         .collect();
     let mut creators: HashMap<ElKey, u32> = HashMap::new();
+    let mut removers: HashMap<ElKey, u32> = HashMap::new();
     for (id, steps) in &st.steps {
+        for (k, gone) in st.retaken.get(id).into_iter().flat_map(|r| &r.1) {
+            creators.insert(k.clone(), *id);
+            // the item that was compiling when the old element went
+            let at = st.steps.iter().filter_map(|s| Some((st.retaken.get(&s.0)?.0, s.0)));
+            if let Some((_, by)) = at.filter(|(head, _)| head <= gone).max() {
+                removers.entry(k.clone()).or_insert(by);
+            }
+        }
         for k in steps.iter().flat_map(exec::created_keys) {
             creators.insert(k, *id);
         }
@@ -2651,7 +2699,9 @@ pub fn attribute(diff: &mut [ElemDiff], st: &PlanState, ed: &Editor) -> usize {
         // both halves of a reused id: the new element is its creator's, the old one its remover's
         e.item = match (e.kind, creators.get(&e.key).copied()) {
             (RowKind::Created, Some(c)) => Some(c),
-            (RowKind::Deleted, Some(c)) => declaring(&e.key, Some(c)),
+            (RowKind::Deleted, Some(c)) => {
+                removers.get(&e.key).copied().or_else(|| declaring(&e.key, Some(c)))
+            }
             _ => declaring(&e.key, None),
         };
         let table = rows::ELEMENT_TABLES.iter().copied().find(|t| *t == e.key.0);

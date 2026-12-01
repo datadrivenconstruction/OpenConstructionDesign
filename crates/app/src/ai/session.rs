@@ -868,7 +868,8 @@ impl Core {
             );
             return Err(no_effect_text(&skips));
         }
-        let mut tally = plan::ItemTally::new(&steps);
+        let retaken = self.ed.model.retaken_since(head);
+        let mut tally = plan::ItemTally::new(&steps, head, retaken.clone());
         let read = self
             .ed
             .model
@@ -906,6 +907,7 @@ impl Core {
         self.plan.next_item = id;
         self.plan.units.insert(id, self.ed.tool.units);
         self.plan.steps.push((id, steps));
+        self.plan.retaken.insert(id, (head, retaken));
         self.plan.declared.insert(id, declared);
         if !skips.is_empty() {
             self.plan.skips.insert(id, skips);
