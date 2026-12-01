@@ -270,7 +270,7 @@ impl Inv {
         Ok(self)
     }
 
-    fn encode(&self) -> String {
+    pub(crate) fn encode(&self) -> String {
         let items = self.0.iter().map(|(s, a)| {
             J::Array(vec![
                 J::String(s.clone()),

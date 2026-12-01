@@ -16,7 +16,7 @@ use crate::modify::{Target, Xf};
 use crate::ops::{Inv, Snapshots};
 use crate::{Error, Model};
 
-const PINNED_MSG: &str = "element is pinned";
+pub(crate) const PINNED_MSG: &str = "element is pinned";
 
 /// Element position: when these columns change, a pinned element rejects the edit.
 /// Heights and vertical constraints are excluded: regeneration may adjust them.
@@ -184,6 +184,45 @@ pub(crate) fn pin_triggers(db: &Connection) -> Result<(), Error> {
     }
     db.execute_batch(&sql)?;
     Ok(())
+}
+
+/// What the pins hold now: pinned element to the values of its held columns and of its outline.
+pub(crate) fn held_rows(
+    db: &Connection,
+) -> Result<std::collections::HashMap<(String, i64), Vec<Vec<Value>>>, Error> {
+    let pins: Vec<(String, i64)> = db
+        .prepare_cached("SELECT kind,ref FROM el_pin")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let read = |sql: &str, id: i64| -> Result<Vec<Vec<Value>>, Error> {
+        let mut st = db.prepare_cached(sql)?;
+        let n = st.column_count();
+        let rows = st
+            .query_map([id], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>())?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    };
+    let mut out = std::collections::HashMap::new();
+    for (kind, id) in pins {
+        let mut vals = vec![];
+        for (t, cols) in PIN_TABLES.iter().chain(clip::reg::LANE_PINS) {
+            if *t != kind.as_str() || !has_table(db, t)? {
+                continue;
+            }
+            let have = table_cols(db, t)?;
+            let mut cols: Vec<&str> =
+                cols.iter().copied().filter(|c| have.iter().any(|h| h == c)).collect();
+            cols.insert(0, "id");
+            vals.extend(read(&format!("SELECT {} FROM {t} WHERE id=?1", cols.join(",")), id)?);
+        }
+        for (v, owner, parent) in PIN_VERTICES {
+            if *parent == kind.as_str() && has_table(db, v)? {
+                vals.extend(read(&format!("SELECT * FROM {v} WHERE {owner}=?1 ORDER BY rowid"), id)?);
+            }
+        }
+        out.insert((kind, id), vals);
+    }
+    Ok(out)
 }
 
 /// Whether the element is pinned: batch paths skip such rows instead of failing the whole operation.

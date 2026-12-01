@@ -16,7 +16,8 @@ use serde_json::Value as J;
 
 use ddc_ops::Actor;
 
-use crate::ops::{from_json, run_inv, Inv, Snapshots};
+use crate::op_revert::run_inv_alone;
+use crate::ops::{from_json, Inv, Snapshots};
 use crate::{Error, Model};
 
 /// Rows a single revert may snapshot; above this the revert is refused, not truncated.
@@ -629,7 +630,7 @@ impl Model {
             // failure rolls both back, so a batch is never reverted without its record.
             write_revert_audit(db, &audits)?;
             for r in sel.iter().rev() {
-                run_inv(db, &r.inv, Some(&*tracker))?;
+                run_inv_alone(db, &r.inv, Some(&*tracker))?;
             }
             Ok(((), 0, snaps.into_inv()))
         })?;
@@ -740,6 +741,22 @@ mod tests {
         m.undo().unwrap();
         m.undo().unwrap();
         assert!(m.ai_batches().unwrap().is_empty(), "undone batch is gone");
+    }
+
+    #[test]
+    fn revert_ai_does_not_move_a_pinned_element() {
+        let mut m = Model::open(":memory:").unwrap();
+        level(&m, 10, "AI");
+        let back = Inv::default().restore(m.sql(), "level", "rowid", 10).unwrap();
+        let s = raw_op(&m, "level_edit", &back.encode());
+        mark_ai(&m, s, "Move level");
+        m.sql().execute("UPDATE level SET elevation=2.0 WHERE id=10", []).unwrap();
+        m.pin(&[("level", 10)]).unwrap();
+        assert!(m.revert_ai(&[s]).is_err());
+        let at: f64 = m.sql().query_row("SELECT elevation FROM level WHERE id=10", [], |r| r.get(0)).unwrap();
+        assert_eq!(at, 2.0, "the pin holds");
+        m.unpin(&[("level", 10)]).unwrap();
+        m.revert_ai(&[s]).unwrap();
     }
 
     #[test]

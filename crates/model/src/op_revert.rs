@@ -10,7 +10,8 @@ use std::collections::{HashMap, HashSet};
 
 use rusqlite::{types::Value, OptionalExtension};
 
-use crate::ops::{log, run_inv, scope, Inv, Meta};
+use crate::groups::{held_rows, PINNED_MSG};
+use crate::ops::{from_json, log, run_inv, scope, Inv, Meta};
 use crate::{Error, Model};
 
 /// More newer steps than this are not simulated (each one is replayed).
@@ -32,6 +33,106 @@ pub enum RevertCheck {
     TooMany,
     /// Its inverse cannot be replayed on the current model, or would leave dangling references.
     Unsafe,
+}
+
+/// Unique column sets of `t`, its rowid key left out: `REPLACE` drops another row that has them.
+fn unique_keys(db: &rusqlite::Connection, t: &str) -> Result<Vec<Vec<String>>, Error> {
+    let names: Vec<String> = db
+        .prepare("SELECT name FROM pragma_index_list(?1) WHERE \"unique\"=1 AND partial=0")?
+        .query_map([t], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    for n in names {
+        let cols: Vec<Option<String>> = db
+            .prepare("SELECT name FROM pragma_index_info(?1) ORDER BY seqno")?
+            .query_map([n], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        out.extend(cols.into_iter().collect::<Option<Vec<_>>>().filter(|c| !c.is_empty()));
+    }
+    Ok(out)
+}
+
+/// Rows other than its own that the replacing insert `sql` drops, as `(table, rowid)`.
+fn dropped_by(
+    db: &rusqlite::Connection,
+    sql: &str,
+    args: &[Value],
+    keys: &mut HashMap<String, Vec<Vec<String>>>,
+) -> Result<Vec<(String, i64)>, Error> {
+    let Some(rest) = sql.strip_prefix("INSERT OR REPLACE INTO ") else { return Ok(vec![]) };
+    let (Some(t), Some(open), Some(close)) = (table_word(rest), rest.find('('), rest.find(')')) else {
+        return Ok(vec![]);
+    };
+    if open > close {
+        return Ok(vec![]);
+    }
+    let cols: Vec<&str> = rest[open + 1..close].split(',').map(str::trim).collect();
+    let Some(Value::Integer(own)) = cols.iter().position(|c| *c == "rowid").and_then(|k| args.get(k)) else {
+        return Ok(vec![]);
+    };
+    if !keys.contains_key(&t) {
+        keys.insert(t.clone(), unique_keys(db, &t)?);
+    }
+    let mut out = vec![];
+    for key in &keys[&t] {
+        let vals: Option<Vec<Value>> =
+            key.iter().map(|k| args.get(cols.iter().position(|c| c == k)?).cloned()).collect();
+        let Some(mut vals) = vals else { continue };
+        let cond: Vec<String> = key.iter().enumerate().map(|(i, k)| format!("\"{k}\"=?{}", i + 1)).collect();
+        vals.push(Value::Integer(*own));
+        let sql = format!("SELECT rowid FROM {t} WHERE {} AND rowid<>?{}", cond.join(" AND "), vals.len());
+        let mut st = db.prepare_cached(&sql)?;
+        let rows = st.query_map(rusqlite::params_from_iter(vals), |r| r.get::<_, i64>(0))?;
+        for id in rows {
+            out.push((t.clone(), id?));
+        }
+    }
+    Ok(out)
+}
+
+/// Runs the inverse of a step out of its order. Its `INSERT OR REPLACE` fires no pin trigger and
+/// drops a row with the same unique key: both are refused, the caller's transaction rolls back.
+pub(crate) fn run_inv_alone(
+    db: &rusqlite::Connection,
+    inv: &str,
+    tracker: Option<&std::sync::Mutex<crate::changes::Tracker>>,
+) -> Result<(), Error> {
+    let pins = held_rows(db)?;
+    let serde_json::Value::Array(stmts) = serde_json::from_str::<serde_json::Value>(inv)? else {
+        return Err(Error::Invalid("bad op log".into()));
+    };
+    let mut keys = HashMap::new();
+    let mut gone: HashSet<(String, i64)> = HashSet::new();
+    let mut named: HashSet<(String, i64)> = HashSet::new();
+    let mut marks: Vec<(String, i64)> = vec![];
+    for s in &stmts {
+        let sql = s[0].as_str().unwrap_or_default();
+        let args: Vec<Value> = s[1].as_array().map_or(vec![], |a| a.iter().map(from_json).collect());
+        // an insert the guard of `run_inv` refuses is not looked at
+        if crate::sql_guard::is_row_edit(sql) {
+            gone.extend(dropped_by(db, sql, &args, &mut keys)?);
+        }
+        if sql.starts_with("DELETE FROM ") {
+            named.extend(row_of(sql, &args));
+            marks.extend(watermark_of(sql, &args));
+        }
+        run_inv(db, &serde_json::Value::Array(vec![s.clone()]).to_string(), tracker)?;
+    }
+    for (t, id) in gone {
+        let meant = named.contains(&(t.clone(), id)) || marks.iter().any(|m| m.0 == t && id > m.1);
+        let sql = format!("SELECT EXISTS(SELECT 1 FROM {t} WHERE rowid=?1)");
+        if !meant && !db.query_row(&sql, [id], |r| r.get::<_, bool>(0))? {
+            return Err(Error::Invalid(format!("revert refused: it would replace row {id} of {t}")));
+        }
+    }
+    let after = held_rows(db)?;
+    for (k, was) in &pins {
+        // a pin the step itself takes back holds nothing
+        if after.get(k).is_some_and(|now| now != was) {
+            return Err(Error::Invalid(format!("{PINNED_MSG}: {} {}", k.0, k.1)));
+        }
+    }
+    Ok(())
 }
 
 impl Model {
@@ -84,6 +185,13 @@ impl Model {
                     return none(RevertCheck::Conflict(t.clone()));
                 }
             }
+        }
+        let alone = {
+            let tx = scope(&mut self.db)?;
+            run_inv_alone(&tx, &inv, Some(&*self.tracker))
+        };
+        if alone.is_err() {
+            return none(RevertCheck::Unsafe);
         }
         Ok((RevertCheck::Ready, inv, mine))
     }
@@ -145,7 +253,7 @@ impl Model {
                 .count())
         };
         let before = dangling(&tx)?;
-        run_inv(&tx, &inv, Some(&*self.tracker))?;
+        run_inv_alone(&tx, &inv, Some(&*self.tracker))?;
         if dangling(&tx)? > before {
             return Err(Error::Invalid("revert refused: dangling references".into()));
         }
@@ -384,6 +492,82 @@ mod tests {
         assert!(!m.audit_op_live(row).unwrap());
         m.undo().unwrap();
         assert!(m.audit_op_live(row).unwrap());
+    }
+
+    /// A journal step whose undo writes the row back with the values it has now.
+    fn lost(m: &Model, table: &str, id: i64) -> i64 {
+        let inv = Inv::default().restore(m.sql(), table, "rowid", id).unwrap();
+        log(m.sql(), "test", 0, Meta { name: None, old: None, new: None }, &inv).unwrap();
+        m.last_op_seq().unwrap().unwrap()
+    }
+
+    #[test]
+    fn a_revert_does_not_move_a_pinned_element() {
+        let mut m = Model::open(":memory:").unwrap();
+        let a = m.add_level("A", 1.0).unwrap();
+        let seq = lost(&m, "level", a);
+        m.sql().execute("UPDATE level SET elevation=2.0 WHERE id=?1", [a]).unwrap();
+        m.add_level("B", 5.0).unwrap();
+        m.pin(&[("level", a)]).unwrap();
+        let at = |m: &Model| -> f64 {
+            m.sql().query_row("SELECT elevation FROM level WHERE id=?1", [a], |r| r.get(0)).unwrap()
+        };
+        assert_eq!(m.revert_check(seq).unwrap(), RevertCheck::Unsafe);
+        assert!(m.revert_op(seq).is_err());
+        assert_eq!(at(&m), 2.0, "the pin holds");
+        m.unpin(&[("level", a)]).unwrap();
+        m.revert_op(seq).unwrap();
+        assert_eq!(at(&m), 1.0, "without the pin the step goes back");
+    }
+
+    /// The vertices come back by replacing inserts, which fire no trigger of the pin.
+    #[test]
+    fn a_revert_does_not_change_the_outline_of_a_pinned_element() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.sql().execute_batch("PRAGMA foreign_keys=OFF").unwrap();
+        let put = |m: &Model, v: i64| {
+            let cols: Vec<String> = m
+                .sql()
+                .prepare("SELECT name FROM pragma_table_info('slab_vertex')")
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            let vals: Vec<String> =
+                cols.iter().map(|c| if c == "x" { v.to_string() } else { "0".into() }).collect();
+            let sql = format!(
+                "INSERT OR REPLACE INTO slab_vertex(rowid,{}) VALUES (900,{})",
+                cols.join(","),
+                vals.join(",")
+            );
+            m.sql().execute(&sql, []).unwrap();
+        };
+        let x = |m: &Model| -> f64 {
+            m.sql().query_row("SELECT x FROM slab_vertex WHERE rowid=900", [], |r| r.get(0)).unwrap()
+        };
+        put(&m, 1);
+        let seq = lost(&m, "slab_vertex", 900);
+        put(&m, 2);
+        m.add_level("B", 5.0).unwrap();
+        m.sql().execute("INSERT INTO el_pin(kind,ref) VALUES ('slab',0)", []).unwrap();
+        assert_eq!(m.revert_check(seq).unwrap(), RevertCheck::Unsafe);
+        assert!(m.revert_op(seq).is_err());
+        assert_eq!(x(&m), 2.0, "the pin holds");
+        m.sql().execute("DELETE FROM el_pin", []).unwrap();
+        assert_eq!(m.revert_check(seq).unwrap(), RevertCheck::Ready);
+    }
+
+    #[test]
+    fn a_revert_does_not_replace_a_row_with_the_same_unique_name() {
+        let mut m = Model::open(":memory:").unwrap();
+        let a = m.add_level("A", 1.0).unwrap();
+        let seq = lost(&m, "level", a);
+        m.sql().execute("UPDATE level SET name='old' WHERE id=?1", [a]).unwrap();
+        let b = m.add_level("A", 5.0).unwrap();
+        assert_ne!(m.revert_check(seq).unwrap(), RevertCheck::Ready);
+        assert!(m.revert_op(seq).is_err());
+        assert!(has_level(&m, b), "the row of the same name stays");
     }
 
     fn op_rows(m: &Model) -> Vec<(i64, String)> {
