@@ -66,13 +66,18 @@ fn each_stair_rises_the_height_of_its_own_storey() {
     // the 8 m storey needs more risers than a 3.6 m one, the equal storeys the same number
     assert!(risers[0] > risers[1], "{risers:?}");
     assert_eq!(risers[1], risers[2], "{risers:?}");
-    // the top storey has no stair above it
-    assert!(p.storeys[3].layout.stairs.is_empty());
+    // the top storey's stairs run on to the roof only by fire.stair_to_roof, at its own height
+    let top = &p.storeys[3];
+    assert_eq!(top.layout.stairs.is_empty(), !ddc_gen::project::fire::stairs_to_roof(&s));
+    assert!(top.layout.stairs.iter().all(|g| g.height == top.height), "the top flights rise the top storey");
 }
 
 #[test]
 fn the_slab_openings_and_columns_follow_each_storey() {
-    let (_, p) = built(&tall_ground());
+    // columns stand on the grid of a frame; bearing walls get them only in a deep bay
+    let mut v = tall_ground();
+    v["design"] = json!({"structure": "frame"});
+    let (_, p) = built(&v);
     for k in 1..p.storeys.len() {
         assert!(!p.storeys[k].layout.slab_holes.is_empty(), "storey {k}: the stair opening is cut in its slab");
         assert!(!p.storeys[k].layout.slab.is_empty(), "storey {k}");
@@ -115,7 +120,7 @@ fn a_tall_ground_storey_keeps_the_building_in_one_piece() {
 
 fn tall_theatre() -> J {
     json!({"typology": "office", "floors": 3, "storey_heights": [14.0, 4.0, 4.0],
-           "floor_height": 4.0, "design": {"facade": "curtain"}})
+           "floor_height": 4.0, "design": {"facade": "curtain", "structure": "frame"}})
 }
 
 #[test]
