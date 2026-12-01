@@ -181,7 +181,7 @@ fn a_run_on_a_freed_id_starts_without_the_note_of_the_deleted_one() {
     assert_eq!(hung(&m).0, 0);
 }
 
-/// An import writes a pinned run over and its merge puts the place back: the write is not refused.
+/// The write of an importer itself is not refused: whether the place stays is for its merge.
 #[test]
 fn an_import_rewrites_a_pinned_run() {
     let (mut m, _, ids) = two_ducts();
