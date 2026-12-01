@@ -3,5 +3,6 @@
 *.svg text eol=lf
 # family texts are embedded and hashed: the same bytes on every platform
 *.ddcf text eol=lf
+*.fam text eol=lf
 
 crates/model/data/gltf/** -text
