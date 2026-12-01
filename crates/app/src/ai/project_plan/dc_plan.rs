@@ -125,7 +125,7 @@ pub(super) fn sync(
         rs.caps = r.caps;
         runs.push((sys(r.net), rs));
     }
-    let build = MepBuild {
+    let mut build = MepBuild {
         systems: Net::ALL.iter().map(|n| (n.name(spec.lang), n.kind())).collect(),
         runs,
         links,
@@ -134,6 +134,7 @@ pub(super) fn sync(
     // the links read the units' placement: settle the quantities the item holds back
     cx.ed.model.settle_derived()?;
     cx.ed.model.hold_derived();
+    cx.ed.model.mep_cut(&mut build)?;
     push(cx, out, ModelStep::Mep { build: Box::new(build), expect: vec![] })?;
     let Some(ModelStep::Mep { expect, .. }) = out.last() else {
         return Err("the data centre network was not built".into());

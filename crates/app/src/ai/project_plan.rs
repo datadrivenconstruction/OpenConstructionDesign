@@ -1821,7 +1821,7 @@ fn sync_ducts(
     }
     // components that stood before keep the links they have
     links.retain(|l| !old_comps.contains(&l.0));
-    let build = MepBuild {
+    let mut build = MepBuild {
         systems: std::iter::once(&h.names)
             .chain(&h.nets)
             .enumerate()
@@ -1838,6 +1838,7 @@ fn sync_ducts(
     // the links read the terminals' placement: settle the quantities the item holds back
     cx.ed.model.settle_derived()?;
     cx.ed.model.hold_derived();
+    cx.ed.model.mep_cut(&mut build)?;
     push(
         cx,
         out,
@@ -2126,7 +2127,7 @@ fn sync_mep(
     }
     // components that stood before keep the links they have
     let old_comps: BTreeSet<i64> = sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
-    let part = ddc_model::MepBuild {
+    let mut part = ddc_model::MepBuild {
         systems: build.systems.clone(),
         runs: new_runs.iter().map(|&i| build.runs[i].clone()).collect(),
         links: build.links.iter().filter(|l| !old_comps.contains(&l.0)).cloned().collect(),
@@ -2136,6 +2137,7 @@ fn sync_mep(
     };
     cx.ed.model.settle_derived()?;
     cx.ed.model.hold_derived();
+    cx.ed.model.mep_cut(&mut part)?;
     push(
         cx,
         out,

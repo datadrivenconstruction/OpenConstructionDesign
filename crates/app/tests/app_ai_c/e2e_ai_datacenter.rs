@@ -62,3 +62,40 @@ fn the_h07_data_centre_meets_every_oracle_after_apply() {
     let bad: Vec<_> = results.iter().filter(|r| !r.pass).map(|r| format!("{}: want {}, got {}", r.name, r.expected, r.measured)).collect();
     assert!(bad.is_empty(), "failed oracles:\n{}", bad.join("\n"));
 }
+
+/// The mains and feeders of the data centre pass its walls and slabs through the sleeves and
+/// holes the project cuts for them: nothing of the network is left inside the structure.
+#[test]
+fn the_data_centre_cuts_sleeves_where_its_runs_cross_walls_and_slabs() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    let spec = json!({
+        "typology": "office", "floors": 1, "floor_height": 5.0, "band_depth": 24.0,
+        "footprint": {"width": 72.0},
+        "rooms": [
+            {"name": "Data hall", "kind": "technical", "area": 720.0, "count": 3},
+            {"name": "UPS room", "kind": "technical", "area": 150.0, "count": 2},
+            {"name": "Battery room", "kind": "technical", "area": 100.0, "count": 2},
+            {"name": "Chiller plant", "kind": "technical", "area": 120.0}
+        ],
+        "rules": {"dc.racks": 600}
+    });
+    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    apply_and_check(&mut s, &mut ed);
+    let voids: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT COUNT(*) FROM opening WHERE kind='void'", [], |r| r.get(0))
+        .unwrap();
+    assert!(voids > 0, "no sleeve was cut");
+    let hits: Vec<_> = ed
+        .model
+        .mep_clashes(None, 1e-6)
+        .unwrap()
+        .into_iter()
+        .filter(|c| c.other == "wall" || c.other == "slab")
+        .collect();
+    assert!(hits.is_empty(), "{} runs inside walls or slabs: {hits:?}", hits.len());
+}

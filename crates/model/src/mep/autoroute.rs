@@ -738,6 +738,34 @@ impl Model {
         self.plan_site(reqs, self.read_site()?)
     }
 
+    /// Sleeves and slab holes for the runs of a build laid out elsewhere, as a planned network
+    /// gets them. A sleeve meeting an opening the wall has is left out: a rebuilt run keeps the
+    /// void it had, and openings never overlap.
+    pub fn mep_cut(&self, b: &mut MepBuild) -> Result<(), Error> {
+        if b.runs.is_empty() {
+            return Ok(());
+        }
+        let site = self.read_site()?;
+        let given = b.sleeves.len();
+        let mut out = Planned { build: std::mem::take(b), ..Planned::default() };
+        finish(&site, &mut out);
+        let mut st = self.db.prepare_cached("SELECT along, along+width, sill, sill+height FROM opening WHERE wall=?1")?;
+        let cut = out.build.sleeves.split_off(given);
+        let mut keep = vec![];
+        for (wall, o) in cut {
+            let has: Vec<[f64; 4]> = st
+                .query_map([wall], |r| Ok([r.get::<_, f64>(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?
+                .collect::<Result<_, _>>()?;
+            let (a, z) = ((o.along, o.along + o.width), (o.sill, o.sill + o.height));
+            if !has.iter().any(|h| a.0 < h[1] && h[0] < a.1 && z.0 < h[3] && h[2] < z.1) {
+                keep.push((wall, o));
+            }
+        }
+        out.build.sleeves.extend(keep);
+        *b = out.build;
+        Ok(())
+    }
+
     fn plan_site(&self, reqs: &[NetReq], mut site: Site) -> Result<Planned, Error> {
         let mut out = Planned::default();
         // every riser asked for is known before any system routes: an earlier system's branches
