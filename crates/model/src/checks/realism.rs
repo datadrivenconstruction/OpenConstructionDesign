@@ -299,9 +299,13 @@ fn box_gap(a: &[f64; 6], b: &[f64; 6]) -> f64 {
 struct BoxCells {
     map: HashMap<[i64; 3], Vec<usize>>,
     wide: Vec<usize>,
+    boxes: usize,
+    entries: usize,
 }
 
 const BOX_CELLS_MAX: f64 = 512.0;
+/// Cell entries kept in all; boxes added past it are `wide`.
+const CELL_ENTRIES_MAX: usize = 1_000_000;
 
 impl BoxCells {
     /// Cells of a box grown by `pad`; `None` when there are too many of them.
@@ -320,17 +324,28 @@ impl BoxCells {
     }
 
     fn add(&mut self, n: usize, b: &[f64; 6]) {
-        match Self::cells(b, 0.0) {
-            Some(c) => c.for_each(|k| self.map.entry(k).or_default().push(n)),
+        self.boxes += 1;
+        match Self::cells(b, 0.0).filter(|_| self.entries < CELL_ENTRIES_MAX) {
+            Some(c) => {
+                for k in c {
+                    self.map.entry(k).or_default().push(n);
+                    self.entries += 1;
+                }
+            }
             None => self.wide.push(n),
         }
     }
 
     /// Numbers of the boxes that may lie within `tol` of `b`, rising; `None`: all may.
     fn near(&self, b: &[f64; 6], tol: f64) -> Option<Vec<usize>> {
+        let cells = Self::cells(b, tol + 1e-6)?;
         let mut v = self.wide.clone();
-        for k in Self::cells(b, tol + 1e-6)? {
+        for k in cells {
             v.extend(self.map.get(&k).into_iter().flatten());
+            // more hits than boxes: a plain scan is cheaper
+            if v.len() > self.boxes {
+                return None;
+            }
         }
         v.sort_unstable();
         v.dedup();
@@ -344,8 +359,24 @@ pub(super) fn near_pairs(boxes: &[[f64; 6]], tol: f64) -> Vec<(usize, usize)> {
     order.sort_by(|&a, &b| boxes[a][0].total_cmp(&boxes[b][0]));
     let mut out = vec![];
     let mut placed = BoxCells::default();
+    // all placed boxes, pruned along x only when a box has to scan them
+    let mut active: Vec<usize> = vec![];
     for (n, &i) in order.iter().enumerate() {
-        let found = placed.near(&boxes[i], tol).unwrap_or_else(|| (0..n).collect());
+        let x = boxes[i][0];
+        // nothing placed before reaches a box without a start along x, nor any box after it
+        if x.is_nan() {
+            placed = BoxCells::default();
+            active.clear();
+        }
+        let reaches = |r: &usize| boxes[order[*r]][3] + tol >= x;
+        placed.wide.retain(reaches);
+        let found = match placed.near(&boxes[i], tol) {
+            Some(v) => v,
+            None => {
+                active.retain(reaches);
+                active.clone()
+            }
+        };
         for j in found.into_iter().map(|r| order[r]) {
             if boxes[j][3] + tol >= boxes[i][0] && box_gap(&boxes[i], &boxes[j]) <= tol {
                 out.push((i.min(j), i.max(j)));
@@ -355,6 +386,7 @@ pub(super) fn near_pairs(boxes: &[[f64; 6]], tol: f64) -> Vec<(usize, usize)> {
             }
         }
         placed.add(n, &boxes[i]);
+        active.push(n);
     }
     out
 }
