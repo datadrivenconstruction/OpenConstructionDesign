@@ -241,5 +241,14 @@ fn zz_probe_school_keys() {
             }
         }
     }
+    for (p, tag) in [(&a, "3"), (&c, "4")] {
+        let s = &p.storeys[1];
+        let near = |q: (f64, f64)| q.0 > 31.5 && q.0 < 36.5 && q.1 > 9.0 && q.1 < 17.8;
+        eprintln!("KPROBE2 f{tag} shafts {:?}", s.layout.shafts.iter().filter(|x| x.ring.iter().any(|q| near(*q))).collect::<Vec<_>>());
+        eprintln!("KPROBE2 f{tag} columns {:?}", s.layout.columns.iter().filter(|x| near(x.at)).collect::<Vec<_>>());
+        eprintln!("KPROBE2 f{tag} fixtures {:?}", s.layout.fixtures.iter().filter(|x| near(x.at)).map(|f| (f.family, f.ty, f.at, f.z)).collect::<Vec<_>>());
+        eprintln!("KPROBE2 f{tag} walls {:?}", s.layout.walls.iter().filter(|w| near(w.a) || near(w.b)).collect::<Vec<_>>());
+        eprintln!("KPROBE2 f{tag} fit {:?}", s.fit.iter().filter(|x| s.rooms.get(x.room).is_some_and(|r| r.kind == ddc_gen::project::RoomKind::Staff)).collect::<Vec<_>>());
+    }
     panic!("probe end");
 }
