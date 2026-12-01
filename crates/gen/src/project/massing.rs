@@ -7,16 +7,21 @@
 use super::build::{build_bar, build_bar_one_stair, place, place_fit};
 use super::design::Massing;
 use super::facade;
+use super::fit_rules::Placed;
+use super::furnish::RoomIn;
 use super::limits::BAND_DEPTH;
 use super::{slots, GHvac, GProject, PRole, PRoom, PStorey, ProjectSpec, RoomKind};
 use crate::check::dist_to_seg;
-use crate::{GLayout, GOpening, GRoom, GWall, GenError, WallRole};
+use crate::{GFixture, GLayout, GOpening, GRoom, GWall, GenError, WallRole};
+use std::collections::HashSet;
 
 type P = (f64, f64);
 
 const EPS: f64 = 1e-6;
 const DOOR: f64 = 1.2;
 const DOOR_H: f64 = 2.1;
+/// Clear strip round a door swing on a side the fit-out no longer reads.
+const DOOR_GAP: f64 = 0.15;
 /// Set-back of a podium when the brief names none, m.
 const PODIUM_STEP: f64 = 3.0;
 const MAX_STAIRS: usize = (slots::SHAFTS - slots::STAIRS) as usize;
@@ -438,6 +443,9 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
     let mut storeys = Vec::with_capacity(n);
     // each wing carries a turned copy of the bar's ventilation; links follow the merge offsets
     let mut offs = vec![vec![0usize; n]; parts.len()];
+    let fit_rules = super::fit_rules::rules_for(spec.furnish.as_ref()).ok();
+    // where each fixture of a storey went when the rooms at the joints were furnished again
+    let mut went: Vec<Vec<Option<usize>>> = Vec::with_capacity(n);
     for (k, bs) in bar.storeys.iter().enumerate() {
         let mut acc: Option<PStorey> = None;
         for (i, part) in parts.iter().enumerate() {
@@ -462,12 +470,13 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
             }
         }
         let mut s = acc.expect("a block has its bar");
+        let own_rooms = s.rooms.len();
         for (j, c) in corners.iter().enumerate() {
             corner_hall(&mut s, *c, w, d, k, j, spec.lang);
             let i = s.rooms.len() - 1;
             fit_added(spec, &mut s, i);
         }
-        inner_joints(&mut s.layout);
+        let joint = inner_joints(&mut s.layout);
         s.layout.slab = outline.clone();
         if let Some(h) = &court {
             s.layout.slab_holes.push(h.clone());
@@ -475,7 +484,8 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
         clear_grid_ends(&mut s.layout.grids, &outline, court.as_deref());
         let h = s.height;
         // the fit-out already stands: a new window keeps clear of its tall pieces
-        let tall: Vec<[f64; 4]> = super::fit_rules::rules_for(spec.furnish.as_ref())
+        let tall: Vec<[f64; 4]> = fit_rules
+            .as_ref()
             .map(|r| {
                 s.layout
                     .fixtures
@@ -488,6 +498,12 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
             if s.rooms[ri].kind.habitable() && !lit(&s.layout, ri) {
                 facade::relight(&mut s.layout, ri, h, &tall);
             }
+        }
+        if let Some(r) = &fit_rules {
+            let linked: HashSet<usize> =
+                bar.hvac.links.iter().filter(|l| l.storey == k).flat_map(|l| offs.iter().map(move |o| o[k] + l.fixture)).collect();
+            let other: Vec<&GLayout> = bar.storeys.iter().enumerate().filter(|(j, _)| *j != k).map(|(_, b)| &b.layout).collect();
+            went.push(refit_joints(spec, r, &mut s, &joint, (own_rooms, &linked, &other)));
         }
         storeys.push(s);
     }
@@ -532,6 +548,11 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
     for (i, part) in parts.iter().enumerate() {
         add_wing_hvac(&mut p.hvac, &bar.hvac, part.quarter, part.at, &offs[i], n);
     }
+    for l in &mut p.hvac.links {
+        if let Some(j) = went.get(l.storey).and_then(|m| m.get(l.fixture).copied().flatten()) {
+            l.fixture = j;
+        }
+    }
     // each wing repeats the bar's air system: its counts and flows add up
     for m in p.metrics.iter_mut().filter(|m| m.0.starts_with("hvac_")) {
         m.1 *= parts.len() as f64;
@@ -557,7 +578,8 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
 
 /// Walls each part laid as its outside that the joined block covers on both sides (a wing's
 /// end against a corner hall, two wings meeting) are inner walls: no windows, no entrances.
-pub(super) fn inner_joints(l: &mut GLayout) {
+/// Returns those walls.
+pub(super) fn inner_joints(l: &mut GLayout) -> Vec<usize> {
     let rooms: Vec<&[P]> = l.rooms.iter().map(|r| r.polygon.as_slice()).collect();
     let covered = |q: P| rooms.iter().any(|r| crate::check::inside(r, q));
     let mut joint = vec![];
@@ -596,6 +618,162 @@ pub(super) fn inner_joints(l: &mut GLayout) {
         l.walls[i].role = WallRole::Partition;
     }
     l.openings.retain(|o| o.door || !joint.contains(&o.wall));
+    joint
+}
+
+/// The room's rectangle as the fit-out takes it, and the strips kept free in it. A wall thicker
+/// than the room's own that goes on along one side past the corner narrows the rectangle.
+fn fit_rect(l: &GLayout, (lo, hi): (P, P)) -> ([f64; 4], Vec<[f64; 4]>) {
+    let mut rect = [lo.0, lo.1, hi.0, hi.1];
+    let mut keep = vec![];
+    for side in 0..4 {
+        let vertical = side % 2 == 0;
+        let (line, a, b) = match side {
+            0 => (lo.0, lo.1, hi.1),
+            1 => (lo.1, lo.0, hi.0),
+            2 => (hi.0, lo.1, hi.1),
+            _ => (hi.1, lo.0, hi.0),
+        };
+        let pos = |p: P| if vertical { (p.0, p.1) } else { (p.1, p.0) };
+        let (mut own, mut most) = (0.0f64, 0.0f64);
+        for w in &l.walls {
+            let ((c0, t0), (c1, t1)) = (pos(w.a), pos(w.b));
+            let half = w.role.thickness() / 2.0;
+            if (c0 - line).abs() > EPS || (c1 - line).abs() > EPS || t0.min(t1) - half >= b - EPS || t0.max(t1) + half <= a + EPS {
+                continue;
+            }
+            most = most.max(half);
+            let mid = (a + b) / 2.0;
+            if t0.min(t1) <= mid + EPS && t0.max(t1) >= mid - EPS {
+                own = own.max(half);
+            }
+        }
+        if most <= own + EPS {
+            continue;
+        }
+        let into = if side < 2 { 1.0 } else { -1.0 };
+        rect[side] += into * most;
+        // the fit-out reads doors on the wall line, which the side has left
+        for o in l.openings.iter().filter(|o| o.door) {
+            let w = &l.walls[o.wall];
+            let ((c0, t0), (c1, t1)) = (pos(w.at(o.along)), pos(w.at(o.along + o.width)));
+            if (c0 - line).abs() > EPS || (c1 - line).abs() > EPS {
+                continue;
+            }
+            let (c, d) = (line, line + into * (own + o.width.min(1.2) + DOOR_GAP));
+            let (t0, t1) = (t0.min(t1) - DOOR_GAP, t0.max(t1) + DOOR_GAP);
+            let (c, d) = (c.min(d), c.max(d));
+            keep.push(if vertical { [c, t0, d, t1] } else { [t0, c, t1, d] });
+        }
+    }
+    (rect, keep)
+}
+
+fn spans(r: &[f64; 4], p: P) -> bool {
+    p.0 > r[0] && p.0 < r[2] && p.1 > r[1] && p.1 < r[3]
+}
+
+/// Furnishes again the wing rooms (the first `n` of the storey) on a joint wall: the bar was
+/// furnished with an outer wall and its windows there. A room keeps its fit-out when the new one
+/// leaves more needs open, or when a piece an air duct already reaches (`linked`) would move.
+/// Returns where each former fixture index went, `None` for a piece that left.
+fn refit_joints(
+    spec: &ProjectSpec,
+    rules: &super::fit_rules::Rules,
+    s: &mut PStorey,
+    joint: &[usize],
+    (n, linked, elsewhere): (usize, &HashSet<usize>, &[&GLayout]),
+) -> Vec<Option<usize>> {
+    let who = (spec.typology, spec.traits.one_household);
+    let mut place: Vec<Option<usize>> = (0..s.layout.fixtures.len()).map(Some).collect();
+    let boxes: Vec<(P, P)> = s.layout.rooms.iter().map(|r| bbox(&r.polygon)).collect();
+    let on_joint = |l: &GLayout, (lo, hi): (P, P)| {
+        joint.iter().any(|&k| {
+            let w = &l.walls[k];
+            if (w.a.0 - w.b.0).abs() < EPS {
+                ((w.a.0 - lo.0).abs() < EPS || (w.a.0 - hi.0).abs() < EPS)
+                    && w.a.1.max(w.b.1).min(hi.1) - w.a.1.min(w.b.1).max(lo.1) > EPS
+            } else {
+                ((w.a.1 - lo.1).abs() < EPS || (w.a.1 - hi.1).abs() < EPS)
+                    && w.a.0.max(w.b.0).min(hi.0) - w.a.0.min(w.b.0).max(lo.0) > EPS
+            }
+        })
+    };
+    for i in 0..n {
+        let (lo, hi) = boxes[i];
+        let Some(at_fit) = s.fit.iter().position(|f| f.room == i) else { continue };
+        if !on_joint(&s.layout, boxes[i]) {
+            continue;
+        }
+        let room = [lo.0, lo.1, hi.0, hi.1];
+        let piece = |f: &GFixture| {
+            let it = rules.item_of(f)?;
+            let b = Placed::of(it, f).body;
+            Some((rules.item_ix(&it.id)?, ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)))
+        };
+        let old: Vec<usize> =
+            (0..s.layout.fixtures.len()).filter(|&j| piece(&s.layout.fixtures[j]).is_some_and(|p| spans(&room, p.1))).collect();
+        // what the dwelling already has in its other rooms
+        let mut dwell = HashSet::new();
+        if let Some(d) = super::furnish::dwelling_of(s.rooms[i].owner, who.1) {
+            for p in s.layout.fixtures.iter().filter_map(piece) {
+                let home = boxes.iter().position(|b| spans(&[b.0 .0, b.0 .1, b.1 .0, b.1 .1], p.1));
+                if home.is_some_and(|r| r != i && super::furnish::dwelling_of(s.rooms[r].owner, who.1) == Some(d)) {
+                    dwell.insert((d, p.0));
+                }
+            }
+            if who.1 {
+                dwell.extend(elsewhere.iter().flat_map(|l| &l.fixtures).filter_map(piece).map(|p| (d, p.0)));
+            }
+        }
+        let rooms: Vec<RoomIn<'_>> = (0..s.rooms.len())
+            .map(|r| {
+                let (lo, hi) = boxes[r];
+                let (rect, mut keep) = if r == i { fit_rect(&s.layout, (lo, hi)) } else { ([lo.0, lo.1, hi.0, hi.1], vec![]) };
+                if r == i {
+                    // a duct shaft stands where the ventilation took the furniture away
+                    let ducts = s.layout.shafts.iter().filter(|x| x.kind == crate::ShaftKind::Duct);
+                    keep.extend(ducts.map(|x| bbox(&x.ring)).map(|(a, b)| [a.0, a.1, b.0, b.1]));
+                }
+                let (kind, name) = (s.rooms[r].kind, s.layout.rooms[r].name.as_str());
+                RoomIn { rect, kind, owner: s.rooms[r].owner, name, tags: spec.room_tags.of(kind, name), keep }
+            })
+            .collect();
+        let (fresh, fit) = super::furnish::furnish_only(&s.layout, &rooms, s.height, who, rules, &mut dwell, Some(i));
+        let Some(fit) = fit.into_iter().next().filter(|f| f.issues.len() <= s.fit[at_fit].issues.len()) else { continue };
+        // the piece that takes the place of a linked one
+        let same = |a: &GFixture, b: &GFixture| {
+            (a.family, a.ty) == (b.family, b.ty)
+                && (a.at.0 - b.at.0).hypot(a.at.1 - b.at.1) < EPS
+                && (a.rotation - b.rotation).sin().abs() < EPS
+                && (a.rotation - b.rotation).cos() > 0.0
+        };
+        let l = &s.layout;
+        let heir = |j: usize| fresh.iter().position(|f| same(f, &l.fixtures[j]));
+        let held = |j: usize| place.iter().position(|p| *p == Some(j)).is_some_and(|o| linked.contains(&o));
+        if old.iter().any(|&j| held(j) && heir(j).is_none()) {
+            continue;
+        }
+        // the fresh pieces follow the ones that stay
+        let left = l.fixtures.len() - old.len();
+        let moved: Vec<Option<usize>> = (0..l.fixtures.len())
+            .map(|j| match old.binary_search(&j) {
+                Ok(_) => heir(j).map(|h| left + h),
+                Err(before) => Some(j - before),
+            })
+            .collect();
+        for p in &mut place {
+            *p = p.and_then(|j| moved[j]);
+        }
+        let mut j = 0;
+        s.layout.fixtures.retain(|_| {
+            j += 1;
+            old.binary_search(&(j - 1)).is_err()
+        });
+        s.layout.fixtures.extend(fresh);
+        s.fit[at_fit] = fit;
+    }
+    place
 }
 
 /// The first wing's grid lines ran to its own edges, which in a joined block lie in a corner

@@ -1138,6 +1138,19 @@ pub(crate) fn furnish(
     rules: &Rules,
     dwell: &mut HashSet<(u32, usize)>,
 ) -> (Vec<GFixture>, Vec<RoomFit>) {
+    furnish_only(l, rooms, h, (typology, one_household), rules, dwell, None)
+}
+
+/// [`furnish`] for room `only` alone, the others known as its neighbours.
+pub(crate) fn furnish_only(
+    l: &GLayout,
+    rooms: &[RoomIn<'_>],
+    h: f64,
+    (typology, one_household): (Typology, bool),
+    rules: &Rules,
+    dwell: &mut HashSet<(u32, usize)>,
+    only: Option<usize>,
+) -> (Vec<GFixture>, Vec<RoomFit>) {
     let geos: Vec<Geo<'_>> = rooms.iter().map(|r| Geo::new(l, r, rooms, rules)).collect();
     let facts = |i: usize| {
         let g = &geos[i];
@@ -1158,7 +1171,7 @@ pub(crate) fn furnish(
     order.sort_by_key(|&i| (prio(i), i));
     let mut per_room: Vec<Vec<GFixture>> = vec![vec![]; rooms.len()];
     let mut fits = vec![];
-    for i in order {
+    for i in order.into_iter().filter(|&i| only.is_none_or(|o| o == i)) {
         let g = &geos[i];
         if g.clear[2] - g.clear[0] < 0.6 || g.clear[3] - g.clear[1] < 0.6 {
             continue;
