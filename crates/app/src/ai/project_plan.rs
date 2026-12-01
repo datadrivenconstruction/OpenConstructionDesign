@@ -26,6 +26,8 @@ use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod dc_plan;
+mod net;
+mod same;
 mod timber_plan;
 
 /// `prop.kind` of the stored projects.
@@ -212,12 +214,16 @@ pub struct Rec {
     pub id: i64,
     pub intent: u64,
     pub row: u64,
+    /// What names the element besides its place, when anything does; none in records of an
+    /// earlier program.
+    pub key: Option<u64>,
 }
 
 impl Rec {
     fn line(&self, rel: u32) -> String {
+        let key = self.key.map_or(String::new(), |k| format!(" {k:016x}"));
         format!(
-            "{rel} {} {} {:016x} {:016x}",
+            "{rel} {} {} {:016x} {:016x}{key}",
             self.table, self.id, self.intent, self.row
         )
     }
@@ -229,6 +235,7 @@ impl Rec {
         let id = p.next()?.parse().ok()?;
         let intent = u64::from_str_radix(p.next()?, 16).ok()?;
         let row = u64::from_str_radix(p.next()?, 16).ok()?;
+        let key = p.next().and_then(|k| u64::from_str_radix(k, 16).ok());
         Some((
             rel,
             Rec {
@@ -236,6 +243,7 @@ impl Rec {
                 id,
                 intent,
                 row,
+                key,
             },
         ))
     }
@@ -593,7 +601,32 @@ struct Sync {
     fires: BTreeMap<u32, u32>,
     /// Fire resistance in minutes of the doors in rated walls, by slot.
     door_fires: BTreeMap<u32, u32>,
+    /// Row hashes of the matched tables before the step touched anything.
+    before: BTreeMap<(String, i64), u64>,
+    /// Keys of the planned elements by slot, see [`Rec::key`].
+    keys: BTreeMap<u32, u64>,
+    /// Stored components and beams as the matcher compares them, and those already paired.
+    stored: Option<BTreeMap<u32, same::One>>,
+    paired: BTreeSet<u32>,
+    /// Components new in this step.
+    made: BTreeSet<i64>,
+    /// Connectors of the components the networks link, see `net`.
+    ports: BTreeMap<i64, Vec<(String, same::P3)>>,
 }
+
+impl Sync {
+    /// The row of a matched element as the step found it; none: deleted by hand before.
+    fn row_before(&self, r: &Rec) -> Option<u64> {
+        self.before.get(&(r.table.clone(), r.id)).copied()
+    }
+}
+
+/// Tables whose stored elements are paired with the planned ones by what they are: a slot only
+/// stores them. The others are read by their slot.
+const MATCHED: [&str; 4] = ["comp", "beam", "mep_run", "elec_circuit"];
+
+/// Slots past every block: kept elements whose own slot another element took.
+const KEPT: u32 = 1 << 30;
 
 fn skip(cx: &mut CompileCx<'_>, table: &str, id: i64, why: &str) {
     cx.skips.push(Skip {
@@ -783,7 +816,11 @@ fn flush(
             id,
             intent,
             row: 0,
+            key: sy.keys.get(&w.rel).copied(),
         };
+        if w.table == "comp" {
+            sy.made.insert(id);
+        }
         sy.recs.insert(w.rel, rec);
         sy.fresh.insert(w.rel);
     }
@@ -798,14 +835,19 @@ fn sync_group(
     wants: Vec<Want>,
 ) -> Result<(), PlanError> {
     let mut run: Vec<Want> = vec![];
-    for w in wants {
+    let matched = wants.first().is_some_and(|w| MATCHED.contains(&w.table));
+    let prevs: Vec<Option<Rec>> = if matched {
+        claim(cx, sy, &wants)?
+    } else {
+        wants.iter().map(|w| sy.prev.recs.get(&w.rel).cloned()).collect()
+    };
+    for (w, prev) in wants.into_iter().zip(prevs) {
         if let Some(role) = w.role {
             sy.roles.insert(w.rel, role);
         }
         let host_gone = w
             .wall_rel
             .is_some_and(|r| !cx.slots.contains_key(&(sy.slot0 + r)));
-        let prev = sy.prev.recs.get(&w.rel).cloned();
         let joins = run.last().is_some_and(|l| l.rel + 1 == w.rel);
         if prev.is_some() || host_gone || !joins {
             flush(cx, out, sy, &mut run)?;
@@ -816,13 +858,16 @@ fn sync_group(
             }
             continue;
         }
-        let Some(r) = prev else {
+        let Some(mut r) = prev else {
             run.push(w);
             continue;
         };
         let slot = sy.slot0 + w.rel;
         let intent = fnv(&format!("{:?}", w.elem));
-        let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? else {
+        let key = sy.keys.get(&w.rel).copied();
+        r.key = key.or(r.key);
+        let row = if matched { sy.row_before(&r) } else { row_hash(&cx.ed.model, &r.table, r.id)? };
+        let Some(now) = row else {
             let why = "deleted by hand after Apply: the revision does not bring it back";
             skip(cx, &r.table, r.id, why);
             sy.recs.insert(w.rel, r);
@@ -846,6 +891,7 @@ fn sync_group(
                 id,
                 intent,
                 row: 0,
+                key,
             };
             sy.recs.insert(w.rel, rec);
             sy.fresh.insert(w.rel);
@@ -854,7 +900,181 @@ fn sync_group(
     flush(cx, out, sy, &mut run)
 }
 
-/// Stored slots the builder no longer asks for: deleted, unless changed by hand since.
+/// The part of the plan a component belongs to: the data centre places its own after the
+/// networks of the building.
+fn pool(rel: u32) -> bool {
+    (slots::DC_UNITS..slots::DC_UNITS + slots::DC_UNITS_MAX).contains(&rel)
+}
+
+fn comp_one(s: &ddc_model::CompSpec) -> (String, Vec<same::P3>) {
+    // a hosted one stands on the level of its host
+    let level = if s.host == ddc_model::CompHost::None { s.level } else { 0 };
+    (format!("{:?}|{}|{level}", s.host, s.ctype), vec![s.at])
+}
+
+fn beam_one(s: &ddc_model::BeamSpec) -> (String, Vec<same::P3>) {
+    (format!("beam|{}|{}", s.member_type, s.level), vec![s.a, s.b])
+}
+
+/// The stored components and beams, read before any of them changes.
+fn read_stored(m: &Model, sy: &Sync) -> Result<BTreeMap<u32, same::One>, PlanError> {
+    let mut all = BTreeMap::new();
+    for (rel, r) in &sy.prev.recs {
+        let here = row_hash(m, &r.table, r.id)?.is_some();
+        let (class, points) = match r.table.as_str() {
+            "comp" if here => comp_one(&m.component(r.id)?),
+            "beam" if here => beam_one(&m.beam(r.id)?),
+            // deleted by hand: its intent or key still says the plan asks for it
+            "comp" | "beam" if sy.row_before(r).is_none() => Default::default(),
+            // gone with its host in this step: planned anew
+            _ => continue,
+        };
+        all.insert(*rel, same::One { intent: r.intent, key: r.key, class, points });
+    }
+    Ok(all)
+}
+
+/// The stored element of every component or beam the plan asks for.
+fn claim(cx: &CompileCx<'_>, sy: &mut Sync, wants: &[Want]) -> Result<Vec<Option<Rec>>, PlanError> {
+    let m = &cx.ed.model;
+    let (table, part) = (wants[0].table, pool(wants[0].rel));
+    let mut new = vec![];
+    for w in wants {
+        let mut one = same::One { intent: fnv(&format!("{:?}", w.elem)), ..Default::default() };
+        let host_gone = w.wall_rel.is_some_and(|r| !cx.slots.contains_key(&(sy.slot0 + r)));
+        if !host_gone {
+            (one.class, one.points) = match resolve_group(cx, std::slice::from_ref(&w.elem))? {
+                ModelStep::Comps { specs, .. } if specs.len() == 1 => {
+                    unit_key(m, sy, w.rel, specs[0].ctype)?;
+                    comp_one(&specs[0])
+                }
+                ModelStep::Beams { specs, .. } if specs.len() == 1 => beam_one(&specs[0]),
+                _ => Default::default(),
+            };
+        }
+        one.key = sy.keys.get(&w.rel).copied();
+        new.push(one);
+    }
+    let all = match sy.stored.take() {
+        Some(all) => all,
+        None => read_stored(m, sy)?,
+    };
+    let intents: BTreeSet<u64> = new.iter().map(|o| o.intent).collect();
+    let keys: BTreeSet<u64> = new.iter().filter_map(|o| o.key).collect();
+    let classes: BTreeSet<&str> = new.iter().map(|o| o.class.as_str()).collect();
+    let (mut rels, mut old) = (vec![], vec![]);
+    for (rel, o) in &all {
+        let here = sy.prev.recs.get(rel).is_some_and(|r| r.table == table) && pool(*rel) == part;
+        let alike = intents.contains(&o.intent)
+            || o.key.is_some_and(|k| keys.contains(&k))
+            || (!o.points.is_empty() && classes.contains(o.class.as_str()));
+        if here && alike && !sy.paired.contains(rel) {
+            rels.push(*rel);
+            old.push(o.clone());
+        }
+    }
+    sy.stored = Some(all);
+    let of = same::pair(&old, &new);
+    let mut out = vec![];
+    for i in of {
+        let r = i.and_then(|i| sy.prev.recs.get(&rels[i]).cloned());
+        sy.paired.extend(i.map(|i| rels[i]));
+        out.push(r);
+    }
+    Ok(out)
+}
+
+/// A unit of the plant, of the mechanical design or of the data centre is named by its family,
+/// when it is the only one of it there.
+fn unit_key(m: &Model, sy: &mut Sync, rel: u32, ctype: i64) -> Result<(), PlanError> {
+    let blocks = [
+        (slots::PLANT, slots::PLANT_MAX),
+        (slots::MECH, slots::MECH_MAX),
+        (slots::DC_UNITS, slots::DC_UNITS_MAX),
+    ];
+    let Some((at, _)) = blocks.into_iter().find(|b| (b.0..b.0 + b.1).contains(&rel)) else {
+        return Ok(());
+    };
+    let sql = "SELECT family FROM comp_type WHERE id=?1";
+    let family: i64 = m.sql().prepare_cached(sql)?.query_row([ctype], |r| r.get(0))?;
+    sy.keys.insert(rel, fnv(&format!("unit|{at}|{family}")));
+    Ok(())
+}
+
+/// The key of every fixture its storey, room, family and type name alone. A number in a key is
+/// the place in the list, not the fixture: it names nobody.
+fn fixture_keys(p: &GProject, building: u32) -> BTreeMap<u32, u64> {
+    fn bare(key: &str) -> String {
+        let mut out = String::new();
+        for (i, part) in key.replace(".dup", "#").split('#').enumerate() {
+            out.push_str(if i == 0 { part } else { part.trim_start_matches(|c: char| c.is_ascii_digit()) });
+        }
+        out
+    }
+    let mut named: Vec<(u32, String)> = vec![];
+    let nb = p.basements.len();
+    for (k, s) in project_keys(p, building).storeys.iter().enumerate() {
+        let at = slots::fixture_base(slots::storey_block(k, nb));
+        named.extend(s.fixtures.iter().enumerate().map(|(i, x)| (at + i as u32, bare(x))));
+    }
+    if nb > 0 {
+        let down = GProject { storeys: p.basements.clone(), ..p.clone() };
+        for (b, s) in project_keys(&down, building).storeys.iter().enumerate() {
+            let at = slots::fixture_base(slots::basement_block(b));
+            named.extend(s.fixtures.iter().enumerate().map(|(i, x)| (at + i as u32, format!("down/{}", bare(x)))));
+        }
+    }
+    let mut n: BTreeMap<String, u32> = BTreeMap::new();
+    for (_, k) in &named {
+        *n.entry(k.clone()).or_default() += 1;
+    }
+    named.into_iter().filter(|(_, k)| n[k] == 1).map(|(rel, k)| (rel, fnv(&k))).collect()
+}
+
+/// A stored element nothing in the plan is: deleted, unless changed by hand before this step.
+fn delete_unpaired(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    sy: &mut Sync,
+    rel: u32,
+    r: Rec,
+) -> Result<(), PlanError> {
+    if row_hash(&cx.ed.model, &r.table, r.id)?.is_none() {
+        return Ok(());
+    }
+    if sy.row_before(&r) == Some(r.row) {
+        return delete(cx, out, &r);
+    }
+    let why = "changed by hand after Apply: kept although the revision removes it";
+    skip(cx, &r.table, r.id, why);
+    let free = std::iter::once(rel).chain(KEPT..).find(|x| !sy.recs.contains_key(x));
+    sy.recs.insert(free.unwrap_or(rel), r);
+    Ok(())
+}
+
+/// The components or beams of one part nothing in the plan is, once all of it was asked for.
+fn delete_left(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    sy: &mut Sync,
+    table: &str,
+    part: bool,
+) -> Result<(), PlanError> {
+    let left: Vec<(u32, Rec)> = sy
+        .prev
+        .recs
+        .iter()
+        .filter(|(rel, r)| r.table == table && pool(**rel) == part && !sy.paired.contains(rel))
+        .map(|(rel, r)| (*rel, r.clone()))
+        .collect();
+    for (rel, r) in left {
+        delete_unpaired(cx, out, sy, rel, r)?;
+    }
+    Ok(())
+}
+
+/// Stored slots the builder no longer asks for: deleted, unless changed by hand since. What the
+/// matcher owns is deleted where it is paired.
 fn delete_gone(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -865,7 +1085,7 @@ fn delete_gone(
         .prev
         .recs
         .iter()
-        .filter(|(rel, _)| !asked.contains(rel))
+        .filter(|(rel, r)| !asked.contains(rel) && !MATCHED.contains(&r.table.as_str()))
         .map(|(rel, r)| (*rel, r.clone()))
         .collect();
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
@@ -1641,8 +1861,7 @@ fn mech_wants(
 
 /// The air ducts as one network build after every terminal and unit exists: systems by
 /// name, runs and connector links. With the mechanical design the runs take its sizes and are
-/// cut at the VAV boxes, whose ports join them. Kept as they are while nothing they depend on
-/// changed; otherwise the stored runs are replaced, except runs changed by hand since.
+/// cut at the VAV boxes, whose ports join them.
 fn sync_ducts(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -1727,46 +1946,6 @@ fn sync_ducts(
         spec.bend = *bend;
         runs.push((SysRef::New(*sys), spec));
     }
-    // a run is kept, with its id, when the planned run is the stored one (level, system, section,
-    // points); only runs that changed are deleted, and only new ones are built
-    let keys: Vec<u64> = runs.iter().map(|r| fnv(&format!("{r:?}"))).collect();
-    let range = slots::DUCTS..slots::DUCTS + slots::DUCTS_MAX;
-    let prev: Vec<(u32, Rec)> = sy
-        .prev
-        .recs
-        .range(range.clone())
-        .map(|(r, x)| (*r, x.clone()))
-        .collect();
-    let mut open = vec![true; keys.len()];
-    let mut gone = vec![];
-    for (rel, r) in prev {
-        let same = row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
-        match (0..keys.len()).find(|&i| same && open[i] && keys[i] == r.intent) {
-            Some(i) => {
-                open[i] = false;
-                sy.recs.insert(rel, r);
-            }
-            None => gone.push((rel, r)),
-        }
-    }
-    let old_comps: BTreeSet<i64> = sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
-    for (rel, r) in gone {
-        match row_hash(&cx.ed.model, &r.table, r.id)? {
-            None => {}
-            Some(now) if now != r.row => {
-                let why = "changed by hand after Apply: kept although the revision rebuilds the                            ducts";
-                skip(cx, &r.table, r.id, why);
-                sy.recs.insert(rel, r);
-            }
-            Some(_) => delete(cx, out, &r)?,
-        }
-    }
-    let new_runs: Vec<usize> = (0..keys.len()).filter(|&i| open[i]).collect();
-    if new_runs.is_empty() {
-        return Ok(());
-    }
-    // components that stood before keep the links they have
-    links.retain(|l| !old_comps.contains(&l.0));
     let build = MepBuild {
         systems: std::iter::once(&h.names)
             .chain(&h.nets)
@@ -1777,42 +1956,11 @@ fn sync_ducts(
                 [(n.0.clone(), SystemKind::SupplyAir), (n.1.clone(), out)]
             })
             .collect(),
-        runs: new_runs.iter().map(|&i| runs[i].clone()).collect(),
+        runs,
         links,
         ..MepBuild::default()
     };
-    // the links read the terminals' placement: settle the quantities the item holds back
-    cx.ed.model.settle_derived()?;
-    cx.ed.model.hold_derived();
-    push(
-        cx,
-        out,
-        ModelStep::Mep {
-            build: Box::new(build),
-            expect: vec![],
-        },
-    )?;
-    let Some(ModelStep::Mep { expect, .. }) = out.last() else {
-        return Err("the duct network was not built".into());
-    };
-    let expect = expect.clone();
-    for (t, id) in &expect {
-        cx.declared.insert((t.to_string(), *id));
-    }
-    let mut spare = range.filter(|r| !sy.recs.contains_key(r)).collect::<Vec<_>>().into_iter();
-    let ids = expect.iter().filter(|k| k.0 == "mep_run").map(|k| k.1);
-    for (&i, id) in new_runs.iter().zip(ids) {
-        let rel = spare.next().ok_or("the ducts are larger than their slot block")?;
-        let rec = Rec {
-            table: "mep_run".to_string(),
-            id,
-            intent: keys[i],
-            row: 0,
-        };
-        sy.recs.insert(rel, rec);
-        sy.fresh.insert(rel);
-    }
-    Ok(())
+    net::sync(cx, out, sy, slots::DUCTS..slots::DUCTS + slots::DUCTS_MAX, 0..0, build, "ducts")
 }
 
 /// Water and drainage, then power and circuits: two network builds, so a change to one
@@ -2000,9 +2148,7 @@ fn sync_mech_pipes(
     sync_mep(cx, out, sy, [slots::MECH_PIPES, slots::CIRCUITS], build)
 }
 
-/// One network build kept as it is while its input and the rows it wrote are unchanged;
-/// otherwise the stored runs and circuits are replaced, except those changed by hand since.
-/// Runs are recorded from slot `at[0]`, circuits from `at[1]`.
+/// One network of the services: its runs are recorded from slot `at[0]`, circuits from `at[1]`.
 fn sync_mep(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -2017,106 +2163,9 @@ fn sync_mep(
         slots::MECH_PIPES => slots::MECH_PIPES_MAX,
         _ => slots::ELEC_MAX,
     };
-    let (nruns, ncirc) = (build.runs.len(), build.circuits.len());
-    if nruns > max as usize || ncirc > slots::CIRCUITS_MAX as usize {
-        return Err("the services are larger than their slot blocks".into());
-    }
-    // a run or circuit is kept, with its id, when the planned one is the stored one; only what
-    // changed is deleted and only what is new is built
-    let run_keys: Vec<u64> = build.runs.iter().map(|r| fnv(&format!("{r:?}"))).collect();
-    let circ_keys: Vec<u64> = build.circuits.iter().map(|c| fnv(&format!("{c:?}"))).collect();
     // only the electrical build owns circuit slots
-    let circuit_slots = if at[0] == slots::ELEC {
-        slots::CIRCUITS..slots::CIRCUITS + slots::CIRCUITS_MAX
-    } else {
-        0..0
-    };
-    let run_slots = at[0]..at[0] + max;
-    let prev: Vec<(u32, Rec)> = sy
-        .prev
-        .recs
-        .range(run_slots.clone())
-        .chain(sy.prev.recs.range(circuit_slots.clone()))
-        .map(|(r, x)| (*r, x.clone()))
-        .collect();
-    let (mut open_runs, mut open_circs) = (vec![true; nruns], vec![true; ncirc]);
-    let mut gone = vec![];
-    for (rel, r) in prev {
-        let same = row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
-        let (keys, open) = if r.table == "mep_run" { (&run_keys, &mut open_runs) } else { (&circ_keys, &mut open_circs) };
-        match (0..keys.len()).find(|&i| same && open[i] && keys[i] == r.intent) {
-            Some(i) => {
-                open[i] = false;
-                sy.recs.insert(rel, r);
-            }
-            None => gone.push((rel, r)),
-        }
-    }
-    let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
-    gone.sort_by_key(|g| order(&g.1.table));
-    for (rel, r) in gone {
-        match row_hash(&cx.ed.model, &r.table, r.id)? {
-            None => {}
-            Some(now) if now != r.row => {
-                let why = "changed by hand after Apply: kept although the revision rebuilds the                            services";
-                skip(cx, &r.table, r.id, why);
-                sy.recs.insert(rel, r);
-            }
-            Some(_) => delete(cx, out, &r)?,
-        }
-    }
-    let new_runs: Vec<usize> = (0..nruns).filter(|&i| open_runs[i]).collect();
-    let new_circs: Vec<usize> = (0..ncirc).filter(|&i| open_circs[i]).collect();
-    if new_runs.is_empty() && new_circs.is_empty() {
-        return Ok(());
-    }
-    // components that stood before keep the links they have
-    let old_comps: BTreeSet<i64> = sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
-    let part = ddc_model::MepBuild {
-        systems: build.systems.clone(),
-        runs: new_runs.iter().map(|&i| build.runs[i].clone()).collect(),
-        standing: Default::default(),
-        links: build.links.iter().filter(|l| !old_comps.contains(&l.0)).cloned().collect(),
-        sleeves: build.sleeves.clone(),
-        holes: build.holes.clone(),
-        circuits: new_circs.iter().map(|&i| build.circuits[i].clone()).collect(),
-    };
-    cx.ed.model.settle_derived()?;
-    cx.ed.model.hold_derived();
-    push(
-        cx,
-        out,
-        ModelStep::Mep {
-            build: Box::new(part),
-            expect: vec![],
-        },
-    )?;
-    let Some(ModelStep::Mep { expect, .. }) = out.last() else {
-        return Err("the service network was not built".into());
-    };
-    let expect = expect.clone();
-    for (t, id) in &expect {
-        cx.declared.insert((t.to_string(), *id));
-    }
-    for (table, range, news, keys) in [
-        ("mep_run", run_slots, &new_runs, &run_keys),
-        ("elec_circuit", at[1]..at[1] + slots::CIRCUITS_MAX, &new_circs, &circ_keys),
-    ] {
-        let mut spare = range.filter(|r| !sy.recs.contains_key(r)).collect::<Vec<_>>().into_iter();
-        let ids = expect.iter().filter(|k| k.0 == table).map(|k| k.1);
-        for (&i, id) in news.iter().zip(ids) {
-            let rel = spare.next().ok_or("the services are larger than their slot blocks")?;
-            let rec = Rec {
-                table: table.to_string(),
-                id,
-                intent: keys[i],
-                row: 0,
-            };
-            sy.recs.insert(rel, rec);
-            sy.fresh.insert(rel);
-        }
-    }
-    Ok(())
+    let circuits = if at[0] == slots::ELEC { at[1]..at[1] + slots::CIRCUITS_MAX } else { 0..0 };
+    net::sync(cx, out, sy, at[0]..at[0] + max, circuits, build, "services")
 }
 
 /// A wall type for every distinct rated wall of the project: the build-up of its role with
@@ -2294,7 +2343,18 @@ pub fn compile(
         opens: BTreeMap::new(),
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
+        before: BTreeMap::new(),
+        keys: fixture_keys(p, pid_number(&op.pid).max(1) as u32),
+        stored: None,
+        paired: BTreeSet::new(),
+        made: BTreeSet::new(),
+        ports: BTreeMap::new(),
     };
+    for r in sy.prev.recs.values().filter(|r| MATCHED.contains(&r.table.as_str())) {
+        if let Some(row) = row_hash(&cx.ed.model, &r.table, r.id)? {
+            sy.before.insert((r.table.clone(), r.id), row);
+        }
+    }
     let base = elevation_of(cx, op.level)?;
     let mut levels = vec![op.level];
     for s in &p.storeys[1..] {
@@ -2496,6 +2556,7 @@ pub fn compile(
         let wants = mech_wants(p, c, &mech_types, &levels, roof_level);
         sync_group(cx, out, &mut sy, wants)?;
     }
+    delete_left(cx, out, &mut sy, "comp", false)?;
     sync_ducts(cx, out, &mut sy, p, &levels, roof_level, mech.as_ref())?;
     sync_services(cx, out, &mut sy, p, &levels)?;
     sync_mech_pipes(cx, out, &mut sy, p, spec.ru, &levels, roof_level, mech.as_ref())?;
