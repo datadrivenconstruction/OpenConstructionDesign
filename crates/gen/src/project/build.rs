@@ -910,7 +910,7 @@ struct Frame {
     /// Deep plan: the stair room's width at the core start, all of the core in the south
     /// band; the bay north of the corridor is one segment over the whole width.
     bay: Option<Mm>,
-    /// Core plan: lengths of the end stair rooms at x 0 and at the far end; 0 for none.
+    /// Core and deep plan: lengths of the end stair rooms at x 0 and at the far end; 0 for none.
     ew: Mm,
     ee: Mm,
 }
@@ -1002,7 +1002,9 @@ fn floor_cells(spec: &ProjectSpec, f: &Frame, p: &Program, next_apt: &mut u32) -
         if b > a {
             let k = RoomKind::Stair;
             cells.push(cell(a, 0, b, f.ds, k, nm(k), pubr));
-            cells.push(cell(a, yn, b, f.d, rest_kind, rest_name, pubr));
+            if f.bay.is_none() {
+                cells.push(cell(a, yn, b, f.d, rest_kind, rest_name, pubr));
+            }
         }
     }
     for (s, list) in p.segs.iter().enumerate() {
@@ -1388,8 +1390,8 @@ fn frame(
         right = raw(2);
         // the bay is one segment: the south band widens to its halls
         let north = raw(1);
-        if left + core + right < north {
-            right = north - left - core;
+        if ew + left + core + right + ee < north {
+            right = north - ew - left - core - ee;
         }
     }
     if strip.is_some() {
@@ -1771,10 +1773,14 @@ pub(super) fn build_bar_one_stair(spec: &ProjectSpec) -> Result<GProject, GenErr
 
 fn bar(spec: &ProjectSpec, vent: bool, ends: bool) -> Result<GProject, GenError> {
     if spec.hall_depth.is_some() {
-        return build_plan(spec, PlanKind::Deep, vent, 0);
+        return if ends && spec.has_stair() {
+            with_ends(spec, PlanKind::Deep, vent)
+        } else {
+            build_plan(spec, PlanKind::Deep, vent, 0)
+        };
     }
     let core = if ends && spec.has_stair() {
-        core_with_ends(spec, vent)
+        with_ends(spec, PlanKind::Core, vent)
     } else {
         build_plan(spec, PlanKind::Core, vent, 0)
     };
@@ -1791,25 +1797,28 @@ fn bar(spec: &ProjectSpec, vent: bool, ends: bool) -> Result<GProject, GenError>
     }
 }
 
-/// The core plan with the stairs its occupants need: the core stair alone, then one at the
+/// The core or deep plan with the stairs its occupants need: the core stair alone, then one at the
 /// west corridor end, then at both, while a storey above ground falls short of exits, stair
 /// width, exit spacing, travel or dead ends (`egress.stairs_max` in all); stairs still too
 /// narrow then widen up to the stair width rule's range. A variant that does not fit keeps
-/// the last that did.
-fn core_with_ends(spec: &ProjectSpec, vent: bool) -> Result<GProject, GenError> {
-    let mut p = build_plan(spec, PlanKind::Core, false, 0)?;
+/// the last that did, and the reply says why (`fire.head_issues`).
+fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool) -> Result<GProject, GenError> {
+    let mut p = build_plan(spec, plan, false, 0)?;
     let mut ends = 0;
     let most = rule("egress.stairs_max") as usize;
     for e in 1..=2usize {
         if 1 + e > most || !super::fire::stairs_short(spec, &p) {
             break;
         }
-        match build_plan(spec, PlanKind::Core, false, e) {
+        match build_plan(spec, plan, false, e) {
             Ok(q) => {
                 p = q;
                 ends = e;
             }
-            Err(_) => break,
+            Err(x) => {
+                p.fire.head_issues.push(format!("no room for end stair {e}, the plan keeps {} stair(s): {x}", 1 + ends));
+                break;
+            }
         }
     }
     if let Some(need) = super::fire::stair_need(spec, &p) {
@@ -1817,8 +1826,9 @@ fn core_with_ends(spec: &ProjectSpec, vent: bool) -> Result<GProject, GenError> 
         let cap = super::rules::def(id).map_or(spec.stair_width, |d| d.max);
         let wide = ProjectSpec { stair_width: need, ..spec.clone() };
         if wide.stair_width <= cap && wide.stair_width > spec.stair_width {
-            if let Ok(q) = build_plan(&wide, PlanKind::Core, false, ends) {
-                p = q;
+            match build_plan(&wide, plan, false, ends) {
+                Ok(q) => p = GProject { fire: p.fire, ..q },
+                Err(x) => p.fire.head_issues.push(format!("stairs {need:.2} m wide do not fit, they keep {:.2} m: {x}", spec.stair_width)),
             }
         }
     }
@@ -1874,8 +1884,8 @@ fn build_plan(spec: &ProjectSpec, plan: PlanKind, vent: bool, ends: usize) -> Re
     } else if spec.lift && !narrow {
         core = core.max(lift_room_for(spec, ds));
     }
-    let progs = programs(spec, ds, plan, hall, spec.width.map_or(Mm::MAX, |w| mm(w) - core))?;
-    let end = |i: usize| if plan == PlanKind::Core && ends > i { end_room } else { 0 };
+    let end = |i: usize| if plan != PlanKind::Narrow && ends > i { end_room } else { 0 };
+    let progs = programs(spec, ds, plan, hall, spec.width.map_or(Mm::MAX, |w| mm(w) - core - end(0) - end(1)))?;
     let f = frame(spec, &progs, core, (ds, c), strip, bay, (end(0), end(1)))?;
     let have = match f.bay {
         Some(s0) => f.k1 - f.k0 - s0,
@@ -2104,5 +2114,28 @@ mod tests {
         assert!(e.iter().all(|&x| x > 0), "{e:?}");
         // a spare a store can be entered by stays the store
         assert_eq!(spread(&s, &units, &list, door).iter().sum::<Mm>(), 0);
+    }
+}
+
+#[cfg(test)]
+mod end_stair_tests {
+    use super::super::{check_project, parse_spec};
+    use super::build_project;
+
+    #[test]
+    fn an_end_stair_without_room_is_named_in_the_reply() {
+        let warned = |width: u32| {
+            let v = serde_json::json!({"typology": "office", "floors": 12, "lifts": 1, "mep_auto": false,
+                "footprint": {"width": width, "depth": 16}});
+            let s = parse_spec(&v).unwrap();
+            let p = build_project(&s).unwrap();
+            let w = check_project(&s, &p).warnings;
+            (p.storeys[0].layout.stairs.len(), w.into_iter().filter(|x| x.contains("end stair")).collect::<Vec<_>>())
+        };
+        let (stairs, said) = warned(24);
+        assert_eq!((stairs, said.len()), (1, 1), "{said:?}");
+        assert!(said[0].contains("the program needs"), "{said:?}");
+        let (stairs, said) = warned(30);
+        assert!(stairs == 3 && said.is_empty(), "{stairs} {said:?}");
     }
 }
