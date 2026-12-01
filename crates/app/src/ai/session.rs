@@ -2578,16 +2578,23 @@ impl UiSession {
     }
 
     /// Whatever the call does, its writes wait in the connection's draft for the person.
-    pub fn mcp(&mut self, _ed: &Editor, call: McpCall) {
+    /// What the agent reads and drafts on is the current model: a live edit is synced first,
+    /// so the draft's base is the head the person applies it on.
+    pub fn mcp(&mut self, ed: &Editor, call: McpCall) {
+        self.sync_live_edit(ed);
         self.agent_out += 1;
         self.send(ToWorker::Mcp { call });
     }
 
-    /// What the agent reads must be the current model and what the person sees now.
-    pub fn mcp_call(&mut self, ed: &Editor, call: McpCall, view: Option<ViewCtx>) {
+    fn sync_live_edit(&mut self, ed: &Editor) {
         if ed.model.plan_stale(self.head) && !self.sync_out {
             self.send_sync(ed);
         }
+    }
+
+    /// [`Self::mcp`] with what the person sees now.
+    pub fn mcp_call(&mut self, ed: &Editor, call: McpCall, view: Option<ViewCtx>) {
+        self.sync_live_edit(ed);
         if let Some(v) = view {
             self.send(ToWorker::View(v));
         }
