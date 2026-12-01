@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m svijetle visine iznad perona ispod ploče predvorja, najmanje {min} m",
  "gen.why.e.station_dwall": "dijafragma zidovi debljine {t} m do {bot} m: iskop {exc} m i ukopavanje od {toe} m ispod njega",
  "gen.why.e.station_escalators": "{n} pokretnih stuba u {banks} skupina: vrhunac {flow} ljudi/h na {cap} po pokretnim stubama, {sb} pričuvnih po skupini",
+ "gen.why.e.station_capacity": "jedne pokretne stube prevoze {cap} ljudi/h",
  "gen.why.e.station_well": "okno pokretnih stuba {len} x {wid} m: visinska razlika {rise} m pod {angle} stupnjeva plus odmorišta od {land} m",
  "gen.why.e.station_stairs": "{n} fiksnih stubišta širine {w} m uz pokretne stube, svako okno dugo {len} m",
  "gen.why.e.station_lifts": "{n} okana dizala od {s} x {s} m od perona do ulice",

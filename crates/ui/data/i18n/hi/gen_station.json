@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "कॉनकोर्स स्लैब के नीचे प्लेटफ़ॉर्म के ऊपर {h} m खाली, कम से कम {min} m",
  "gen.why.e.station_dwall": "{t} m मोटी डायाफ़्राम दीवारें {bot} m तक नीचे: खुदाई {exc} m और उसके नीचे {toe} m का पैर",
  "gen.why.e.station_escalators": "{banks} बैंक में {n} एस्केलेटर: पीक {flow} लोग/घंटा, प्रति एस्केलेटर {cap}, प्रति बैंक {sb} स्टैंडबाय",
+ "gen.why.e.station_capacity": "एक एस्केलेटर {cap} लोग/घंटा ले जाता है",
  "gen.why.e.station_well": "एस्केलेटर कुआँ {len} x {wid} m: {angle} डिग्री पर {rise} m उठान और {land} m की लैंडिंग",
  "gen.why.e.station_stairs": "एस्केलेटरों के बगल {w} m चौड़ी {n} स्थिर सीढ़ी, हर कुआँ {len} m लंबा",
  "gen.why.e.station_lifts": "प्लेटफ़ॉर्म से सड़क तक {s} x {s} m के {n} लिफ़्ट शाफ़्ट",

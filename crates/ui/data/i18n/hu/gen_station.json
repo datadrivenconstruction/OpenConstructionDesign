@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m szabad magasság a peron felett a csarnoklemez alatt, legalább {min} m",
  "gen.why.e.station_dwall": "{t} m vastag résfalak {bot} m-ig: kiemelés {exc} m és {toe} m talp alatta",
  "gen.why.e.station_escalators": "{n} mozgólépcső {banks} csoportban: csúcs {flow} fő/h, {cap} mozgólépcsőnként, csoportonként {sb} készenléti",
+ "gen.why.e.station_capacity": "egy mozgólépcső {cap} fő/h szállít",
  "gen.why.e.station_well": "mozgólépcső-akna {len} x {wid} m: emelkedés {rise} m {angle} fokon plusz {land} m-es pihenők",
  "gen.why.e.station_stairs": "{n} fix lépcső {w} m szélesen a mozgólépcsők mellett, mindegyik akna {len} m hosszú",
  "gen.why.e.station_lifts": "{n} db {s} x {s} m-es liftakna a peronról az utcára",

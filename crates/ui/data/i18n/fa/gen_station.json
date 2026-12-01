@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m ارتفاع آزاد روی سکو زیر دال سالن ورودی، دست‌کم {min} m",
  "gen.why.e.station_dwall": "دیوارهای دیافراگمی به ضخامت {t} m تا {bot} m: گودبرداری {exc} m و پنجه {toe} m زیر آن",
  "gen.why.e.station_escalators": "{n} پله‌برقی در {banks} ردیف: اوج {flow} نفر/h بر {cap} برای هر پله‌برقی، {sb} آماده‌به‌کار در هر ردیف",
+ "gen.why.e.station_capacity": "هر پله‌برقی {cap} نفر/h جابه‌جا می‌کند",
  "gen.why.e.station_well": "چاه پله‌برقی {len} × {wid} m: ارتفاع {rise} m با {angle} درجه به‌علاوه پاگردهای {land} m",
  "gen.why.e.station_stairs": "{n} پله ثابت به عرض {w} m کنار پله‌برقی‌ها، هر چاه به طول {len} m",
  "gen.why.e.station_lifts": "{n} چاه آسانسور {s} × {s} m از سکو تا خیابان",

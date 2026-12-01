@@ -60,6 +60,7 @@
  "gen.why.e.station_clear": "{h} m libres sobre el andén bajo la losa del vestíbulo, mínimo {min} m",
  "gen.why.e.station_dwall": "muros pantalla de {t} m de espesor hasta {bot} m: excavación {exc} m y un empotramiento de {toe} m bajo ella",
  "gen.why.e.station_escalators": "{n} escaleras eléctricas en {banks} banco(s): pico {flow} personas/h con {cap} por escalera, {sb} de reserva por banco",
+ "gen.why.e.station_capacity": "una escalera eléctrica transporta {cap} personas/h",
  "gen.why.e.station_well": "pozo de escalera eléctrica de {len} x {wid} m: desnivel {rise} m a {angle} grados más descansos de {land} m",
  "gen.why.e.station_stairs": "{n} escalera(s) fija(s) de {w} m de ancho junto a las escaleras eléctricas, cada pozo de {len} m de largo",
  "gen.why.e.station_lifts": "{n} cubo(s) de elevador de {s} x {s} m del andén a la calle",

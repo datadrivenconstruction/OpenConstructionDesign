@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m livres sobre o cais sob a laje do átrio, no mínimo {min} m",
  "gen.why.e.station_dwall": "paredes moldadas de {t} m de espessura até {bot} m: escavação {exc} m e ficha de {toe} m abaixo dela",
  "gen.why.e.station_escalators": "{n} escadas rolantes em {banks} bateria(s): ponta {flow} pessoas/h para {cap} por escada rolante, {sb} de reserva por bateria",
+ "gen.why.e.station_capacity": "uma escada rolante transporta {cap} pessoas/h",
  "gen.why.e.station_well": "poço da escada rolante {len} x {wid} m: elevação {rise} m a {angle} graus mais patamares de {land} m",
  "gen.why.e.station_stairs": "{n} escada(s) fixa(s) de {w} m de largura junto às escadas rolantes, cada poço com {len} m de comprimento",
  "gen.why.e.station_lifts": "{n} poço(s) de elevador de {s} x {s} m do cais à rua",

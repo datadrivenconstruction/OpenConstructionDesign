@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "thông thủy {h} m trên sân ga dưới bản sảnh, tối thiểu {min} m",
  "gen.why.e.station_dwall": "tường vây dày {t} m xuống đến {bot} m: đào {exc} m và chân tường {toe} m phía dưới",
  "gen.why.e.station_escalators": "{n} thang cuốn trong {banks} dãy: đỉnh {flow} người/h trên {cap} mỗi thang, {sb} dự phòng mỗi dãy",
+ "gen.why.e.station_capacity": "một thang cuốn vận chuyển {cap} người/h",
  "gen.why.e.station_well": "giếng thang cuốn {len} x {wid} m: cao {rise} m ở góc {angle} độ cộng chiếu nghỉ {land} m",
  "gen.why.e.station_stairs": "{n} cầu thang cố định rộng {w} m cạnh các thang cuốn, mỗi giếng dài {len} m",
  "gen.why.e.station_lifts": "{n} giếng thang máy {s} x {s} m từ sân ga lên đường phố",

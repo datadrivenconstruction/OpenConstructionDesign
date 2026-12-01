@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "танхимын хавтангийн доорх платформ дээрх {h} m чөлөөт өндөр, багадаа {min} m",
  "gen.why.e.station_dwall": "{bot} m хүртэл {t} m зузаан диафрагм хана: малтлага {exc} m ба түүнээс доош {toe} m суулт",
  "gen.why.e.station_escalators": "{banks} бүлэгт {n} эскалатор: оргил {flow} хүн/цаг, эскалатор тутамд {cap}, бүлэг тутамд {sb} нөөц",
+ "gen.why.e.station_capacity": "нэг эскалатор {cap} хүн/цаг нэвтрүүлнэ",
  "gen.why.e.station_well": "эскалаторын худаг {len} x {wid} m: {angle} градусаар {rise} m өргөлт ба {land} m-ийн талбайнууд",
  "gen.why.e.station_stairs": "эскалаторын хажууд {w} m өргөн {n} тогтмол шат, худаг бүр {len} m урт",
  "gen.why.e.station_lifts": "платформоос гудамж хүртэл {s} x {s} m-ийн {n} лифтийн шахам",

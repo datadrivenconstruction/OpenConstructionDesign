@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m vapaata korkeutta laiturin yllä aulalaatan alla, vähintään {min} m",
  "gen.why.e.station_dwall": "umpilaatan seinät {t} m paksuja {bot} m asti: kaivu {exc} m ja kärki {toe} m sen alla",
  "gen.why.e.station_escalators": "{n} liukuporrasta {banks} ryhmässä: huippu {flow} henkeä/h, {cap} per liukuporras, {sb} varalla ryhmää kohti",
+ "gen.why.e.station_capacity": "yksi liukuporras kuljettaa {cap} henkeä/h",
  "gen.why.e.station_well": "liukuporraskuilu {len} x {wid} m: nousu {rise} m kulmassa {angle} astetta sekä tasanteet {land} m",
  "gen.why.e.station_stairs": "{n} kiinteää porrasta, leveys {w} m, liukuportaiden vieressä, kukin kuilu {len} m pitkä",
  "gen.why.e.station_lifts": "{n} hissikuilua, {s} x {s} m, laiturilta kadulle",

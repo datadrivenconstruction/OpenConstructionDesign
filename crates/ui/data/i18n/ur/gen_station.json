@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "کنکورس سلیب کے نیچے پلیٹ فارم کے اوپر {h} m صاف، کم از کم {min} m",
  "gen.why.e.station_dwall": "ڈایافرام دیواریں {t} m موٹی {bot} m تک: کھدائی {exc} m اور اس کے نیچے {toe} m کا پنجہ",
  "gen.why.e.station_escalators": "{banks} بینک میں {n} ایسکلیٹرز: چوٹی {flow} افراد/h فی ایسکلیٹر {cap} پر، فی بینک {sb} اسٹینڈ بائی",
+ "gen.why.e.station_capacity": "ایک ایسکلیٹر {cap} افراد/h لے جاتا ہے",
  "gen.why.e.station_well": "ایسکلیٹر کنواں {len} x {wid} m: {angle} ڈگری پر {rise} m اٹھان اور {land} m کی لینڈنگز",
  "gen.why.e.station_stairs": "ایسکلیٹرز کے ساتھ {w} m چوڑی {n} مقررہ سیڑھیاں، ہر کنواں {len} m لمبا",
  "gen.why.e.station_lifts": "پلیٹ فارم سے گلی تک {s} x {s} m کے {n} لفٹ شافٹ",

@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m w świetle nad peronem pod płytą przedsionka, co najmniej {min} m",
  "gen.why.e.station_dwall": "ściany szczelinowe grubości {t} m do {bot} m: wykop {exc} m i zagłębienie {toe} m poniżej",
  "gen.why.e.station_escalators": "schodów ruchomych {n} w {banks} zespołach: szczyt {flow} osób/h na {cap} na schody, rezerwowych {sb} na zespół",
+ "gen.why.e.station_capacity": "jedne schody ruchome przewożą {cap} osób/h",
  "gen.why.e.station_well": "szyb schodów ruchomych {len} x {wid} m: wysokość {rise} m pod kątem {angle} stopni plus podesty po {land} m",
  "gen.why.e.station_stairs": "schodów stałych {n} o szerokości {w} m obok schodów ruchomych, każdy szyb długości {len} m",
  "gen.why.e.station_lifts": "szybów windowych {n} po {s} x {s} m z peronu na ulicę",

@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m na malinaw sa ibabaw ng platform sa ilalim ng slab ng concourse, hindi bababa sa {min} m",
  "gen.why.e.station_dwall": "mga diaphragm wall na {t} m ang kapal pababa sa {bot} m: paghuhukay na {exc} m at toe na {toe} m sa ilalim nito",
  "gen.why.e.station_escalators": "{n} escalator sa {banks} bank: peak {flow} tao/h sa {cap} kada escalator, {sb} standby kada bank",
+ "gen.why.e.station_capacity": "ang isang escalator ay naghahatid ng {cap} tao/h",
  "gen.why.e.station_well": "well ng escalator na {len} x {wid} m: rise na {rise} m sa {angle} degree dagdag ang mga landing na {land} m",
  "gen.why.e.station_stairs": "{n} nakapirming hagdan na {w} m ang lapad sa tabi ng mga escalator, bawat well ay {len} m ang haba",
  "gen.why.e.station_lifts": "{n} lift shaft na {s} x {s} m mula sa platform hanggang sa kalye",

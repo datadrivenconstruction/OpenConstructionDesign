@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m fri højde over perronen under forhallens dæk, mindst {min} m",
  "gen.why.e.station_dwall": "slidsemure {t} m tykke ned til {bot} m: udgravning {exc} m og en fod på {toe} m under den",
  "gen.why.e.station_escalators": "{n} rulletrapper i {banks} række(r): spids {flow} personer/t over {cap} pr. rulletrappe, {sb} standby pr. række",
+ "gen.why.e.station_capacity": "én rulletrappe befordrer {cap} personer/t",
  "gen.why.e.station_well": "rulletrappebrønd {len} x {wid} m: stigning {rise} m ved {angle} grader plus repoer på {land} m",
  "gen.why.e.station_stairs": "{n} fast(e) trappe(r) {w} m brede ved siden af rulletrapperne, hver brønd {len} m lang",
  "gen.why.e.station_lifts": "{n} elevatorskakt(e) på {s} x {s} m fra perronen til gaden",

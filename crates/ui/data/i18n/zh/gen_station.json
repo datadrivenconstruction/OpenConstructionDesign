@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "站厅板下站台上方净高 {h} m，不小于 {min} m",
  "gen.why.e.station_dwall": "地下连续墙厚 {t} m，深至 {bot} m：开挖 {exc} m，其下墙趾 {toe} m",
  "gen.why.e.station_escalators": "{banks} 组共 {n} 台自动扶梯：高峰 {flow} 人/h，每台输送 {cap}，每组备用 {sb} 台",
+ "gen.why.e.station_capacity": "每台自动扶梯输送 {cap} 人/h",
  "gen.why.e.station_well": "自动扶梯井口 {len} x {wid} m：提升高度 {rise} m，倾角 {angle} 度，另加 {land} m 平台",
  "gen.why.e.station_stairs": "自动扶梯旁设 {n} 部宽 {w} m 的固定楼梯，每个井口长 {len} m",
  "gen.why.e.station_lifts": "从站台到街道设 {n} 个 {s} x {s} m 电梯井",

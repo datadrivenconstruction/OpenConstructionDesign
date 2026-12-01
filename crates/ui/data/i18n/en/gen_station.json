@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m clear over the platform under the concourse slab, at least {min} m",
  "gen.why.e.station_dwall": "diaphragm walls {t} m thick down to {bot} m: excavation {exc} m and a toe of {toe} m below it",
  "gen.why.e.station_escalators": "{n} escalators in {banks} bank(s): peak {flow} people/h over {cap} per escalator, {sb} standby per bank",
+ "gen.why.e.station_capacity": "one escalator carries {cap} people/h",
  "gen.why.e.station_well": "escalator well {len} x {wid} m: rise {rise} m at {angle} degrees plus landings of {land} m",
  "gen.why.e.station_stairs": "{n} fixed stair(s) {w} m wide beside the escalators, each well {len} m long",
  "gen.why.e.station_lifts": "{n} lift shaft(s) of {s} x {s} m from the platform to the street",

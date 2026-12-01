@@ -54,6 +54,7 @@
  "gen.why.e.station_clear": "{h} m libres sobre el andén bajo la losa del vestíbulo, como mínimo {min} m",
  "gen.why.e.station_dwall": "muros pantalla de {t} m de espesor hasta {bot} m: excavación de {exc} m y un empotramiento de {toe} m por debajo",
  "gen.why.e.station_escalators": "{n} escaleras mecánicas en {banks} grupo(s): pico de {flow} personas/h sobre {cap} por escalera, {sb} en reserva por grupo",
+ "gen.why.e.station_capacity": "una escalera mecánica transporta {cap} personas/h",
  "gen.why.e.station_well": "hueco de escalera mecánica de {len} x {wid} m: desnivel de {rise} m a {angle} grados más descansos de {land} m",
  "gen.why.e.station_stairs": "{n} escalera(s) fija(s) de {w} m de ancho junto a las escaleras mecánicas, cada hueco de {len} m de largo",
  "gen.why.e.station_lifts": "{n} hueco(s) de ascensor de {s} x {s} m desde el andén hasta la calle",

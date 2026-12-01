@@ -69,6 +69,7 @@
  "gen.why.e.station_clear": "{h} m livres sobre a plataforma sob a laje do mezanino, no mínimo {min} m",
  "gen.why.e.station_dwall": "paredes diafragma de {t} m de espessura até {bot} m: escavação de {exc} m e um pé de {toe} m abaixo dela",
  "gen.why.e.station_escalators": "{n} escadas rolantes em {banks} conjunto(s): pico de {flow} pessoas/h para {cap} por escada rolante, {sb} de reserva por conjunto",
+ "gen.why.e.station_capacity": "uma escada rolante transporta {cap} pessoas/h",
  "gen.why.e.station_well": "poço de escada rolante de {len} x {wid} m: elevação de {rise} m a {angle} graus mais patamares de {land} m",
  "gen.why.e.station_stairs": "{n} escada(s) fixa(s) de {w} m de largura ao lado das escadas rolantes, cada poço com {len} m de comprimento",
  "gen.why.e.station_lifts": "{n} poço(s) de elevador de {s} x {s} m da plataforma até a rua",

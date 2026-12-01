@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m fri høyde over plattformen under billetthallens plate, minst {min} m",
  "gen.why.e.station_dwall": "skjermvegger {t} m tykke ned til {bot} m: utgraving {exc} m og en fot på {toe} m under den",
  "gen.why.e.station_escalators": "{n} rulletrapper i {banks} bank(er): topp {flow} personer/t over {cap} per rulletrapp, {sb} reserve per bank",
+ "gen.why.e.station_capacity": "én rulletrapp frakter {cap} personer/t",
  "gen.why.e.station_well": "rulletrappsjakt {len} x {wid} m: stigning {rise} m ved {angle} grader pluss repos på {land} m",
  "gen.why.e.station_stairs": "{n} fast(e) trapp(er) {w} m brede ved siden av rulletrappene, hver sjakt {len} m lang",
  "gen.why.e.station_lifts": "{n} heissjakt(er) på {s} x {s} m fra plattformen til gata",

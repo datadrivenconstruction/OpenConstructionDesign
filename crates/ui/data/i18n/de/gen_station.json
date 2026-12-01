@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m lichte Höhe über dem Bahnsteig unter der Decke des Sperrengeschosses, mindestens {min} m",
  "gen.why.e.station_dwall": "Schlitzwände {t} m dick bis {bot} m: Aushub {exc} m und ein Fuß von {toe} m darunter",
  "gen.why.e.station_escalators": "{n} Rolltreppen in {banks} Gruppe(n): Spitze {flow} Personen/h bei {cap} pro Rolltreppe, {sb} in Reserve je Gruppe",
+ "gen.why.e.station_capacity": "eine Rolltreppe befördert {cap} Personen/h",
  "gen.why.e.station_well": "Rolltreppenschacht {len} x {wid} m: Höhe {rise} m bei {angle} Grad plus Podeste von {land} m",
  "gen.why.e.station_stairs": "{n} feste Treppe(n), {w} m breit, neben den Rolltreppen, jeweils {len} m lang",
  "gen.why.e.station_lifts": "{n} Aufzugsschacht/-schächte von {s} x {s} m vom Bahnsteig zur Straße",

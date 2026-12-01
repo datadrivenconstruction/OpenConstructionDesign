@@ -412,6 +412,7 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
     cx.say("escalators", "station.peak_flow", "station_escalators", vec![
         ("n", n(per_bank * banks as f64)), ("banks", banks.to_string()), ("flow", n(flow)), ("cap", n(cap)), ("sb", n(standby)),
     ]);
+    cx.say("escalators", "station.escalator_capacity", "station_capacity", vec![("cap", n(cap))]);
     cx.say("escalators", "station.escalator_angle", "station_well", vec![
         ("len", n(well_len)), ("wid", n(well_wid)), ("rise", n(rise)), ("angle", n(cx.r("station.escalator_angle"))), ("land", n(land)),
     ]);

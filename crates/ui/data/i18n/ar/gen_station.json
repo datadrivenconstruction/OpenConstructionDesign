@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m ارتفاع صافٍ فوق الرصيف تحت بلاطة البهو، بحد أدنى {min} m",
  "gen.why.e.station_dwall": "جدران ساترة بسماكة {t} m حتى {bot} m: حفر {exc} m وتعمّق {toe} m تحته",
  "gen.why.e.station_escalators": "{n} سلالم كهربائية في {banks} مجموعات: الذروة {flow} شخص/ساعة بسعة {cap} لكل سلم، و{sb} احتياطي لكل مجموعة",
+ "gen.why.e.station_capacity": "ينقل السلم الكهربائي الواحد {cap} شخص/ساعة",
  "gen.why.e.station_well": "بئر السلم الكهربائي {len} × {wid} m: ارتفاع {rise} m بزاوية {angle} درجة مع مبسطات {land} m",
  "gen.why.e.station_stairs": "{n} درج ثابت بعرض {w} m بجانب السلالم الكهربائية، وطول كل بئر {len} m",
  "gen.why.e.station_lifts": "{n} من أبار المصاعد بمقاس {s} × {s} m من الرصيف إلى الشارع",

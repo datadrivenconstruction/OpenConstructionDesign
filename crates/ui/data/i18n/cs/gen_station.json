@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m světlé výšky nad nástupištěm pod deskou vestibulu, nejméně {min} m",
  "gen.why.e.station_dwall": "podzemní stěny tl. {t} m do {bot} m: výkop {exc} m a pata {toe} m pod ním",
  "gen.why.e.station_escalators": "{n} eskalátorů v {banks} skupinách: špička {flow} osob/h při {cap} na eskalátor, {sb} záložní na skupinu",
+ "gen.why.e.station_capacity": "jeden eskalátor přepraví {cap} osob/h",
  "gen.why.e.station_well": "šachta eskalátoru {len} x {wid} m: převýšení {rise} m při {angle} stupních plus nástupní plochy {land} m",
  "gen.why.e.station_stairs": "{n} pevných schodišť širokých {w} m vedle eskalátorů, každá šachta dlouhá {len} m",
  "gen.why.e.station_lifts": "{n} výtahových šachet {s} x {s} m z nástupiště na ulici",

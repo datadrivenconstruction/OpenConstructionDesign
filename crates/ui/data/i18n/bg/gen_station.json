@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m светла височина над перона под плочата на вестибюла, поне {min} m",
  "gen.why.e.station_dwall": "диафрагмени стени с дебелина {t} m до {bot} m: изкоп {exc} m и заделяне {toe} m под него",
  "gen.why.e.station_escalators": "{n} ескалатора в {banks} групи: пик {flow} души/h при {cap} на ескалатор, {sb} резервни на група",
+ "gen.why.e.station_capacity": "един ескалатор превозва {cap} души/h",
  "gen.why.e.station_well": "шахта на ескалатор {len} x {wid} m: издигане {rise} m под {angle} градуса плюс площадки по {land} m",
  "gen.why.e.station_stairs": "{n} неподвижни стълбища с ширина {w} m до ескалаторите, всяка шахта с дължина {len} m",
  "gen.why.e.station_lifts": "{n} асансьорни шахти {s} x {s} m от перона до улицата",

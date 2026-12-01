@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "vestibyul plitasi ostida platformadan {h} m bo'sh balandlik, kamida {min} m",
  "gen.why.e.station_dwall": "qalinligi {t} m bo'lgan diafragma devorlar {bot} m gacha: qazish {exc} m va uning ostida {toe} m li tovon",
  "gen.why.e.station_escalators": "{banks} blokda {n} ta eskalator: cho'qqi {flow} kishi/soat, har bir eskalatorga {cap}, blokka {sb} ta zaxira",
+ "gen.why.e.station_capacity": "bitta eskalator {cap} kishi/soat tashiydi",
  "gen.why.e.station_well": "eskalator shaxtasi {len} x {wid} m: {angle} gradusda {rise} m ko'tarilish va {land} m li maydonchalar",
  "gen.why.e.station_stairs": "eskalatorlar yonida kengligi {w} m bo'lgan {n} ta qo'zg'almas zina, har bir shaxta uzunligi {len} m",
  "gen.why.e.station_lifts": "platformadan ko'chagacha {s} x {s} m li {n} ta lift shaxtasi",

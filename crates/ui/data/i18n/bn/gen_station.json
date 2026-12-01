@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "কনকোর্স স্ল্যাবের নিচে প্ল্যাটফর্মের উপর {h} m মুক্ত, ন্যূনতম {min} m",
  "gen.why.e.station_dwall": "ডায়াফ্রাম দেয়াল {t} m পুরু, {bot} m পর্যন্ত নিচে: খনন {exc} m এবং তার নিচে {toe} m পাদদেশ",
  "gen.why.e.station_escalators": "{banks}টি ব্যাংকে {n}টি এসক্যালেটর: প্রতি এসক্যালেটরে {cap} জনের উপর সর্বোচ্চ {flow} জন/ঘণ্টা, প্রতি ব্যাংকে {sb}টি স্ট্যান্ডবাই",
+ "gen.why.e.station_capacity": "একটি এসক্যালেটর ঘণ্টায় {cap} জন বহন করে",
  "gen.why.e.station_well": "এসক্যালেটর কূপ {len} x {wid} m: {angle} ডিগ্রিতে {rise} m উচ্চতা ও {land} m-এর ল্যান্ডিং",
  "gen.why.e.station_stairs": "এসক্যালেটরের পাশে {w} m চওড়া {n}টি স্থির সিঁড়ি, প্রতিটি কূপ {len} m লম্বা",
  "gen.why.e.station_lifts": "প্ল্যাটফর্ম থেকে রাস্তা পর্যন্ত {s} x {s} m-এর {n}টি লিফট শ্যাফট",

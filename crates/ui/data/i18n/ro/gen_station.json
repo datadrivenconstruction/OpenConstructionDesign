@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m liberi deasupra peronului sub planșeul holului, cel puțin {min} m",
  "gen.why.e.station_dwall": "pereți mulați groși de {t} m până la {bot} m: săpătură {exc} m și o încastrare de {toe} m sub ea",
  "gen.why.e.station_escalators": "{n} scări rulante în {banks} grupuri: vârf {flow} persoane/h la {cap} per scară rulantă, {sb} de rezervă per grup",
+ "gen.why.e.station_capacity": "o scară rulantă transportă {cap} persoane/h",
  "gen.why.e.station_well": "puț de scară rulantă {len} x {wid} m: înălțime {rise} m la {angle} grade plus paliere de {land} m",
  "gen.why.e.station_stairs": "{n} scări fixe late de {w} m lângă scările rulante, fiecare puț lung de {len} m",
  "gen.why.e.station_lifts": "{n} puțuri de lift de {s} x {s} m de la peron la stradă",

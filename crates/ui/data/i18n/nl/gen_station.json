@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m vrije hoogte boven het perron onder de vloerplaat van de verdeelhal, minimaal {min} m",
  "gen.why.e.station_dwall": "diepwanden {t} m dik tot {bot} m: ontgraving {exc} m en een wandvoet van {toe} m daaronder",
  "gen.why.e.station_escalators": "{n} roltrappen in {banks} batterij(en): piek {flow} personen/u over {cap} per roltrap, {sb} in reserve per batterij",
+ "gen.why.e.station_capacity": "één roltrap vervoert {cap} personen/u",
  "gen.why.e.station_well": "roltrapschacht {len} x {wid} m: stijging {rise} m onder {angle} graden plus bordessen van {land} m",
  "gen.why.e.station_stairs": "{n} vaste trap(pen) van {w} m breed naast de roltrappen, elke schacht {len} m lang",
  "gen.why.e.station_lifts": "{n} liftschacht(en) van {s} x {s} m van het perron naar de straat",

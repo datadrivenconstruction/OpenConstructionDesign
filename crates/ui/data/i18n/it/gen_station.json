@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m liberi sopra la banchina sotto il solaio dell'atrio, almeno {min} m",
  "gen.why.e.station_dwall": "diaframmi spessi {t} m fino a {bot} m: scavo {exc} m e immorsamento di {toe} m sotto di esso",
  "gen.why.e.station_escalators": "{n} scale mobili in {banks} batterie: punta {flow} persone/h su {cap} per scala mobile, {sb} di riserva per batteria",
+ "gen.why.e.station_capacity": "una scala mobile trasporta {cap} persone/h",
  "gen.why.e.station_well": "vano scala mobile {len} x {wid} m: dislivello {rise} m a {angle} gradi più pianerottoli da {land} m",
  "gen.why.e.station_stairs": "{n} scale fisse larghe {w} m accanto alle scale mobili, ogni vano lungo {len} m",
  "gen.why.e.station_lifts": "{n} vani ascensore da {s} x {s} m dalla banchina alla strada",

@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m vaba kõrgust platvormi kohal eelhalli plaadi all, vähemalt {min} m",
  "gen.why.e.station_dwall": "diafragmaseinad paksusega {t} m kuni {bot} m: kaevand {exc} m ja selle all {toe} m pikkune jalg",
  "gen.why.e.station_escalators": "{n} eskalaatorit {banks} grupis: tipp {flow} inimest/h, {cap} eskalaatori kohta, {sb} reservis grupi kohta",
+ "gen.why.e.station_capacity": "üks eskalaator veab {cap} inimest/h",
  "gen.why.e.station_well": "eskalaatorišaht {len} x {wid} m: tõus {rise} m kaldega {angle} kraadi pluss vahekorrused {land} m",
  "gen.why.e.station_stairs": "{n} püsitreppi laiusega {w} m eskalaatorite kõrval, igaüks hästi {len} m pikk",
  "gen.why.e.station_lifts": "{n} liftišahti {s} x {s} m platvormilt tänavale",

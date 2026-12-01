@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} מ׳ גובה פנוי מעל הרציף מתחת ללוח האולם, לפחות {min} מ׳",
  "gen.why.e.station_dwall": "קירות סלריים בעובי {t} מ׳ עד {bot} מ׳: חפירה {exc} מ׳ ובוהן של {toe} מ׳ מתחתיה",
  "gen.why.e.station_escalators": "{n} מדרגות נעות ב-{banks} בנקים: שיא {flow} אנשים/שעה על פני {cap} לכל מדרגות נעות, {sb} בהמתנה בכל בנק",
+ "gen.why.e.station_capacity": "מדרגות נעות אחדות מעבירות {cap} אנשים/שעה",
  "gen.why.e.station_well": "בור מדרגות נעות {len} x {wid} מ׳: עלייה {rise} מ׳ בזווית {angle} מעלות ועוד פודסטים של {land} מ׳",
  "gen.why.e.station_stairs": "{n} מדרגות קבועות ברוחב {w} מ׳ לצד המדרגות הנעות, כל בור באורך {len} מ׳",
  "gen.why.e.station_lifts": "{n} פירי מעלית של {s} x {s} מ׳ מהרציף לרחוב",

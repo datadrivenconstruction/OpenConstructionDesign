@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "콩코스 슬래브 아래 승강장 위 유효 높이 {h} m, 최소 {min} m",
  "gen.why.e.station_dwall": "두께 {t} m의 지하 연속벽, 하단 {bot} m까지: 굴착 {exc} m와 그 아래 근입 {toe} m",
  "gen.why.e.station_escalators": "{banks}개 뱅크에 에스컬레이터 {n}대: 피크 {flow}명/h, 에스컬레이터당 {cap}명, 뱅크당 대기 {sb}대",
+ "gen.why.e.station_capacity": "에스컬레이터 1대의 수송 능력은 {cap}명/h",
  "gen.why.e.station_well": "에스컬레이터 승강구 {len} x {wid} m: {angle}도에서 상승 {rise} m와 {land} m 승강장",
  "gen.why.e.station_stairs": "에스컬레이터 옆 폭 {w} m 고정 계단 {n}개, 각 승강구 길이 {len} m",
  "gen.why.e.station_lifts": "승강장에서 도로까지 {s} x {s} m 승강기 샤프트 {n}개",

@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "コンコーススラブ下のプラットフォーム上有効高さ {h} m(下限 {min} m)",
  "gen.why.e.station_dwall": "地中連続壁厚 {t} m、深さ {bot} m まで: 掘削 {exc} m とその下に根入れ {toe} m",
  "gen.why.e.station_escalators": "エスカレーター {n} 基、{banks} バンク: ピーク {flow} 人/h、1基あたり {cap}、バンクごとに予備 {sb} 基",
+ "gen.why.e.station_capacity": "エスカレーター1基の輸送能力は {cap} 人/h",
  "gen.why.e.station_well": "エスカレーター開口 {len} x {wid} m: 上昇 {rise} m、{angle} 度、乗降部 {land} m を含む",
  "gen.why.e.station_stairs": "エスカレーターの隣に幅 {w} m の固定階段 {n} 本、各開口は長さ {len} m",
  "gen.why.e.station_lifts": "プラットフォームから街路まで {s} x {s} m のエレベーターシャフト {n} 本",

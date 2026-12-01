@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "สูงโล่ง {h} m เหนือชานชาลาใต้พื้นโถงจำหน่ายตั๋ว อย่างน้อย {min} m",
  "gen.why.e.station_dwall": "ผนังไดอะแฟรมหนา {t} m ลึกถึง {bot} m: ขุด {exc} m และปลายผนัง {toe} m ใต้ระดับนั้น",
  "gen.why.e.station_escalators": "บันไดเลื่อน {n} ตัวใน {banks} กลุ่ม: ช่วงคนหนาแน่น {flow} คน/ชม. ต่อความจุ {cap} ต่อบันไดเลื่อน สำรอง {sb} ตัวต่อกลุ่ม",
+ "gen.why.e.station_capacity": "บันไดเลื่อนหนึ่งตัวขนได้ {cap} คน/ชม.",
  "gen.why.e.station_well": "ช่องบันไดเลื่อน {len} x {wid} m: ยกสูง {rise} m ที่ {angle} องศา บวกชานพัก {land} m",
  "gen.why.e.station_stairs": "บันไดคงที่ {n} ตัว กว้าง {w} m ข้างบันไดเลื่อน แต่ละช่องยาว {len} m",
  "gen.why.e.station_lifts": "ช่องลิฟต์ {n} ช่อง ขนาด {s} x {s} m จากชานชาลาถึงถนน",

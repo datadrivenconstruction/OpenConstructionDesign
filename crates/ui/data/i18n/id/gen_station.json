@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "tinggi bersih {h} m di atas peron di bawah pelat concourse, minimum {min} m",
  "gen.why.e.station_dwall": "dinding diafragma setebal {t} m hingga {bot} m: galian {exc} m dan kaki {toe} m di bawahnya",
  "gen.why.e.station_escalators": "{n} eskalator dalam {banks} bank: puncak {flow} orang/jam per {cap} per eskalator, {sb} siaga per bank",
+ "gen.why.e.station_capacity": "satu eskalator mengangkut {cap} orang/jam",
  "gen.why.e.station_well": "sumur eskalator {len} x {wid} m: naik {rise} m pada {angle} derajat ditambah bordes {land} m",
  "gen.why.e.station_stairs": "{n} tangga tetap selebar {w} m di samping eskalator, setiap sumur sepanjang {len} m",
  "gen.why.e.station_lifts": "{n} poros lift {s} x {s} m dari peron ke jalan",

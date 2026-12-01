@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m fri höjd över plattformen under biljetthallsbjälklaget, minst {min} m",
  "gen.why.e.station_dwall": "slitsmurar {t} m tjocka ned till {bot} m: schakt {exc} m och en fot på {toe} m under det",
  "gen.why.e.station_escalators": "{n} rulltrappor i {banks} grupp(er): topp {flow} personer/h med {cap} per rulltrappa, {sb} reserv per grupp",
+ "gen.why.e.station_capacity": "en rulltrappa transporterar {cap} personer/h",
  "gen.why.e.station_well": "rulltrappsöppning {len} x {wid} m: stigning {rise} m vid {angle} grader plus avsatser på {land} m",
  "gen.why.e.station_stairs": "{n} fast(a) trappa/trappor {w} m bred(a) bredvid rulltrapporna, varje öppning {len} m lång",
  "gen.why.e.station_lifts": "{n} hisschakt på {s} x {s} m från plattformen till gatan",

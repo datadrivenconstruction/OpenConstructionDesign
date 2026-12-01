@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m de hauteur libre au-dessus du quai sous la dalle de la salle des billets, au moins {min} m",
  "gen.why.e.station_dwall": "parois moulées de {t} m d’épaisseur jusqu’à {bot} m : fouille de {exc} m et une fiche de {toe} m en dessous",
  "gen.why.e.station_escalators": "{n} escalators en {banks} groupe(s) : pointe {flow} personnes/h pour {cap} par escalator, {sb} de secours par groupe",
+ "gen.why.e.station_capacity": "un escalator transporte {cap} personnes/h",
  "gen.why.e.station_well": "trémie d’escalator {len} x {wid} m : dénivelé {rise} m à {angle} degrés plus paliers de {land} m",
  "gen.why.e.station_stairs": "{n} escalier(s) fixe(s) de {w} m de large à côté des escalators, chaque trémie de {len} m de long",
  "gen.why.e.station_lifts": "{n} gaine(s) d’ascenseur de {s} x {s} m du quai à la rue",

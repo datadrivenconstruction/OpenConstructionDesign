@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "mezanin döşemesi altında peron üstünde {h} m net, en az {min} m",
  "gen.why.e.station_dwall": "{t} m kalınlığında diyafram duvarlar {bot} m'ye kadar: {exc} m kazı ve altında {toe} m ankraj",
  "gen.why.e.station_escalators": "{banks} grupta {n} yürüyen merdiven: tepe {flow} kişi/sa, yürüyen merdiven başına {cap}, grup başına {sb} yedek",
+ "gen.why.e.station_capacity": "bir yürüyen merdiven {cap} kişi/sa taşır",
  "gen.why.e.station_well": "{len} x {wid} m yürüyen merdiven kuyusu: {angle} derecede {rise} m yükselme artı {land} m sahanlıklar",
  "gen.why.e.station_stairs": "yürüyen merdivenlerin yanında {w} m genişliğinde {n} sabit merdiven, her kuyu {len} m uzunluğunda",
  "gen.why.e.station_lifts": "peron ile sokak arasında {s} x {s} m'lik {n} asansör kuyusu",

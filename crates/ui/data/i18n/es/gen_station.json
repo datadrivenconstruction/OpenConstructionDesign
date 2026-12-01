@@ -87,6 +87,7 @@
  "gen.why.e.station_clear": "{h} m libres sobre el andén bajo el forjado del vestíbulo, mínimo {min} m",
  "gen.why.e.station_dwall": "muros pantalla de {t} m de espesor hasta {bot} m: excavación {exc} m y empotramiento de {toe} m por debajo",
  "gen.why.e.station_escalators": "{n} escaleras mecánicas en {banks} baterías: punta {flow} personas/h sobre {cap} por escalera, {sb} en reserva por batería",
+ "gen.why.e.station_capacity": "una escalera mecánica transporta {cap} personas/h",
  "gen.why.e.station_well": "hueco de escaleras mecánicas de {len} x {wid} m: desnivel {rise} m a {angle} grados más rellanos de {land} m",
  "gen.why.e.station_stairs": "{n} escaleras fijas de {w} m de ancho junto a las escaleras mecánicas, cada hueco de {len} m de largo",
  "gen.why.e.station_lifts": "{n} huecos de ascensor de {s} x {s} m del andén a la calle",
