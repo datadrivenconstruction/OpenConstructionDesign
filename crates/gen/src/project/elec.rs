@@ -869,44 +869,49 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         rule("services.elec.riser_off").max(need)
     };
     // the riser first: it must fit through every storey; the first board stretch it fits beside
-    let riser_at = |floor: &[Board]| {
-        let b = floor[0];
-        let r = rooms[0].iter().find(|r| r.idx == b.room).unwrap();
-        r.sides[b.j].at(b.s + riser_off, d_spine())
+    // the board's side on storey `k`: its length, and the point `off` past the board
+    let side = |floor: &[Board], k: usize, off: f64| {
+        let b = floor[k];
+        let sd = &rooms[k].iter().find(|r| r.idx == b.room).unwrap().sides[b.j];
+        (sd.len, sd.at(b.s + off, d_spine()))
     };
+    let riser_at = |floor: &[Board], off: f64| side(floor, 0, off).1;
     // the building's cable shaft, when it has one the tray fits: the riser stands in it and each
     // floor's spine reaches it by a stub at the floor's tray level
     let core_xy: Option<(f64, f64)> = super::hvac::core_bays(p, crate::ShaftKind::Electrical)
         .into_iter()
         .find(|r| (r.2 - r.0).min(r.3 - r.1) >= tray().0 + rule("services.elec.tray_clear"))
         .map(|r| ((r.0 + r.2) / 2.0, (r.1 + r.3) / 2.0));
-    let spine_at = |floor: &[Board], k: usize| {
-        let b = floor[k];
-        let r = rooms[k].iter().find(|r| r.idx == b.room).unwrap();
-        r.sides[b.j].at(b.s + riser_off, d_spine())
-    };
-    let mut chosen: Option<(Vec<Board>, (f64, f64))> = None;
-    for floor in stacks {
-        let riser_xy = core_xy.unwrap_or_else(|| riser_at(&floor));
-        if n_st > 1 {
-            let mut riser: Vec<GRun> = (0..n_st - 1)
-                .map(|k| svc::tray_run(k, tray().0, tray().1, vec![v3(riser_xy.0, riser_xy.1, zc[k]), v3(riser_xy.0, riser_xy.1, zc[k + 1])]))
-                .collect();
-            if core_xy.is_some() {
-                for k in 0..n_st {
-                    let q = spine_at(&floor, k);
-                    riser.push(svc::tray_run(k, tray().0, tray().1, vec![v3(q.0, q.1, zc[k]), v3(riser_xy.0, riser_xy.1, zc[k])]));
+    let spine_at = |floor: &[Board], k: usize, off: f64| side(floor, k, off).1;
+    // past the board the riser tries each further multiple of its offset the side still holds
+    let mut chosen: Option<(Vec<Board>, (f64, f64), f64)> = None;
+    'stacks: for floor in stacks {
+        for m in 1..=4 {
+            let off = riser_off * f64::from(m);
+            if (0..floor.len()).any(|k| floor[k].s + off > side(&floor, k, off).0) {
+                break;
+            }
+            let riser_xy = core_xy.unwrap_or_else(|| riser_at(&floor, off));
+            if n_st > 1 {
+                let mut riser: Vec<GRun> = (0..n_st - 1)
+                    .map(|k| svc::tray_run(k, tray().0, tray().1, vec![v3(riser_xy.0, riser_xy.1, zc[k]), v3(riser_xy.0, riser_xy.1, zc[k + 1])]))
+                    .collect();
+                if core_xy.is_some() {
+                    for k in 0..n_st {
+                        let q = spine_at(&floor, k, off);
+                        riser.push(svc::tray_run(k, tray().0, tray().1, vec![v3(q.0, q.1, zc[k]), v3(riser_xy.0, riser_xy.1, zc[k])]));
+                    }
                 }
+                if !space.try_add(&riser, svc::gap()) {
+                    continue;
+                }
+                runs.extend(riser);
             }
-            if !space.try_add(&riser, svc::gap()) {
-                continue;
-            }
-            runs.extend(riser);
+            chosen = Some((floor, riser_xy, off));
+            break 'stacks;
         }
-        chosen = Some((floor, riser_xy));
-        break;
     }
-    let Some((floor, riser_xy)) = chosen else {
+    let Some((floor, riser_xy, riser_off)) = chosen else {
         drop(space);
         let all: usize = rooms.iter().map(|r| r.len()).sum();
         p.metrics.push(("power_unserved_rooms", all as f64));
