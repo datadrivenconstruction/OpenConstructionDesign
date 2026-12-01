@@ -23,7 +23,7 @@
     }
   },
   "data_apartment_block": {
-    "hash": "176ae894a2950121",
+    "hash": "7ad398fefbdfeedf",
     "metrics": {
       "air_terminals": 448.0,
       "area.Bath": 470.4,
@@ -46,8 +46,9 @@
     }
   },
   "data_hotel": {
-    "hash": "81736fbc9af36589",
+    "hash": "735cffd9b94d3fd9",
     "metrics": {
+      "air_terminals": 632.0,
       "area.Bedroom": 3360.0,
       "area.Corridor": 899.99,
       "area.Dining": 319.99,
@@ -87,8 +88,9 @@
     }
   },
   "data_mixed_use": {
-    "hash": "2d4957e4dac8f9c9",
+    "hash": "f448a8e421748054",
     "metrics": {
+      "air_terminals": 608.0,
       "area.Corridor": 926.28,
       "area.Lift": 340.2,
       "area.Lobby": 60.0,
@@ -154,8 +156,9 @@
     }
   },
   "hotel_basement_curve": {
-    "hash": "475d0109d3104e7a",
+    "hash": "1174d374a687ca90",
     "metrics": {
+      "air_terminals": 294.0,
       "area.Bedroom": 1931.31,
       "area.Corridor": 511.2,
       "area.Dining": 150.0,
@@ -174,8 +177,9 @@
     }
   },
   "house_1": {
-    "hash": "a33536d7c58b1980",
+    "hash": "b35316471dc5ce55",
     "metrics": {
+      "air_terminals": 6.0,
       "area.Bath": 5.0,
       "area.Bedroom": 28.43,
       "area.Corridor": 12.62,
@@ -194,7 +198,7 @@
     }
   },
   "office_9": {
-    "hash": "2f7a941edf47ca79",
+    "hash": "d04017cbcb60ce37",
     "metrics": {
       "air_terminals": 249.0,
       "area.Corridor": 451.98,
@@ -217,7 +221,7 @@
     }
   },
   "office_court": {
-    "hash": "1541e2c4f742048d",
+    "hash": "e1ad63fad4aa4a04",
     "metrics": {
       "air_terminals": 324.0,
       "area.Corridor": 537.84,
@@ -240,7 +244,7 @@
     }
   },
   "office_l": {
-    "hash": "20ab58e7e7e4ce73",
+    "hash": "cc81922a009a098a",
     "metrics": {
       "air_terminals": 218.0,
       "area.Corridor": 358.56,
@@ -307,9 +311,9 @@
     }
   },
   "tower_podium": {
-    "hash": "16e227e214d63d4b",
+    "hash": "32237839b9666554",
     "metrics": {
-      "air_terminals": 309.0,
+      "air_terminals": 313.0,
       "area.Corridor": 469.8,
       "area.Lift": 198.0,
       "area.Lobby": 48.0,
