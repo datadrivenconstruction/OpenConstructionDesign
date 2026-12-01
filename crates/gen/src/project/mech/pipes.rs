@@ -9,6 +9,7 @@
 
 use super::super::rules::rule;
 use super::super::GProject;
+use super::detour::{detour, Joined, Room};
 use super::equip::{plant_plan, Equip, Kind, Medium, Port};
 use super::geo::{bbox2, dist, grow, overlap, seg_box, turn, unit, Bx, P3};
 use super::select::PlantKind;
@@ -213,6 +214,14 @@ fn size_for(q: f64, t: f64) -> PipeSize {
     pick_pipe(q, t, rule("mep.hvac.pipe_r_max"), |dn| if dn <= split { vs } else { vl }, &sizes(), rule("mep.hvac.pipe_dn_min") as u32)
 }
 
+/// Distance between the ports of one coil: the rule's pitch, or what two insulated pipes of
+/// its flow need side by side.
+pub fn coil_pitch(kw: f64, circ: usize, plant: PlantKind, roof: bool) -> f64 {
+    let (t, dt) = temps(circ, plant == PlantKind::HeatPump);
+    let od = size_for(water_q(kw, t, dt), t).od;
+    rule("mep.hvac.port_pitch").max(od + 2.0 * ins(2 * circ, roof) + rule("mep.hvac.pipe_gap"))
+}
+
 fn dedup(mut v: Vec<P3>) -> Vec<P3> {
     v.dedup_by(|a, b| dist(*a, *b) < 1e-6);
     // drop points in the middle of a straight line
@@ -257,8 +266,9 @@ impl Ctx<'_> {
 }
 
 /// The plant on the roof: units by kind and duty, in a row along y at the first clear place
-/// from the west end, their ports on the west face.
-fn place_plant(p: &GProject, kind: PlantKind, kw: [f64; 2], cx: &Ctx, out: &mut Hydro) -> Vec<(usize, P3)> {
+/// from `west`, the first x east of the risers (else from the roof's west end), their ports on
+/// the west face, `pitch` apart.
+fn place_plant(p: &GProject, kind: PlantKind, kw: [f64; 2], cx: &Ctx, out: &mut Hydro, pitch: f64, west: f64) -> Vec<(usize, P3)> {
     let n = p.storeys.len();
     let rb = bbox2(&p.roof.ring);
     let roof = p.roof.elevation;
@@ -279,7 +289,7 @@ fn place_plant(p: &GProject, kind: PlantKind, kw: [f64; 2], cx: &Ctx, out: &mut 
             }
         }
     }
-    let pitch = rule("mep.hvac.port_pitch");
+    let pitch = pitch.max(rule("mep.hvac.port_pitch"));
     let plans: Vec<(f64, f64)> = units
         .iter()
         .map(|u| {
@@ -293,28 +303,44 @@ fn place_plant(p: &GProject, kind: PlantKind, kw: [f64; 2], cx: &Ctx, out: &mut 
     let ymid = (rb[1] + rb[3]) / 2.0;
     let edge = rule("mep.hvac.plant_edge");
     let step = rule("mep.hvac.plant_step");
-    let mut x = rb[0] + edge + rule("mep.hvac.riser_off") + rule("mep.hvac.plant_header");
-    let mut found = None;
-    while x + len_max <= rb[2] - edge + 1e-9 {
-        let b = [x, ymid - total_w / 2.0, roof, x + len_max, ymid + total_w / 2.0, roof + units.iter().map(|u| u.3).fold(0.0, f64::max)];
-        let free = !cx.obst.iter().any(|o| overlap(&b, &o.0, clear))
-            && !cx.equip.iter().any(|e| overlap(&b, &e.bbox(), clear))
-            && !p.storeys.last().is_some_and(|st| st.layout.shafts.iter().any(|s| {
-                let sb = bbox2(&s.ring);
-                overlap(&b, &[sb[0], sb[1], roof, sb[2], sb[3], roof + 1.0], clear)
-            }));
-        if free {
-            found = Some(x);
-            break;
-        }
-        x += step;
-    }
-    let Some(x0) = found else {
+    let hgt_max = units.iter().map(|u| u.3).fold(0.0, f64::max);
+    let reach = rule("mep.hvac.pump_len") + 1.0;
+    // what stands on the roof: ducts and units under the slab take no room from the plant
+    let solid: Vec<Bx> = cx.obst.iter().map(|o| o.0).chain(cx.equip.iter().map(|e| e.bbox())).filter(|b| b[5] > roof + 1e-6).collect();
+    let free = |x: f64, y0: f64| {
+        let b = [x, y0, roof, x + len_max, y0 + total_w, roof + hgt_max];
+        // the straight stubs and the pump in front of the ports
+        let front = [x - reach - pitch, y0, roof, x, y0 + total_w, roof + rule("mep.hvac.pipe_roof_z") + 4.0 * pitch];
+        !solid.iter().any(|o| overlap(&b, o, clear) || overlap(&front, o, cx.gap))
+            && !p.storeys.last().is_some_and(|st| {
+                st.layout.shafts.iter().any(|s| {
+                    let sb = bbox2(&s.ring);
+                    overlap(&b, &[sb[0], sb[1], roof, sb[2], sb[3], roof + 1.0], clear)
+                })
+            })
+    };
+    // across the roof at each x, the middle first
+    let side = (((rb[3] - rb[1] - total_w) / 2.0 - edge) / step).floor().max(0.0) as usize;
+    let ys: Vec<f64> = (0..=2 * side)
+        .map(|i| {
+            let m = i.div_ceil(2) as f64 * step;
+            ymid - total_w / 2.0 + if i % 2 == 1 { m } else { -m }
+        })
+        .collect();
+    let cols = |from: f64| {
+        let n = ((rb[2] - edge - len_max - from + 1e-9) / step).floor();
+        let n = if n < 0.0 { 0 } else { n as usize + 1 };
+        (0..n).map(move |i| from + step * i as f64)
+    };
+    let found = cols(west)
+        .chain(cols(rb[0] + edge + rule("mep.hvac.riser_off") + rule("mep.hvac.plant_header")))
+        .find_map(|x| ys.iter().copied().find(|&y| free(x, y)).map(|y| (x, y)));
+    let Some((x0, y_row)) = found else {
         out.faults.push("no clear place on the roof for the plant".into());
         return vec![];
     };
     let mut ports = vec![];
-    let mut y = ymid - total_w / 2.0;
+    let mut y = y_row;
     let pz = rule("mep.hvac.pipe_roof_z");
     for (u, (l, w)) in units.iter().zip(&plans) {
         let mut e = Equip::new(u.0, n, (x0 + l / 2.0, y + w / 2.0, roof), 0.0, (*l, *w, u.3));
@@ -356,10 +382,6 @@ pub fn plan(p: &GProject, cons: &[Consumer], equip: &[Equip], obst: &[(Bx, Strin
         pitch = pitch.max(ps.od + 2.0 * ins(s, true));
     }
     pitch += rule("mep.hvac.pipe_gap");
-    let ports = place_plant(p, kind, kw, &cx, &mut out);
-    if ports.is_empty() {
-        return out;
-    }
     let roof = p.roof.elevation;
     let rb = bbox2(&p.roof.ring);
     let stub = rule("mep.hvac.stub");
@@ -383,30 +405,87 @@ pub fn plan(p: &GProject, cons: &[Consumer], equip: &[Equip], obst: &[(Bx, Strin
             }
         }
     }
-    let lane_y = |side: usize, low: bool, j: usize, k: usize| {
+    let soffit = |k: usize| super::geo::soffit(p, k);
+    let base_y = |side: usize, low: bool, j: usize, k: usize, shift: f64| {
         let sb = bbox2(&p.storeys[k].layout.slab);
-        let off = if low { crate::WallRole::Exterior.thickness() + rule("mep.hvac.low_lane_off") } else { rule("mep.hvac.pipe_facade_off") };
+        let off = if low { crate::WallRole::Exterior.thickness() + rule("mep.hvac.low_lane_off") } else { rule("mep.hvac.pipe_facade_off") + shift };
         if side == 0 {
             sb[1] + off + j as f64 * pitch
         } else {
             sb[3] - off - j as f64 * pitch
         }
     };
-    // the riser x clear of the structure on every storey
-    let mut xr = rb[0] + rule("mep.hvac.riser_off");
+    let west = rb[0] + rule("mep.hvac.riser_off");
+    // the lane of bundle `bi` on storey `k`: its level, the highest clear of everything below
+    // the slab, and whether there is one
+    let level = |bi: usize, k: usize, shift: f64| -> (f64, bool) {
+        let b = &bundles[bi];
+        if b.1 {
+            return (p.storeys[k].elevation + rule("mep.hvac.low_lane_z"), true);
+        }
+        let h = pitch / 2.0;
+        let xs: Vec<f64> = b.2.iter().filter(|&&i| cons[i].storey == k).flat_map(|&i| cons[i].ports.iter().flatten().map(|q| q.0)).collect();
+        let x_lo = xs.iter().copied().fold(west, f64::min) - stub;
+        let x_hi = xs.iter().copied().fold(west + g as f64 * pitch, f64::max) + stub;
+        let slots: Vec<usize> = (0..4).filter(|s| g_of[bi][*s].is_some()).collect();
+        let floor = super::geo::ceiling(p, k) + h;
+        let mut z = soffit(k) - cx.gap - h;
+        // layer table: no lower than the ceiling face allows
+        let lane = if slots.iter().any(|&s| s < 2) { "chilled" } else { "heating" };
+        if let Some(d) = super::super::svc::depth(lane) {
+            z = z.min(soffit(k) - d).max(floor);
+        }
+        let clear = |z: f64| {
+            (0..slots.len()).all(|j| {
+                let y = base_y(b.0, b.1, j, k, shift);
+                cx.hits(&[(x_lo, y, z), (x_hi, y, z)], h, &[], &[], &[]).is_none()
+            })
+        };
+        while !clear(z) && z - rule("mep.hvac.lane_step") >= floor {
+            z -= rule("mep.hvac.lane_step");
+        }
+        (z, clear(z))
+    };
+    // where a duct or a column stands on the lane's line at every level, the lane of all its
+    // storeys moves in from the facade, up to the middle of the plan
+    let shifts: Vec<f64> = (0..bundles.len())
+        .map(|bi| {
+            let b = &bundles[bi];
+            if b.1 {
+                return 0.0;
+            }
+            let mut ks: Vec<usize> = b.2.iter().map(|&i| cons[i].storey).collect();
+            ks.sort_unstable();
+            ks.dedup();
+            let m = (0..4).filter(|s| g_of[bi][*s].is_some()).count() as f64;
+            let room = (rb[3] - rb[1]) / 2.0 - rule("mep.hvac.pipe_facade_off") - m * pitch;
+            let step = rule("mep.hvac.lane_step");
+            let n = (room / step).floor().max(0.0) as usize;
+            (0..=n).map(|i| i as f64 * step).find(|&s| ks.iter().all(|&k| level(bi, k, s).1)).unwrap_or(0.0)
+        })
+        .collect();
+    let lane_y = |bi: usize, j: usize, k: usize| base_y(bundles[bi].0, bundles[bi].1, j, k, shifts[bi]);
+    // the riser x clear of the structure, the ducts and the units on every storey
+    let mut xr = west;
     let solids_hit = |x0: f64| {
-        bundles.iter().enumerate().any(|(bi, b)| {
+        (0..bundles.len()).any(|bi| {
             (0..4).filter_map(|s| g_of[bi][s].map(|g| (s, g))).enumerate().any(|(j, (s, g))| {
                 let x = x0 + g as f64 * pitch;
-                let y = lane_y(b.0, b.1, j, 0);
+                let y = lane_y(bi, j, 0);
                 let h = pitch / 2.0;
                 let bx = [x - h, y - h, p.storeys[0].elevation, x + h, y + h, zr(s)];
-                obst.iter().any(|o| overlap(&bx, &o.0, cx.gap))
+                obst.iter().any(|o| overlap(&bx, &o.0, cx.gap)) || equip.iter().any(|e| overlap(&bx, &e.bbox(), cx.gap))
             })
         })
     };
     while solids_hit(xr) && xr < rb[2] {
         xr += rule("mep.hvac.plant_step");
+    }
+    // the plant stands east of the risers with room for its stubs, so no header turns back
+    let east = xr + g as f64 * pitch + rule("mep.hvac.pump_len") + 1.0 + pitch;
+    let ports = place_plant(p, kind, kw, &cx, &mut out, pitch, east);
+    if ports.is_empty() {
+        return out;
     }
     let mut pipes: Vec<Pipe> = vec![];
     let push = |pipes: &mut Vec<Pipe>, slot: usize, storey: usize, class: PClass, pts: Vec<P3>, parent: Option<usize>| {
@@ -436,7 +515,7 @@ pub fn plan(p: &GProject, cons: &[Consumer], equip: &[Equip], obst: &[(Bx, Strin
         let Some(&(_, at)) = ports.iter().find(|q| q.0 == s) else { continue };
         // the rise to roof units tees off the stub's end: room for the pump on it and the tee
         let feeds_roof = cons.iter().any(|c| c.storey >= n && c.ports[s].is_some() && c.kw[circuit(s)] > 0.0);
-        let stub = if feeds_roof { stub.max(rule("mep.hvac.pump_len") + 1.0) } else { stub };
+        let stub = stub.max(rule("mep.hvac.pump_len") + if feeds_roof { 1.0 } else { 2.0 * stub });
         let c0 = (at.0 - stub, at.1, zr(s));
         let st = push(&mut pipes, s, n, PClass::Plant, vec![at, (at.0 - stub, at.1, at.2), c0], None);
         corner[s] = Some((st, c0));
@@ -447,14 +526,14 @@ pub fn plan(p: &GProject, cons: &[Consumer], equip: &[Equip], obst: &[(Bx, Strin
             let tee = (x, at.1, zr(s));
             let h = push(&mut pipes, s, n, PClass::Plant, vec![prev.1, tee], Some(prev.0));
             let j = (0..s).filter(|t| g_of[bi][*t].is_some()).count();
-            let b = &bundles[bi];
-            let leg = push(&mut pipes, s, n, PClass::Plant, vec![tee, (x, lane_y(b.0, b.1, j, n - 1), zr(s))], Some(h));
+            let leg = push(&mut pipes, s, n, PClass::Plant, vec![tee, (x, lane_y(bi, j, n - 1), zr(s))], Some(h));
             riser_top[bi][s] = Some(leg);
             prev = (h, tee);
         }
     }
     // roof consumers: up from the header corner over the roof plant, across, down to the port
     let tall = equip.iter().filter(|e| e.storey == n).map(|e| e.at.2 + e.size.2).chain(out.plant.iter().map(|e| e.at.2 + e.size.2)).fold(roof, f64::max);
+    let tall = obst.iter().map(|o| o.0[5]).fold(tall, f64::max);
     // one rise from the corner and a header along x each way, a tee per unit: several units
     // never meet at one node
     for s in 0..4 {
@@ -487,7 +566,6 @@ pub fn plan(p: &GProject, cons: &[Consumer], equip: &[Equip], obst: &[(Bx, Strin
         }
     }
     // risers and storey lanes
-    let soffit = |k: usize| super::geo::soffit(p, k);
     for (bi, b) in bundles.iter().enumerate() {
         let slots: Vec<usize> = (0..4).filter(|s| g_of[bi][*s].is_some()).collect();
         let mut storeys: Vec<usize> = b.2.iter().map(|&i| cons[i].storey).collect();
@@ -497,38 +575,10 @@ pub fn plan(p: &GProject, cons: &[Consumer], equip: &[Equip], obst: &[(Bx, Strin
         let mut above: Vec<Option<(usize, P3)>> = slots.iter().map(|&s| riser_top[bi][s].map(|i| (i, *pipes[i].points.last().expect("points")))).collect();
         for &k in &storeys {
             let mine: Vec<usize> = b.2.iter().copied().filter(|&i| cons[i].storey == k).collect();
-            let xs: Vec<f64> = mine.iter().flat_map(|&i| cons[i].ports.iter().flatten().map(|q| q.0)).collect();
             let xg = |j: usize| xr + g_of[bi][slots[j]].unwrap_or(0) as f64 * pitch;
-            let x_lo = xs.iter().copied().fold(xg(0), f64::min) - stub;
-            let x_hi = xs.iter().copied().fold(xg(slots.len() - 1), f64::max) + stub;
-            let h = pitch / 2.0;
-            // lane level: the highest clear of everything below the slab
-            let zl = if b.1 {
-                p.storeys[k].elevation + rule("mep.hvac.low_lane_z")
-            } else {
-                let mut z = soffit(k) - cx.gap - h;
-                let floor = super::geo::ceiling(p, k) + h;
-                // layer table: no lower than the ceiling face allows
-                let lane = if slots.iter().any(|&s| s < 2) { "chilled" } else { "heating" };
-                if let Some(d) = super::super::svc::depth(lane) {
-                    z = z.min(soffit(k) - d).max(floor);
-                }
-                let clear = |z: f64| {
-                    slots.iter().enumerate().all(|(j, _)| {
-                        let y = lane_y(b.0, b.1, j, k);
-                        cx.hits(&[(x_lo, y, z), (x_hi, y, z)], h, &[], &[], &[]).is_none()
-                    })
-                };
-                while !clear(z) && z - rule("mep.hvac.lane_step") >= floor {
-                    z -= rule("mep.hvac.lane_step");
-                }
-                if !clear(z) {
-                    out.faults.push(format!("storey {k}: no clear level for the pipe lane on side {}", b.0));
-                }
-                z
-            };
+            let zl = level(bi, k, shifts[bi]).0;
             for (j, &s) in slots.iter().enumerate() {
-                let y = lane_y(b.0, b.1, j, k);
+                let y = lane_y(bi, j, k);
                 let x = xg(j);
                 let Some((par, top)) = above[j] else { continue };
                 let rp = (x, y, zl);
@@ -544,10 +594,12 @@ pub fn plan(p: &GProject, cons: &[Consumer], equip: &[Equip], obst: &[(Bx, Strin
                     }
                     let mut prev = (riser, rp);
                     for (tx, ci) in side {
+                        // two taps of a lane never stand closer than its pipes need
+                        let tx = if (tx - prev.1 .0) * dir < pitch / 2.0 { prev.1 .0 + dir * pitch } else { tx };
                         let tp = (tx, y, zl);
                         let seg = push(&mut pipes, s, k, PClass::Main, vec![prev.1, tp], Some(prev.0));
                         let q = cons[ci].ports[s].expect("tap port");
-                        let br = push(&mut pipes, s, k, PClass::Branch, vec![tp, (tx, y, q.2), q], Some(seg));
+                        let br = push(&mut pipes, s, k, PClass::Branch, vec![tp, (tx, y, q.2), (tx, q.1, q.2), q], Some(seg));
                         pipes[br].consumer = Some(ci);
                         out.leaf[ci][s] = Some(br);
                         prev = (seg, tp);
@@ -580,7 +632,8 @@ pub fn plan(p: &GProject, cons: &[Consumer], equip: &[Equip], obst: &[(Bx, Strin
         pp.len = super::geo::len(&pp.points);
     }
     // branches re-routed below the lane where the straight drop hits something
-    route_branches(p, &mut pipes, &cx, &mut out);
+    route_branches(p, cons, &mut pipes, &cx);
+    go_round(p, cons, &mut pipes, &cx, &out.plant);
     for pp in pipes.iter_mut() {
         pp.len = super::geo::len(&pp.points);
     }
@@ -605,13 +658,13 @@ pub fn plan(p: &GProject, cons: &[Consumer], equip: &[Equip], obst: &[(Bx, Strin
     }
     valves_and_pumps(cons, &pipes, hp, &mut out);
     out.pipes = pipes;
-    clashes(&cx, &mut out);
+    clashes(cons, &cx, &mut out);
     out
 }
 
 /// A branch drops at its tap to its port level and runs across; where that hits a duct or
 /// the structure it drops lower first, in steps down to the ceiling, and climbs at the port.
-fn route_branches(p: &GProject, pipes: &mut [Pipe], cx: &Ctx, out: &mut Hydro) {
+fn route_branches(p: &GProject, cons: &[Consumer], pipes: &mut [Pipe], cx: &Ctx) {
     let n = p.storeys.len();
     let step = rule("mep.hvac.lane_step");
     let mut placed: Vec<(usize, Bx)> = vec![];
@@ -624,16 +677,13 @@ fn route_branches(p: &GProject, pipes: &mut [Pipe], cx: &Ctx, out: &mut Hydro) {
         if pipes[i].class != PClass::Branch {
             continue;
         }
-        let (storey, slot) = (pipes[i].storey, pipes[i].slot);
+        let storey = pipes[i].storey;
         let h = pipes[i].od / 2.0 + pipes[i].ins;
-        let own: Vec<usize> = pipes[i].consumer.into_iter().collect();
+        let own: Vec<usize> = pipes[i].consumer.map(|ci| cons[ci].equip).into_iter().collect();
         let (tp, q) = (pipes[i].points[0], *pipes[i].points.last().expect("points"));
         // the pieces joined at the tap touch it by design
         let skip: Vec<usize> = (0..pipes.len()).filter(|&j| j == i || pipes[j].points.iter().any(|x| dist(*x, tp) < 5e-3)).collect();
         if storey >= n {
-            if let Some(what) = cx.hits(&pipes[i].points, h, &own, &placed, &skip) {
-                out.faults.push(format!("roof {} branch hits {what}", SLOTS[slot].name()));
-            }
             placed.extend(pipes[i].boxes().into_iter().map(|b| (i, b)));
             continue;
         }
@@ -641,21 +691,98 @@ fn route_branches(p: &GProject, pipes: &mut [Pipe], cx: &Ctx, out: &mut Hydro) {
         let mut best = None;
         let mut zb = q.2;
         while zb >= floor - 1e-9 {
-            let pts = dedup(vec![tp, (tp.0, tp.1, zb), (q.0, q.1, zb), q]);
+            let pts = dedup(vec![tp, (tp.0, tp.1, zb), (tp.0, q.1, zb), (q.0, q.1, zb), q]);
             if cx.hits(&pts, h, &own, &placed, &skip).is_none() {
                 best = Some(pts);
                 break;
             }
             zb -= step;
         }
-        match best {
-            Some(pts) => pipes[i].points = pts,
-            None => {
-                let what = cx.hits(&pipes[i].points, h, &own, &placed, &skip).unwrap_or_default();
-                out.faults.push(format!("storey {storey}: {} branch to ({:.2}, {:.2}) hits {what}", SLOTS[slot].name(), q.0, q.1));
-            }
+        if let Some(pts) = best {
+            pipes[i].points = pts;
         }
         placed.extend(pipes[i].boxes().into_iter().map(|b| (i, b)));
+    }
+}
+
+/// Where two pieces are joined: an end of one on a point of the other.
+fn joint(a: &Pipe, b: &Pipe) -> Option<P3> {
+    let ends = |p: &Pipe| [p.points[0], *p.points.last().expect("points")];
+    let on = |x: &P3, p: &Pipe| p.points.iter().any(|y| dist(*x, *y) < 5e-3);
+    ends(a).into_iter().find(|x| on(x, b)).or_else(|| ends(b).into_iter().find(|x| on(x, a)))
+}
+
+/// A piece that meets a duct, the structure, a unit or another pipe is led round them between
+/// its own ends, branches first; risers and the plant's stubs stand where they were set out.
+/// What finds no way round stays as it was and the clash check names it.
+fn go_round(p: &GProject, cons: &[Consumer], pipes: &mut [Pipe], cx: &Ctx, plant: &[Equip]) {
+    const ROUNDS: usize = 4;
+    let n = p.storeys.len();
+    let rank = |c: PClass| match c {
+        PClass::Branch => 0,
+        PClass::Main => 1,
+        PClass::Plant => 2,
+        PClass::Riser => 3,
+    };
+    let mut order: Vec<usize> = (0..pipes.len()).filter(|&i| rank(pipes[i].class) < 3 && pipes[i].parent.is_some() && pipes[i].points.len() >= 2).collect();
+    order.sort_by_key(|&i| (rank(pipes[i].class), i));
+    let fixed: Vec<Bx> = cx.obst.iter().map(|o| grow(&o.0, cx.gap)).collect();
+    let units: Vec<Bx> = cx.equip.iter().map(|e| grow(&e.bbox(), cx.gap)).collect();
+    let mut boxes: Vec<Vec<Bx>> = pipes.iter().map(|q| q.boxes()).collect();
+    for _ in 0..ROUNDS {
+        let mut moved = false;
+        for &i in &order {
+            let pp = &pipes[i];
+            let h = pp.od / 2.0 + pp.ins;
+            let own = pp.consumer.map(|ci| cons[ci].equip);
+            let (a, b) = (pp.points[0], *pp.points.last().expect("points"));
+            let mut solid: Vec<Bx> = fixed.clone();
+            solid.extend(units.iter().enumerate().filter(|(e, _)| Some(*e) != own).map(|(_, u)| *u));
+            solid.extend(plant.iter().map(|e| e.bbox()));
+            let mut joined: Vec<Joined> = vec![];
+            for (j, q) in pipes.iter().enumerate().filter(|(j, _)| *j != i) {
+                match joint(pp, q) {
+                    Some(at) => joined.extend(boxes[j].iter().map(|x| (*x, at, h + q.od / 2.0 + q.ins + 0.2))),
+                    None => solid.extend(boxes[j].iter().copied()),
+                }
+            }
+            if !boxes[i].iter().any(|x| solid.iter().any(|s| overlap(x, s, 0.0))) {
+                continue;
+            }
+            let step = rule("mep.hvac.lane_step");
+            // the plan the piece may use, its least and greatest level, how far it may stray
+            let (plan, z0, z1, margin, steps) = if pp.storey >= n {
+                let z0 = p.roof.elevation + h + cx.gap;
+                (bbox2(&p.roof.ring), z0, z0.max(a.2).max(b.2) + 1.0, 3.0, (4.0 * step, 2.0 * step))
+            } else {
+                let k = pp.storey;
+                let inset = crate::WallRole::Exterior.thickness() + h;
+                let sb = bbox2(&p.storeys[k].layout.slab);
+                let (e, ceil) = (p.storeys[k].elevation, super::geo::ceiling(p, k));
+                // a lane at the floor stays in the zone of its units, the others in the void
+                let low = a.2.min(b.2) < (e + ceil) / 2.0;
+                let (z0, z1) = if low { (e + h + cx.gap, a.2.max(b.2) + 0.2) } else { (ceil + h, super::geo::soffit(p, k) - h) };
+                ([sb[0] + inset, sb[1] + inset, sb[2] - inset, sb[3] - inset], z0, z1, 1.5, (2.0 * step, step))
+            };
+            let (x0, x1, y0, y1) = (a.0.min(b.0), a.0.max(b.0), a.1.min(b.1), a.1.max(b.1));
+            let room = Room {
+                lo: ((x0 - margin).max(plan[0]).min(x0), (y0 - margin).max(plan[1]).min(y0), z0.min(a.2).min(b.2)),
+                hi: ((x1 + margin).min(plan[2]).max(x1), (y1 + margin).min(plan[3]).max(y1), z1.max(a.2).max(b.2)),
+                half: h,
+                step: steps,
+            };
+            let reach = grow(&[room.lo.0, room.lo.1, room.lo.2, room.hi.0, room.hi.1, room.hi.2], h);
+            solid.retain(|s| overlap(s, &reach, 0.0));
+            joined.retain(|s| overlap(&s.0, &reach, 0.0));
+            if let Some(pts) = detour(a, b, &room, &solid, &joined) {
+                pipes[i].points = dedup(pts);
+                boxes[i] = pipes[i].boxes();
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
     }
 }
 
@@ -803,22 +930,17 @@ fn valves_and_pumps(cons: &[Consumer], pipes: &[Pipe], hp: bool, out: &mut Hydro
 
 /// Every piece of pipe against the structure, ducts, equipment and the other pipes; joined
 /// pieces and the unit a branch ends at are not clashes.
-fn clashes(cx: &Ctx, out: &mut Hydro) {
-    let ends = |p: &Pipe| [p.points[0], *p.points.last().expect("points")];
-    let near = |a: &Pipe, b: &Pipe| {
-        ends(a).iter().any(|x| b.points.iter().any(|y| dist(*x, *y) < 5e-3))
-            || ends(b).iter().any(|x| a.points.iter().any(|y| dist(*x, *y) < 5e-3))
-    };
+fn clashes(cons: &[Consumer], cx: &Ctx, out: &mut Hydro) {
     let pipes = &out.pipes;
     let mut found = vec![];
     for (i, a) in pipes.iter().enumerate() {
         let h = a.od / 2.0 + a.ins;
-        let own: Vec<usize> = a.consumer.into_iter().collect();
+        let own: Vec<usize> = a.consumer.map(|ci| cons[ci].equip).into_iter().collect();
         if let Some(what) = cx.hits(&a.points, h, &own, &[], &[]) {
             found.push(format!("{} {} pipe {i} hits {what}", SLOTS[a.slot].name(), a.class.name()));
         }
         for (j, b) in pipes.iter().enumerate().skip(i + 1) {
-            if near(a, b) {
+            if joint(a, b).is_some() {
                 continue;
             }
             let hit = a.boxes().iter().any(|x| b.boxes().iter().any(|y| overlap(x, y, 0.0)));
