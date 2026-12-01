@@ -778,11 +778,18 @@ impl Ctx<'_> {
     /// Clear height under a hip roof above its level at a plan point: the top plane rises from
     /// the wall line (the overhang hangs below the level), the roof's thickness comes off.
     fn roof_room(&self, x: f64, y: f64) -> f64 {
+        if self.pitched.is_none() {
+            return f64::MAX;
+        }
+        let b = bbox(&self.p.roof.ring);
+        self.slope_room((x - b.0).min(b.2 - x).min(y - b.1).min(b.3 - y))
+    }
+
+    /// `roof_room` at `e` metres in from the nearest eave.
+    fn slope_room(&self, e: f64) -> f64 {
         let Some(slope) = self.pitched else {
             return f64::MAX;
         };
-        let b = bbox(&self.p.roof.ring);
-        let e = (x - b.0).min(b.2 - x).min(y - b.1).min(b.3 - y);
         let a = slope.to_radians();
         e * a.tan() - super::roof_thickness(slope) / a.cos()
     }
@@ -1222,11 +1229,31 @@ impl Ctx<'_> {
         let trail = if dir > 0.0 { 0 } else { 1 };
         let both = has[0] && has[1];
         let sep = d[0] / 2.0 + d[1] / 2.0 + dn.riser_sep;
+        // no length of run helps a riser whose start or whose unit rows stand too low under the
+        // slopes: `roof_room` at a row is at most what its distance from the eaves gives
+        let cap = |y: f64, r: f64| self.slope_room((y - r - b.1).min(b.3 - (y + r)));
+        let lane = |s: usize| if both && s == trail { yr + side * sep.max(bend(s)) } else { yr };
+        let (z1, z2) = self.plant_z(u);
+        let need = [z1 + d[0] / 2.0, z2 + d[1] / 2.0];
+        let low = cap(y_at, u.w / 2.0) < dn.plinth + u.h + dn.roof_clear
+            || (0..2).filter(|&s| has[s]).any(|s| {
+                let r = d[s] / 2.0;
+                let start = (0..4).any(|c| {
+                    let (dx, dy) = [(-r, -r), (r, r), (-r, r), (r, -r)][c];
+                    self.roof_room(xr[s] + dx, yr + dy) < zlo[s] + r + dn.roof_clear
+                });
+                start || [lane(s), y_at].iter().any(|&y| cap(y, r) < need[s] + dn.roof_clear)
+            });
+        if low {
+            return Err(why.unwrap_or(5));
+        }
         let (ox, oy) = (self.p.roof.ring[0].0, self.p.roof.ring[0].1);
         let (fw, fd) = self.p.footprint;
         let m = dn.roof_edge;
         let mut t = (0..2).filter(|&s| has[s]).map(bend).fold(0.0, f64::max);
         loop {
+            #[cfg(test)]
+            LIFT_STEPS.with(|n| n.set(n.get() + 1));
             let r = xr.map(|x| x + dir * t);
             if !(has[0] || has[1]) || (0..2).any(|s| has[s] && (r[s] < ox + m || r[s] > ox + fw - m)) {
                 break;
@@ -1234,11 +1261,7 @@ impl Ctx<'_> {
             let mut lift = [vec![], vec![]];
             let mut o = [(r[0], yr), (r[1], yr)];
             for s in (0..2).filter(|&s| has[s]) {
-                let lane = if both && s == trail {
-                    yr + side * sep.max(bend(s))
-                } else {
-                    yr
-                };
+                let lane = lane(s);
                 if (lane - yr).abs() > 1e-9 {
                     lift[s].push((xr[s], lane));
                 }
@@ -3286,3 +3309,29 @@ fn cap_of(dn: &Dn, d: &GDuct, n: usize) -> f64 {
     }
 }
 
+
+#[cfg(test)]
+thread_local! {
+    /// Steps of the low runs tried under pitched roofs on this thread.
+    static LIFT_STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+mod lift_tests {
+    use super::LIFT_STEPS;
+    use crate::project::{build_project, parse_spec};
+    use serde_json::json;
+
+    /// A riser that no length of run brings under the slopes tries none: a wide gabled office
+    /// searched hundreds of run lengths at each of thousands of shaft places.
+    #[test]
+    fn a_riser_too_low_under_the_roof_tries_no_run() {
+        let spec = parse_spec(&json!({"typology": "office", "floors": 2, "floor_height": 5.0,
+            "footprint": {"width": 60, "depth": 30}, "roof": {"kind": "gable"}}))
+        .unwrap();
+        LIFT_STEPS.with(|n| n.set(0));
+        build_project(&spec).unwrap();
+        let steps = LIFT_STEPS.with(|n| n.get());
+        assert!(steps < 10_000, "{steps} run lengths tried");
+    }
+}
