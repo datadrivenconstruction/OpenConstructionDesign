@@ -269,8 +269,8 @@ fn unit_w(ui: &egui::Ui, th: &Theme, unit: &str) -> f32 {
 
 /// Field caption of the bar: the kit form label, in the field's own font and centre line.
 fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
-    let max = ui.available_width();
-    widgets::form::label(ui, th, text, max)
+    // the bar scrolls sideways: a caption past its edge is reached by scrolling, not cut
+    widgets::form::label(ui, th, text, f32::INFINITY)
 }
 
 /// Active tool name: plain strong text, no fill and no frame, so it never reads as a button.

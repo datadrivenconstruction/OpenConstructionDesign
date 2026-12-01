@@ -1824,7 +1824,12 @@ fn gray_pct_valid(p: f64) -> bool {
 }
 
 fn bar_caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
-    widgets::elided_label(ui, text, th.font(Role::Label), th.sem().text_secondary)
+    // the bar scrolls sideways: a caption past its edge is reached by scrolling, not cut
+    let ink = th.sem().text_secondary;
+    let g = widgets::elide(ui, text, th.font(Role::Label), ink, f32::INFINITY);
+    let (r, resp) = ui.allocate_exact_size(g.size(), egui::Sense::hover());
+    ui.painter().galley(r.min, g, ink);
+    resp
 }
 
 /// Dropdown with a visible caption and an accessible name; one change point for the draft
