@@ -119,6 +119,22 @@ fn place_rooms_matches_the_automatic_room_command() {
     assert!(made[0].starts_with("room:"), "{reply}");
 }
 
+/// Rooms with no height stop at the next level up, not at the editor's storey height: a
+/// 2.6 m storey under a roof must not get 3 m rooms.
+#[test]
+fn place_rooms_without_a_height_fill_their_own_storey() {
+    let mut fx = fixture();
+    fx.ed.try_edit_level(fx.upper, "Upper", 2.6).unwrap();
+    assert!((fx.ed.height - 2.6).abs() > 0.1, "the editor height must differ from the storey");
+    let args = json!({"title": "Rooms", "level": lv(fx.ground)});
+    let (mut s, provider) = run(&mut fx.ed, vec![tool("place_rooms", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut fx.ed);
+    let h: f64 = fx.ed.model.sql().query_row("SELECT height FROM room", [], |r| r.get(0)).unwrap();
+    assert!((h - 2.6).abs() < 1e-9, "room height {h}, storey 2.6");
+}
+
 /// Two columns on the first level, the first with a footing already: one footing is placed.
 #[test]
 fn place_footings_matches_the_footings_under_columns_command() {

@@ -169,11 +169,19 @@ pub fn delete_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     add_op(c, a, cx, PlanOp::Tool(ToolAct::DeleteLevel { id }))
 }
 
+/// The height of `level`'s storey: up to the next level above it, else the editor's storey
+/// height. The editor's height alone let rooms of a low storey reach through the roof.
+fn storey_height(c: &Core, level: i64) -> Result<f64, String> {
+    let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
+    let z = all.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2);
+    let next = all.iter().map(|l| l.2).filter(|&e| e > z + 1e-6).fold(f64::INFINITY, f64::min);
+    Ok(if next.is_finite() { next - z } else { c.ed.height })
+}
+
 pub fn place_rooms(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let level = level_arg(c, a, "level")?;
     let height = match &a["height"] {
-        // the room tool's own default: the editor's storey height
-        J::Null => c.ed.height,
+        J::Null => storey_height(c, level)?,
         _ => number(a, "height", "metres")?,
     };
     if height <= 0.0 {
