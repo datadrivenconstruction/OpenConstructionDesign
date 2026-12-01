@@ -139,20 +139,20 @@ fn cut_and_fill_match_a_plane_slope() {
 
     // a whole building on its pad (no margin): balanced at the mean level
     let (_, p) = built(&json!({"typology": "office", "floors": 2,
-        "site": {"terrain": {"slope": 0.1, "downhill": [1, 0], "z": 5}, "pad_margin": 0}}));
+        "site": {"terrain": {"slope": 0.07, "downhill": [1, 0], "z": 5}, "pad_margin": 0}}));
     let ((x0, y0), (x1, y1)) = bbox(&p.storeys[0].layout.slab);
     let (l, a) = (x1 - x0, (x1 - x0) * (y1 - y0));
-    let each = 0.1 * l * a / 8.0;
+    let each = 0.07 * l * a / 8.0;
     let g = &p.site;
     assert!((g.cut + g.fill - 2.0 * each).abs() < 0.03 * 2.0 * each, "cut {} fill {} vs {each} each", g.cut, g.fill);
     assert!((g.cut - g.fill).abs() <= a * 0.03, "level snapped to 5 cm: {} {}", g.cut, g.fill);
-    assert!((g.ground_z - (5.0 - 0.1 * (x0 + x1) / 2.0)).abs() <= 0.03, "{}", g.ground_z);
-    assert!(!g.stepped && (g.slope - 0.1).abs() < 1e-6, "{}", g.slope);
+    assert!((g.ground_z - (5.0 - 0.07 * (x0 + x1) / 2.0)).abs() <= 0.03, "{}", g.ground_z);
+    assert!(!g.stepped && (g.slope - 0.07).abs() < 1e-6, "{}", g.slope);
 
     // the same plane as survey points gives the same ground and volumes
     let pts: Vec<J> = (-2..=8)
         .flat_map(|i| (-2..=5).map(move |j| (f64::from(i) * 10.0, f64::from(j) * 10.0)))
-        .map(|(x, y)| json!([x, y, 5.0 - 0.1 * x]))
+        .map(|(x, y)| json!([x, y, 5.0 - 0.07 * x]))
         .collect();
     let (_, q) = built(&json!({"typology": "office", "floors": 2,
         "site": {"terrain": {"points": pts}, "pad_margin": 0}}));
