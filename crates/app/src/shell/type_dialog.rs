@@ -1193,6 +1193,27 @@ pub fn duplicate(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> Option<i64> {
     }
 }
 
+/// Width of everything in the layer table but the material list: number, function, swatch,
+/// thickness, the four row buttons and the gaps.
+fn fixed_w(
+    ui: &egui::Ui,
+    th: &Theme,
+    ru: bool,
+    n: usize,
+    functions: &[&str],
+    unit: &str,
+) -> f32 {
+    let width = |s: &str, font| ui.painter().layout_no_wrap(s.to_owned(), font, egui::Color32::WHITE).size().x;
+    let head = |key| width(crate::tr_str(ru, key), th.font(Role::Caption));
+    let body = |s: &str| width(s, egui::TextStyle::Body.resolve(ui.style()));
+    let num = head("type_dialog.typedial.h_num").max(body(&n.to_string()));
+    let function = functions.iter().map(|f| body(f)).fold(head("type_dialog.typedial.h_function"), f32::max);
+    let gap = ui.spacing().item_spacing.x;
+    let thick = head("type_dialog.typedial.h_thickness").max(layout::PROP_VALUE + gap + body(unit));
+    let buttons = 4.0 * (th.d().control + 4.0) + 3.0 * gap;
+    num + function + space::MD + gap + thick + buttons + 4.0 * space::MD
+}
+
 fn structure(
     ui: &mut egui::Ui,
     th: &Theme,
@@ -1221,8 +1242,18 @@ fn structure(
         .inner_margin(egui::Margin::same(space::SM as i8))
         .show(ui, |ui| {
             ui.set_min_width(avail - 2.0 * space::SM);
-            // the material column takes what the fixed columns leave, never under 170 px
-            let mat_w = (ui.available_width() - 360.0).max(170.0);
+            // every cell of a row centres in one line of this height, from the row's top: a
+            // second line (free-text material, a problem) pushes nothing off it
+            let row_h = ui.spacing().interact_size.y.max(th.d().control + 4.0);
+            let line = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
+                ui.vertical(|ui| {
+                    let (size, centre) = (egui::vec2(0.0, row_h), egui::Layout::left_to_right(egui::Align::Center));
+                    ui.allocate_ui_with_layout(size, centre, |ui| add(ui));
+                });
+            };
+            let functions: Vec<&str> = (0..n).map(|i| layer_function(&cur, i, ru)).collect();
+            // the material column takes what the other columns leave, never under 170 px
+            let mat_w = (ui.available_width() - fixed_w(ui, th, ru, n, &functions, lu)).max(170.0);
             let lang = if ru {
                 ddc_ui::Lang::Ru
             } else {
@@ -1243,8 +1274,12 @@ fn structure(
                     }
                     ui.end_row();
                     for (i, l) in d.layers.iter_mut().enumerate() {
-                        ui.label(format!("{}", i + 1));
-                        ui.label(layer_function(&cur, i, ru));
+                        line(ui, &mut |ui| {
+                            ui.label(format!("{}", i + 1));
+                        });
+                        line(ui, &mut |ui| {
+                            ui.label(functions[i]);
+                        });
                         ui.vertical(|ui| {
                             let mut ids: Vec<String> =
                                 MATERIALS.iter().map(|m| (*m).to_owned()).collect();
@@ -1268,7 +1303,7 @@ fn structure(
                             } else {
                                 ids.iter().position(|m| *m == l.material).unwrap_or(0)
                             };
-                            ui.horizontal(|ui| {
+                            line(ui, &mut |ui| {
                                 let (sw, _) = ui.allocate_exact_size(
                                     egui::vec2(space::MD, space::MD),
                                     egui::Sense::hover(),
@@ -1312,24 +1347,26 @@ fn structure(
                             }
                         });
                         ui.vertical(|ui| {
-                            ui.add_enabled_ui(edit, |ui| {
-                                widgets::TextField::new(&mut l.thickness)
-                                    .id_salt(("c.td.th", i))
-                                    .width(layout::PROP_VALUE)
-                                    .unit(lu)
-                                    .right_aligned()
-                                    .error(problems[i].is_some())
-                                    .labelled_by(
-                                        egui::Id::new(("c.td.th.lbl", i)),
-                                        crate::tr_str(ru, "type_dialog.typedial.h_thickness"),
-                                    )
-                                    .show(ui, th);
+                            line(ui, &mut |ui| {
+                                ui.add_enabled_ui(edit, |ui| {
+                                    widgets::TextField::new(&mut l.thickness)
+                                        .id_salt(("c.td.th", i))
+                                        .width(layout::PROP_VALUE)
+                                        .unit(lu)
+                                        .right_aligned()
+                                        .error(problems[i].is_some())
+                                        .labelled_by(
+                                            egui::Id::new(("c.td.th.lbl", i)),
+                                            crate::tr_str(ru, "type_dialog.typedial.h_thickness"),
+                                        )
+                                        .show(ui, th);
+                                });
                             });
                             if let Some(msg) = &problems[i] {
                                 problem_note(ui, th, msg);
                             }
                         });
-                        ui.horizontal(|ui| {
+                        line(ui, &mut |ui| {
                             if widgets::glyph_button(ui, "move-up", edit && i > 0, &cat.t("rebar_list.move_up"))
                                 .clicked()
                             {

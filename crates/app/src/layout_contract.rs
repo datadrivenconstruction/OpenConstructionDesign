@@ -6987,6 +6987,27 @@ fn app_text_rows(lang: Lang) {
 
 en_ru!(app_text_rows, app_text_rows_en, app_text_rows_ru);
 
+/// The layer table of the type dialog keeps the four buttons of every row inside the dialog.
+fn type_layer_buttons_show(lang: Lang) {
+    use crate::ai::ui::tests_modes::Shell;
+    let mut sh = Shell::new(lang, (1440.0, 900.0));
+    assert!(sh.app.run("mgr.types"));
+    let p = sh.settle();
+    for key in ["rebar_list.move_up", "rebar_list.move_down", "type_layers.layer.insert", "type_layers.layer.delete"] {
+        let tip = sh.app.sh.cat.t(key);
+        // a row that is the only one names its delete button by the reason it is off
+        let last = sh.app.sh.cat.t("type_layers.layer.delete_last");
+        let name = |t: &str| ddc_ui::widgets::split_tip(t).0.to_owned();
+        let only = key.ends_with("delete").then(|| name(&last));
+        let named = |c: &&Control| c.label == name(&tip) || only.as_deref() == Some(c.label.as_str());
+        let own: Vec<&Control> = p.controls.iter().filter(named).collect();
+        assert!(!own.is_empty(), "{lang:?}: no {key}");
+        assert!(own.iter().all(|c| !c.clipped_out), "{lang:?}: {key} lies outside the dialog: {own:?}");
+    }
+}
+
+en_ru!(type_layer_buttons_show, type_layer_buttons_show_en, type_layer_buttons_show_ru);
+
 /// The row probe itself: a label 6 px above its field's centre line is a fault, a centred one
 /// and a number on one line are not, a number broken over two lines is.
 #[test]
