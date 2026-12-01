@@ -3,7 +3,7 @@
 //! A way round obstacles between two fixed points: the cheapest rectilinear path on a lattice
 //! inside a box, length plus a charge per bend, tested with the same boxes the clash check uses.
 
-use super::geo::{dist, overlap, seg_box, Bx, P3};
+use super::geo::{dist, dot, overlap, seg_box, unit, Bx, P3};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -24,6 +24,50 @@ pub struct Room {
 
 /// A pipe joined to this one: its box, the joint, and the reach round the joint where they touch.
 pub type Joined = (Bx, P3, f64);
+
+/// What a path may not do besides touching a box: run level outside the heights `flat`, and,
+/// with `clip`, touch a joined pipe with any part of a piece beyond the reach of the joint.
+pub struct Keep {
+    pub flat: (f64, f64),
+    pub clip: bool,
+}
+
+/// No band and the joined pipes free near the joint.
+pub const FREE: Keep = Keep { flat: (f64::NEG_INFINITY, f64::INFINITY), clip: false };
+
+/// Whether the straight piece from `p` to `q` of half section `half` is barred.
+pub fn blocked(p: P3, q: P3, half: f64, keep: &Keep, solid: &[Bx], joined: &[Joined]) -> bool {
+    if (p.2 - q.2).abs() < 1e-9 && (p.2 < keep.flat.0 - 1e-9 || p.2 > keep.flat.1 + 1e-9) {
+        return true;
+    }
+    let bx = seg_box(p, q, half, half);
+    if solid.iter().any(|s| overlap(&bx, s, 0.0)) {
+        return true;
+    }
+    joined.iter().any(|(s, j, r)| {
+        if !keep.clip {
+            return dist(p, *j) > *r && dist(q, *j) > *r && overlap(&bx, s, 0.0);
+        }
+        // the stretches of the piece farther than `r` from the joint
+        let (l, d) = (dist(p, q), unit(p, q));
+        let w = (p.0 - j.0, p.1 - j.1, p.2 - j.2);
+        let (b, c) = (dot(w, d), dot(w, w) - r * r);
+        let disc = b * b - c;
+        let parts = if disc <= 0.0 {
+            vec![(0.0, l)]
+        } else {
+            let (t1, t2) = (-b - disc.sqrt(), -b + disc.sqrt());
+            vec![(0.0, t1.min(l)), (t2.max(0.0), l)]
+        };
+        let at = |t: f64| (p.0 + d.0 * t, p.1 + d.1 * t, p.2 + d.2 * t);
+        parts.iter().any(|&(t0, t1)| t1 - t0 > 1e-9 && overlap(&seg_box(at(t0), at(t1), half, half), s, 0.0))
+    })
+}
+
+/// Whether the path is clear piece by piece.
+pub fn clear(path: &[P3], half: f64, keep: &Keep, solid: &[Bx], joined: &[Joined]) -> bool {
+    path.windows(2).all(|w| !blocked(w[0], w[1], half, keep, solid, joined))
+}
 
 fn lines(a: f64, b: f64, lo: f64, hi: f64, step: f64) -> Vec<f64> {
     let mut v = vec![a];
@@ -47,6 +91,11 @@ fn find(v: &[f64], x: f64) -> usize {
 
 /// The path from `a` to `b` clear of `solid` and, away from their joints, of `joined`.
 pub fn detour(a: P3, b: P3, room: &Room, solid: &[Bx], joined: &[Joined]) -> Option<Vec<P3>> {
+    detour_keep(a, b, room, &FREE, solid, joined)
+}
+
+/// [`detour`] under the further limits of `keep`.
+pub fn detour_keep(a: P3, b: P3, room: &Room, keep: &Keep, solid: &[Bx], joined: &[Joined]) -> Option<Vec<P3>> {
     if dist(a, b) < 1e-6 {
         return None;
     }
@@ -63,11 +112,6 @@ pub fn detour(a: P3, b: P3, room: &Room, solid: &[Bx], joined: &[Joined]) -> Opt
     let cost = |p: P3, q: P3| (((p.0 - q.0).abs() + (p.1 - q.1).abs() + (p.2 - q.2).abs()) * UNIT).round() as u64;
     let start = id(find(&xs, a.0), find(&ys, a.1), find(&zs, a.2));
     let goal = id(find(&xs, b.0), find(&ys, b.1), find(&zs, b.2));
-    let blocked = |p: P3, q: P3| {
-        let bx = seg_box(p, q, room.half, room.half);
-        solid.iter().any(|s| overlap(&bx, s, 0.0))
-            || joined.iter().any(|(s, j, r)| dist(p, *j) > *r && dist(q, *j) > *r && overlap(&bx, s, 0.0))
-    };
     // per node the edge to its next node along each axis: 0 not tested, 1 free, 2 blocked
     let mut edge = vec![0u8; count * 3];
     // a state is a node and the direction it was reached in, 6 at the start
@@ -109,7 +153,7 @@ pub fn detour(a: P3, b: P3, room: &Room, solid: &[Bx], joined: &[Joined]) -> Opt
             };
             let e = n.min(m) * 3 + nd / 2;
             if edge[e] == 0 {
-                edge[e] = if blocked(at(n), at(m)) { 2 } else { 1 };
+                edge[e] = if blocked(at(n), at(m), room.half, keep, solid, joined) { 2 } else { 1 };
             }
             if edge[e] == 2 {
                 continue;
