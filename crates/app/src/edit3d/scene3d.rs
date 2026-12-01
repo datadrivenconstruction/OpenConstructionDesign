@@ -118,7 +118,9 @@ pub trait SceneProvider: Send + Sync {
     }
     /// Levels with changed bodies after an edit of `tables()` (`None` means by `main_table`):
     /// the provider compares its own fingerprints; an empty list means no rebuild is needed.
-    fn dirty_levels(&self, _ed: &Editor) -> Option<Vec<i64>> {
+    /// `seen` is this provider's memory in the one [`Cache`] asking: fingerprints must not be shared
+    /// between caches, or one scene's edit hides another's.
+    fn dirty_levels(&self, _ed: &Editor, _seen: &mut Option<Box<dyn std::any::Any + Send>>) -> Option<Vec<i64>> {
         None
     }
 }
@@ -307,6 +309,8 @@ pub struct Cache {
     slot_epoch: u64,
     /// (part mesh, drawn tag) to the part with that tag: the base Arc is held so its address stays its own.
     retagged: HashMap<(usize, u32), (Arc<SceneMesh>, Arc<SceneMesh>)>,
+    /// Per provider memory for `dirty_levels`.
+    seen: HashMap<&'static str, Option<Box<dyn std::any::Any + Send>>>,
 }
 
 enum Dirty {
@@ -315,7 +319,7 @@ enum Dirty {
     Levels(HashSet<i64>),
 }
 
-fn dirty(p: &dyn SceneProvider, ch: &Changes, c: &Cache, ed: &Editor) -> Dirty {
+fn dirty(p: &dyn SceneProvider, ch: &Changes, c: &mut Cache, ed: &Editor) -> Dirty {
     if ch.is_empty() {
         return Dirty::None;
     }
@@ -327,7 +331,7 @@ fn dirty(p: &dyn SceneProvider, ch: &Changes, c: &Cache, ed: &Editor) -> Dirty {
         return Dirty::None;
     }
     if !ch.all {
-        if let Some(ls) = p.dirty_levels(ed) {
+        if let Some(ls) = p.dirty_levels(ed, c.seen.entry(p.key()).or_default()) {
             return Dirty::Levels(ls.into_iter().collect());
         }
     }

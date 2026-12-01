@@ -6,6 +6,7 @@
 //! fingerprints of sets and elements, rebuild only the levels whose bodies changed; set bodies
 //! are cached until their geometry changes.
 
+use std::any::Any;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
@@ -121,8 +122,6 @@ fn changed_levels(old: &Sigs, old_k: usize, new: &Sigs, k: usize) -> Vec<i64> {
 /// Level bars: one part per set (a 3D pick selects the whole set).
 #[derive(Default)]
 struct RebarProvider {
-    /// Fingerprints and face count at the previous check.
-    seen: Mutex<(Sigs, usize)>,
     /// Set bodies: set -> (fingerprint, face count, body).
     memo: Mutex<HashMap<i64, (u64, usize, Arc<Mesh>)>>,
 }
@@ -173,16 +172,17 @@ impl SceneProvider for RebarProvider {
         REBAR_TABLES
     }
 
-    fn dirty_levels(&self, ed: &Editor) -> Option<Vec<i64>> {
+    fn dirty_levels(&self, ed: &Editor, seen: &mut Option<Box<dyn Any + Send>>) -> Option<Vec<i64>> {
         // hidden bars are not built: toggling visibility resets the scene cache
         if !rebar_shown() {
             return Some(vec![]);
         }
         let b = ed.model.rebar_built().ok()?;
         let k = ddc_geom::rebar::lod_sides(b.bars.len());
-        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-        let out = changed_levels(&seen.0, seen.1, &b.sigs, k);
-        *seen = (b.sigs.clone(), k);
+        let empty = (Sigs::new(), 0usize);
+        let old = seen.as_ref().and_then(|x| x.downcast_ref::<(Sigs, usize)>()).unwrap_or(&empty);
+        let out = changed_levels(&old.0, old.1, &b.sigs, k);
+        *seen = Some(Box::new((b.sigs.clone(), k)));
         Some(out)
     }
 }
@@ -235,9 +235,7 @@ fn an_sigs(a: &ddc_model::Analytical) -> Sigs {
 
 /// Bar axes and analytical plate outlines of a level (one part per element).
 #[derive(Default)]
-struct AnalyticalProvider {
-    seen: Mutex<Sigs>,
-}
+struct AnalyticalProvider;
 
 impl SceneProvider for AnalyticalProvider {
     fn key(&self) -> &'static str {
@@ -280,16 +278,17 @@ impl SceneProvider for AnalyticalProvider {
         AN_TABLES
     }
 
-    fn dirty_levels(&self, ed: &Editor) -> Option<Vec<i64>> {
+    fn dirty_levels(&self, ed: &Editor, seen: &mut Option<Box<dyn Any + Send>>) -> Option<Vec<i64>> {
         // hidden analytics is not computed: toggling visibility resets the scene cache
         if !analytical_shown() {
             return Some(vec![]);
         }
         let a = ed.model.analytical().ok()?;
         let now = an_sigs(&a);
-        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-        let out = changed_levels(&seen, 0, &now, 0);
-        *seen = now;
+        let empty = Sigs::new();
+        let old = seen.as_ref().and_then(|x| x.downcast_ref::<Sigs>()).unwrap_or(&empty);
+        let out = changed_levels(old, 0, &now, 0);
+        *seen = Some(Box::new(now));
         Some(out)
     }
 }

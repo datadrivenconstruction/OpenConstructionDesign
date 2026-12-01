@@ -12,7 +12,7 @@ use crate::query::Expr;
 use ddc_model::{Changes, ElKey};
 use rusqlite::Connection;
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 /// A position in the live model's change journal (`Model::change_head`).
@@ -22,7 +22,8 @@ pub type ChangeToken = u64;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ReadSet {
     /// Point reads: targets by id, hosts, types, levels.
-    pub rows: HashMap<&'static str, BTreeSet<i64>>,
+    /// An ordered map: an item holds a few tables, and a lookup by name there beats hashing.
+    pub rows: BTreeMap<&'static str, BTreeSet<i64>>,
     /// Reads by predicate: any change in the table touches them.
     pub tables: BTreeSet<&'static str>,
     /// Project settings (units, phase) were read.
