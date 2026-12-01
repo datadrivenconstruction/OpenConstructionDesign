@@ -6,6 +6,7 @@
 //! every coil, schedules and a schematic. Opt-in by `mep.hvac.system`: at `off` nothing here
 //! runs and every project stays as it was.
 
+mod detour;
 pub mod ducts;
 pub mod equip;
 pub mod geo;
@@ -215,7 +216,7 @@ fn build(spec: &ProjectSpec, p: &GProject, beams: &[Beam]) -> Mech {
                 _ => None,
             };
             if let Some(s) = slot {
-                let pitch = rule("mep.hvac.port_pitch");
+                let pitch = pipes::coil_pitch(if s == 0 { cool_coil } else { heat_coil }, pipes::circuit(s), choice.plant, true);
                 ports[s] = Some(e.local(mid - pitch / 2.0, -width / 2.0 - stub, deck / 2.0));
                 ports[s + 1] = Some(e.local(mid + pitch / 2.0, -width / 2.0 - stub, deck / 2.0));
             }
@@ -283,7 +284,7 @@ fn build(spec: &ProjectSpec, p: &GProject, beams: &[Beam]) -> Mech {
                 _ => None,
             };
             if let Some(k) = slot {
-                let pitch = rule("mep.hvac.port_pitch");
+                let pitch = pipes::coil_pitch(if k == 0 { cool } else { heat }, pipes::circuit(k), choice.plant, true);
                 wports[k] = Some(e.local(mid - pitch / 2.0, -width / 2.0 - stub, deck_h / 2.0));
                 wports[k + 1] = Some(e.local(mid + pitch / 2.0, -width / 2.0 - stub, deck_h / 2.0));
             }
@@ -328,8 +329,25 @@ fn build(spec: &ProjectSpec, p: &GProject, beams: &[Beam]) -> Mech {
         let bb = b.bbox();
         let side = side_of(b.storey, (bb[1] + bb[4]) / 2.0);
         let y = if side == 1 { bb[4] + stub } else { bb[1] - stub };
-        let base = ((bb[0] + bb[3]) / 2.0, y, (bb[2] + bb[5]) / 2.0);
-        let ports = pipes::ports_along_x(base, [false, false, true, true]);
+        let mid = ((bb[0] + bb[3]) / 2.0, (bb[1] + bb[4]) / 2.0, (bb[2] + bb[5]) / 2.0);
+        // the coil's ports stand beside the duct: a box along y has its outlet on the y face
+        let used = [false, false, true, true];
+        let half = rule("mep.hvac.port_pitch") / 2.0;
+        let spots = if b.rot.cos().abs() < 0.5 {
+            [(bb[3] + stub + half, mid.1), (bb[0] - stub - half, mid.1)]
+        } else {
+            let other = if side == 1 { bb[1] - stub } else { bb[4] + stub };
+            [(mid.0, y), (mid.0, other)]
+        };
+        let free = |c: &(f64, f64)| {
+            let q = ports_box(&pipes::ports_along_x((c.0, c.1, mid.2), used));
+            !air.runs.iter().any(|r| r.boxes().iter().any(|d| overlap(&q, d, 0.0)))
+                && !solids.iter().any(|s| overlap(&q, &s.b, 0.0))
+                && !equip_list.iter().any(|e| overlap(&q, &e.bbox(), 0.0))
+                && !cons.iter().any(|c| overlap(&q, &ports_box(&c.ports), 0.0))
+        };
+        let at = spots.iter().copied().find(free).unwrap_or(spots[0]);
+        let ports = pipes::ports_along_x((at.0, at.1, mid.2), used);
         cons.push(pipes::Consumer { equip: equip_list.len(), storey: b.storey, side, low: false, kw: [0.0, reheat], coil_dp: rule("mep.hvac.coil_dp"), ports });
         equip_list.push(b);
     }
@@ -358,6 +376,15 @@ fn build(spec: &ProjectSpec, p: &GProject, beams: &[Beam]) -> Mech {
         sfp,
         clashes,
     }
+}
+
+/// The room the insulated pipes take at a unit's ports.
+fn ports_box(ports: &[Option<geo::P3>; 4]) -> Bx {
+    let mut b = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
+    for q in ports.iter().flatten() {
+        b = [b[0].min(q.0), b[1].min(q.1), b[2].min(q.2), b[3].max(q.0), b[4].max(q.1), b[5].max(q.2)];
+    }
+    geo::grow(&b, rule("mep.hvac.port_pitch") / 2.0)
 }
 
 /// Fan coils, chilled panels or radiators in each room the system serves, with their water.
@@ -408,15 +435,30 @@ fn units(
                     let t = (j as f64 + 0.5) / count as f64;
                     let c0 = if along_x { (rb[0] + t * (rb[2] - rb[0]), (rb[1] + rb[3]) / 2.0) } else { ((rb[0] + rb[2]) / 2.0, rb[1] + t * (rb[3] - rb[1])) };
                     let mut placed = None;
+                    let per = [kw / count as f64, l.heating() / 1000.0 / count as f64];
+                    let piped = [true, true, per[1] > 0.0, per[1] > 0.0];
+                    let ports_of = |bb: &Bx| {
+                        let y = if side == 1 { bb[4] + stub } else { bb[1] - stub };
+                        pipes::ports_along_x(((bb[0] + bb[3]) / 2.0, y, ceil + s.h / 2.0), piped)
+                    };
+                    // the room its pipes need at the ports, clear of ducts, columns and other units
+                    let clear_ports = |bb: &Bx, out: &[Equip], cons: &[pipes::Consumer]| {
+                        let q = ports_box(&ports_of(bb));
+                        free(&q, out) && !cons.iter().any(|c| {
+                            let o = ports_box(&c.ports);
+                            overlap(&q, &o, 0.0) || overlap(bb, &o, 0.0)
+                        })
+                    };
+                    let tries = rule("mep.hvac.unit_tries") as usize;
                     // nearest clear spot to the even spacing inside the room
-                    'find: for m in 0..rule("mep.hvac.unit_tries") as usize {
+                    'find: for (tight, m) in [false, true].into_iter().flat_map(|t| (0..tries).map(move |m| (t, m))) {
                         for sg in [1.0, -1.0] {
                             let d = sg * step * m as f64;
                             let c = if along_x { (c0.0 + d, c0.1) } else { (c0.0, c0.1 + d) };
                             let e = Equip::new(Kind::FanCoil, k, (c.0, c.1, ceil), 0.0, (s.l, s.w, s.h));
                             let bb = e.bbox();
                             let inside_room = [(bb[0], bb[1]), (bb[3], bb[1]), (bb[3], bb[4]), (bb[0], bb[4])].iter().all(|q| inside(*q, poly));
-                            if inside_room && free(&bb, out) {
+                            if inside_room && free(&bb, out) && (tight || clear_ports(&bb, out, cons)) {
                                 placed = Some(e);
                                 break 'find;
                             }
@@ -426,13 +468,11 @@ fn units(
                         faults.push(format!("storey {k} room {}: no clear place for fan coil {}", l.number, j + 1));
                         continue;
                     };
-                    let per = [kw / count as f64, l.heating() / 1000.0 / count as f64];
                     e.duty = vec![("cool_kw", per[0]), ("heat_kw", per[1]), ("cap_kw", s.cap)];
                     e.room = Some(l.room);
                     e.tag = format!("{}-{}.{}", Kind::FanCoil.tag(), k + 1, out.len());
                     let bb = e.bbox();
-                    let y = if side == 1 { bb[4] + stub } else { bb[1] - stub };
-                    let ports = pipes::ports_along_x(((bb[0] + bb[3]) / 2.0, y, ceil + s.h / 2.0), [true, true, per[1] > 0.0, per[1] > 0.0]);
+                    let ports = ports_of(&bb);
                     for (si, q) in ports.iter().enumerate() {
                         if let Some(at) = q {
                             e.ports.push(Port { name: pipes::SLOTS[si].name(), medium: pipes::SLOTS[si], at: *at, dir: (0.0, if side == 1 { 1.0 } else { -1.0 }, 0.0), size: s.d, flow: 0.0 });
