@@ -112,7 +112,8 @@ pub(super) fn sync(
             wall_rel: None,
         });
     }
-    sync_group(cx, out, sy, wants)
+    sync_group(cx, out, sy, wants)?;
+    delete_left(cx, out, sy, "beam", false)
 }
 
 #[cfg(test)]

@@ -2,8 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The data centre fit-out of a project in the model: its units as library components slot
 //! by slot, then its chilled water pipes and cable trays as one network build with the
-//! cooling units' and chillers' connectors linked. Kept as they are while nothing they depend
-//! on changed, like the ducts.
+//! cooling units' and chillers' connectors linked.
 
 use super::*;
 use ddc_gen::project::dc::{GDc, Net};
@@ -80,36 +79,12 @@ pub(super) fn sync(
         });
     }
     sync_group(cx, out, sy, wants)?;
+    delete_left(cx, out, sy, "comp", true)?;
     let sys = |n: Net| SysRef::New(Net::ALL.iter().position(|x| *x == n).unwrap_or(0));
     let mut links = vec![];
     for l in &dc.links {
         let Some(c) = cx.slots.get(&(sy.slot0 + slots::DC_UNITS + l.unit as u32)).copied() else { continue };
         links.push((c, l.connector.clone(), sys(l.net)));
-    }
-    let intent = fnv(&format!("{:?}|{links:?}", dc.runs));
-    let range = slots::DC_RUNS..slots::DC_RUNS + slots::DC_RUNS_MAX;
-    let prev: Vec<(u32, Rec)> = sy.prev.recs.range(range).map(|(r, x)| (*r, x.clone())).collect();
-    let mut kept = prev.len() == dc.runs.len() && !prev.is_empty();
-    for (_, r) in &prev {
-        kept &= r.intent == intent && row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
-    }
-    if kept {
-        sy.recs.extend(prev);
-        return Ok(());
-    }
-    for (rel, r) in prev {
-        match row_hash(&cx.ed.model, &r.table, r.id)? {
-            None => {}
-            Some(now) if now != r.row => {
-                let why = "changed by hand after Apply: kept although the revision rebuilds the data centre";
-                skip(cx, &r.table, r.id, why);
-                sy.recs.insert(rel, r);
-            }
-            Some(_) => delete(cx, out, &r)?,
-        }
-    }
-    if dc.runs.is_empty() {
-        return Ok(());
     }
     let base = elevation_of(cx, levels[0])?;
     let mut runs = vec![];
@@ -131,22 +106,5 @@ pub(super) fn sync(
         links,
         ..MepBuild::default()
     };
-    // the links read the units' placement: settle the quantities the item holds back
-    cx.ed.model.settle_derived()?;
-    cx.ed.model.hold_derived();
-    push(cx, out, ModelStep::Mep { build: Box::new(build), expect: vec![] })?;
-    let Some(ModelStep::Mep { expect, .. }) = out.last() else {
-        return Err("the data centre network was not built".into());
-    };
-    let expect = expect.clone();
-    for (t, id) in &expect {
-        cx.declared.insert((t.to_string(), *id));
-    }
-    let ids = expect.iter().filter(|k| k.0 == "mep_run").map(|k| k.1);
-    for (i, id) in ids.enumerate() {
-        let rel = slots::DC_RUNS + i as u32;
-        sy.recs.insert(rel, Rec { table: "mep_run".to_string(), id, intent, row: 0 });
-        sy.fresh.insert(rel);
-    }
-    Ok(())
+    net::sync(cx, out, sy, slots::DC_RUNS..slots::DC_RUNS + slots::DC_RUNS_MAX, 0..0, build, "data centre runs")
 }
