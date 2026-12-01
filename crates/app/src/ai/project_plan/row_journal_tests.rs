@@ -5,6 +5,8 @@
 use ddc_model::{CurtainSpec, GridLines, LayerSpec, Model, RailingHost, RailingSpec, RoomSpec, WallSpec};
 use rusqlite::params;
 
+use crate::editor::{Editor, OpFn};
+
 const SAME_ROW: &str = "INSERT OR REPLACE INTO wall SELECT * FROM wall WHERE id=?1";
 
 fn model(n: usize) -> (Model, WallSpec, Vec<i64>) {
@@ -187,6 +189,33 @@ fn an_undone_replacement_made_again_is_seen_again() {
         m.undo().unwrap();
         assert!(m.retaken_since(h).is_empty());
     }
+}
+
+#[test]
+fn the_redo_of_the_editor_is_seen_again() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (m, w, ids) = model(3);
+    ed.replace_model(m).unwrap();
+    let h = ed.model.change_head();
+    let last = ids[2];
+    ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut Model| {
+        m.delete_wall(last)?;
+        m.add_wall(&w).map(|_| ())
+    })))
+    .unwrap();
+    let placed = |ed: &Editor| -> f64 {
+        ed.model.sql().query_row("SELECT ay FROM wall WHERE id=?1", [last], |r| r.get(0)).unwrap()
+    };
+    assert_eq!(placed(&ed), 65.0);
+    for _ in 0..2 {
+        assert!(taken(&ed.model, h, last).is_some());
+        ed.undo();
+        assert_eq!(placed(&ed), 10.0, "setup: undo");
+        assert!(ed.model.retaken_since(h).is_empty());
+        ed.redo();
+        assert_eq!(placed(&ed), 65.0, "setup: redo");
+    }
+    assert!(taken(&ed.model, h, last).is_some());
 }
 
 #[test]
