@@ -2547,6 +2547,8 @@ struct FlatKind {
     rooms: Vec<(RoomKind, String, f64)>,
     fr: Vec<place::FlatRoom>,
     w: f64,
+    /// Its rooms take a deep blind strip (see `place::flat_width`).
+    deep: bool,
     cap: Option<f64>,
     count: u32,
 }
@@ -2558,10 +2560,10 @@ fn flat_kinds(spec: &ProjectSpec, full: f64, ds: f64, c: f64) -> Result<Vec<Flat
         let rooms: Vec<(RoomKind, String, f64)> =
             a.rooms.iter().flat_map(|r| (0..r.count).map(move |_| (r.kind, r.name.clone(), r.area))).collect();
         let fr: Vec<place::FlatRoom> = rooms.iter().map(|r| place::FlatRoom { area: r.2, inner: r.0.inner() }).collect();
-        let w = place::flat_width(&fr, ds, MIN_ROOM_W, module)
+        let (w, deep) = place::flat_width(&fr, ds, MIN_ROOM_W, module)
             .ok_or_else(|| infeasible(format!("free placement: apartment {} does not fit {ds:.1} m behind the corridor", a.name)))?;
         let cap = place::flat_cap(&fr, full, (ds, ds + c), MIN_ROOM_W, module);
-        out.push(FlatKind { rooms, fr, w, cap, count: a.count });
+        out.push(FlatKind { rooms, fr, w, deep, cap, count: a.count });
     }
     Ok(out)
 }
@@ -2887,7 +2889,7 @@ fn free_storey(sh: &Shared, k: usize, g: &FreeGeo, region: &Region, f: FreeFloor
             v.push(place::Rect { x0: 0.0, y0: 0.0, x1: w, y1: depth, part: place::Part::Corridor });
             place::Flat { rects: v, stores: stores.len(), grown: vec![], cost: 0.0 }
         } else {
-            place::interior_around(&kind.fr, w, depth, door, MIN_ROOM_W, &hold).ok_or_else(fail)?
+            place::interior_around(&kind.fr, w, depth, door, MIN_ROOM_W, &hold, kind.deep && !matches!(zf, Zf::West(_) | Zf::East(_))).ok_or_else(fail)?
         };
         let owner = units[hall].owner;
         let room0 = units.len();
@@ -3126,7 +3128,7 @@ fn free_as(spec: &ProjectSpec, gallery: bool) -> Result<GProject, GenError> {
 mod tests {
     #[test]
     fn a_pinned_room_matches_up_to_the_growth_the_planner_gives_and_no_further() {
-        let kind = FlatKind { rooms: vec![(RoomKind::Bath, "Bath".into(), 4.0)], fr: vec![], w: 0.0, cap: None, count: 1 };
+        let kind = FlatKind { rooms: vec![(RoomKind::Bath, "Bath".into(), 4.0)], fr: vec![], w: 0.0, deep: false, cap: None, count: 1 };
         let pin = |w: f64, d: f64| vec![Pin { storey: 0, kind: RoomKind::Bath, name: "Bath".into(), owner: PRole::Apartment(1), polygon: crate::layout::rect(0.0, 0.0, w, d) }];
         // grown to fill its band (4.66 m2, as the free planner lays it): still the bath asked
         assert!(match_rooms(&kind, &pin(2.0, 2.33)).is_some());
