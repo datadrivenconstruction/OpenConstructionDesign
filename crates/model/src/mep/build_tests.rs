@@ -165,3 +165,28 @@ fn appended_builds_keep_their_standing_runs() {
     a.append(MepBuild { standing: [(1, ids[1])].into(), ..revised(l, &ids) });
     assert_eq!(a.standing, std::collections::BTreeMap::from([(4, ids[1])]));
 }
+
+#[test]
+fn a_run_on_a_freed_id_starts_without_the_note_of_the_deleted_one() {
+    let (mut m, l, ids) = two_ducts();
+    let last = ids[1];
+    m.set_prop("mep_run", last, "Note", Some((rusqlite::types::Value::Text(format!("n{last}")), ""))).unwrap();
+    m.delete_mep_run(last).unwrap();
+    let b = MepBuild {
+        systems: vec![("Supply".into(), SystemKind::SupplyAir)],
+        runs: vec![(SysRef::New(0), round(l, 0.2, &[(5.0, 0.0, 2.5), (9.0, 0.0, 2.5)]))],
+        ..MepBuild::default()
+    };
+    assert_eq!(m.mep_build(&b).unwrap().runs, [last], "setup: the id is given out again");
+    assert_eq!(hung(&m).0, 0);
+}
+
+/// An import writes a pinned run over and its merge puts the place back: the write is not refused.
+#[test]
+fn an_import_rewrites_a_pinned_run() {
+    let (mut m, _, ids) = two_ducts();
+    m.pin(&[("mep_run", ids[0])]).unwrap();
+    let mut s = m.mep_run(ids[0]).unwrap();
+    s.points = vec![(0.0, 1.0, 2.5), (5.0, 1.0, 2.5)];
+    super::replace_mep_run(&m.db, ids[0], &s).unwrap();
+}
