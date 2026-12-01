@@ -2182,7 +2182,7 @@ pub struct UiSession {
     partial: Option<(u64, Arc<preview::PreviewSet>)>,
     partial_log: Vec<PartialNote>,
     #[cfg(test)]
-    partial_last: Option<Arc<preview::PreviewSet>>,
+    pub(crate) partial_last: Option<Arc<preview::PreviewSet>>,
 }
 
 /// One partial snapshot as the UI took it.
