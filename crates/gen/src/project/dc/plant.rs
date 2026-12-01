@@ -35,6 +35,21 @@ fn by_capacity(ts: &[Lib], demand: f64, spare: usize) -> Vec<(&Lib, usize)> {
 struct Packer<'a> {
     p: &'a GProject,
     busy: HashMap<(usize, usize), Vec<svc_box::R>>,
+    /// Most units of a capped kind on one line, 0 for no cap, and the capped units placed so far.
+    cap: usize,
+    lines: Vec<(usize, (f64, f64))>,
+}
+
+/// Cabinets of a battery string in one line (a row) at most: three in a line read as a rack
+/// row, so a string steps back into its room in pairs.
+const BATTERY_LINE: usize = 2;
+
+/// Whether one more unit at `at` leaves every line (units within `band` of one x or one y on
+/// the storey) with at most `cap` units.
+fn line_room(placed: &[(usize, (f64, f64))], storey: usize, at: (f64, f64), cap: usize, band: f64) -> bool {
+    let same = |a: f64, b: f64| (a - b).abs() <= band;
+    let on = |f: &dyn Fn(&(f64, f64)) -> bool| placed.iter().filter(|u| u.0 == storey && f(&u.1)).count();
+    on(&|q| same(q.0, at.0)) < cap && on(&|q| same(q.1, at.1)) < cap
 }
 
 impl<'a> Packer<'a> {
@@ -55,24 +70,40 @@ impl<'a> Packer<'a> {
         for side in sides {
             let mut x = gap + l.w() / 2.0;
             while out.len() < n && x + l.w() / 2.0 + gap <= side.len + EPS {
-                let at = side.at(x, l.hi.y);
-                let rot = side.back_rot();
-                let body = footprint(l, at, rot, gap);
-                let zone = {
-                    let reach = Lib { lo: v3(l.lo.x, l.lo.y - front, l.lo.z), ..l.clone() };
-                    footprint(&reach, at, rot, 0.0)
+                // a capped kind steps into the room, one unit and its front at a time, until no
+                // line of `cap` units is crossed
+                let mut sh = 0.0;
+                let found = loop {
+                    let at = side.at(x, l.hi.y + sh);
+                    let rot = side.back_rot();
+                    let body = footprint(l, at, rot, gap);
+                    let zone = {
+                        let reach = Lib { lo: v3(l.lo.x, l.lo.y - front, l.lo.z), ..l.clone() };
+                        footprint(&reach, at, rot, 0.0)
+                    };
+                    let inside = zone[0] >= c[0] - EPS && zone[1] >= c[1] - EPS && zone[2] <= c[2] + EPS && zone[3] <= c[3] + EPS;
+                    let ok = inside
+                        && side.free(x - l.w() / 2.0, x + l.w() / 2.0, gap, 0.0, l.h())
+                        && cols.iter().all(|k| !svc_box::hit(&body, k))
+                        && busy.iter().all(|k| !svc_box::hit(&zone, k) && !svc_box::hit(&body, k));
+                    if ok && (self.cap == 0 || line_room(&self.lines, room.storey, at, self.cap, gap)) {
+                        break Some((at, rot, zone));
+                    }
+                    if self.cap == 0 || !inside {
+                        break None;
+                    }
+                    sh += l.d() + front;
                 };
-                let inside = zone[0] >= c[0] - EPS && zone[1] >= c[1] - EPS && zone[2] <= c[2] + EPS && zone[3] <= c[3] + EPS;
-                let ok = inside
-                    && side.free(x - l.w() / 2.0, x + l.w() / 2.0, gap, 0.0, l.h())
-                    && cols.iter().all(|k| !svc_box::hit(&body, k))
-                    && busy.iter().all(|k| !svc_box::hit(&zone, k) && !svc_box::hit(&body, k));
-                if ok {
-                    busy.push(zone);
-                    out.push((at, rot));
-                    x += l.w() + gap;
-                } else {
-                    x += step;
+                match found {
+                    Some((at, rot, zone)) => {
+                        busy.push(zone);
+                        if self.cap > 0 {
+                            self.lines.push((room.storey, at));
+                        }
+                        out.push((at, rot));
+                        x += l.w() + gap;
+                    }
+                    None => x += step,
                 }
             }
         }
@@ -126,7 +157,7 @@ pub(crate) fn plant(p: &GProject, rooms: &HashMap<&'static str, Vec<DcRoom>>, la
     if it <= 0.0 {
         return;
     }
-    let mut pk = Packer { p, busy: HashMap::new() };
+    let mut pk = Packer { p, busy: HashMap::new(), cap: 0, lines: vec![] };
     let none = vec![];
     let ups_rooms = rooms.get("ups").unwrap_or(&none);
     let bat_rooms = rooms.get("battery").unwrap_or(&none);
@@ -165,7 +196,9 @@ pub(crate) fn plant(p: &GProject, rooms: &HashMap<&'static str, Vec<DcRoom>>, la
         let kwh = it * rule("dc.battery_min") / 60.0;
         let Some(&(b, nb)) = by_capacity(&bats, kwh, 0).first() else { continue };
         let broom = bat_rooms.get(path % bat_rooms.len().max(1)).unwrap_or(room);
+        pk.cap = BATTERY_LINE;
         let at = pk.pack(broom, b, nb, false);
+        pk.cap = 0;
         if at.len() < nb {
             w.add("dc", "dc.unit_front", "dc_unplaced_battery", vec![("path", tag.into()), ("n", s(at.len())), ("need", s(nb)), ("room", broom.name.clone())]);
         }

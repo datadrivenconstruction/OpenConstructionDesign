@@ -125,6 +125,20 @@ fn units_do_not_overlap_and_clear_the_columns() {
 }
 
 #[test]
+fn battery_cabinets_stand_in_no_row_of_three() {
+    let (_, _, d) = h07();
+    let bats: Vec<_> = d.units.iter().filter(|u| u.kind == Kind::Battery).collect();
+    assert!(bats.len() >= 4, "{} battery cabinets", bats.len());
+    for u in &bats {
+        for axis in 0..2 {
+            let c = |q: &(f64, f64)| if axis == 0 { q.0 } else { q.1 };
+            let line = bats.iter().filter(|o| o.storey == u.storey && (c(&o.at) - c(&u.at)).abs() <= 0.4).count();
+            assert!(line <= 2, "{line} battery cabinets in one line near {:?}", u.at);
+        }
+    }
+}
+
+#[test]
 fn a_rule_changes_the_design() {
     let (_, _, hot) = build(&brief(json!({"dc.racks": 600, "dc.rack_kw": 12.0}), "Data hall"));
     let (_, _, cool) = build(&brief(json!({"dc.racks": 600, "dc.rack_kw": 4.0}), "Data hall"));
