@@ -322,6 +322,9 @@ fn sprinklers(p: &mut GProject) {
         let mut span: Vec<(f64, f64)> = xs.iter().map(|x| (*x, *x)).collect();
         let mut fixtures: Vec<(GFixture, usize, f64)> = vec![];
         let mut runs: Vec<(usize, GFireRun)> = vec![];
+        // where pipes meet the main: risers, heads on its line, then each room trunk
+        let mut taken: Vec<f64> = xs.clone();
+        taken.extend(cells.iter().flat_map(|c| c.heads.iter()).filter(|q| (q.1 - main_y).abs() < 1e-6).map(|q| q.0));
         for c in &cells {
             let g = near(c.xs[0]);
             let pl = Plan { q_head: c.hz.flow(), ..pl };
@@ -339,6 +342,10 @@ fn sprinklers(p: &mut GProject) {
             let room_heads: u32 = rows.iter().map(|r| r.1.len() as u32).sum();
             let lo = rows.iter().map(|r| r.0).fold(main_y, f64::min);
             let hi = rows.iter().map(|r| r.0).fold(main_y, f64::max);
+            let x0 = if hi - lo > 1e-6 { trunk_x(x0, &taken, bbox(&c.poly)[0]) } else { x0 };
+            if hi - lo > 1e-6 {
+                taken.push(x0);
+            }
             for (y, row) in &rows {
                 for q in row {
                     fixtures.push((fixture(HEAD, "Pendent", *q), g, c.hz.flow()));
@@ -652,6 +659,23 @@ fn straight(v: Vec<(f64, f64, f64)>) -> Vec<(f64, f64, f64)> {
         out.push(q);
     }
     out
+}
+
+/// Where a room trunk meets the main: at `x0`, or moved back (never past `x_min`) until every
+/// other junction on the main is a tap pitch away, so both fittings fit.
+fn trunk_x(x0: f64, taken: &[f64], x_min: f64) -> f64 {
+    let s = rule("services.tap_pitch");
+    let mut x = x0;
+    for _ in 0..=taken.len() {
+        let Some(&t) = taken.iter().find(|t| (*t - x).abs() < s && (*t - x).abs() > 1e-6) else {
+            return x;
+        };
+        x = t.min(x) - s;
+        if x < x_min {
+            return x0;
+        }
+    }
+    x0
 }
 
 /// A run that starts or ends at the plan point.
