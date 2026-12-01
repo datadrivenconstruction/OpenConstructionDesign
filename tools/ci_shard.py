@@ -11,7 +11,7 @@ Targets come from `cargo metadata`, so a new test file is always picked up. The 
 listed in LIB_GROUPS is cut by test-name filters; its rest unit skips the same strings, so the
 lib tests are split exactly. Units go to shards by measured minutes (largest first). `run` judges
 failed tests with tools/known_tests.py (lists tests/unfinished.txt and tests/timing.txt). A test
-binary `tests/<dir>/main.rs` weighs the sum of its member files, which keep their own entries.
+binary `tests/<dir>/main.rs` weighs its own entry, else the sum of its member files' entries.
 """
 import json
 import os
@@ -34,20 +34,30 @@ WEIGHTS = {
         "h05_defaults": 0.1, "hangar": 0.1, "longspan": 0.1,
     },
     "ddc-app": {
-        "lib:qa": 21, "lib:layout": 25, "lib:ai": 12, "lib:rest": 28,
-        "command_invariants": 25, "e2e_ai_checkpoints": 4, "ai_contract": 1, "aifam_eval": 0.1, "big_bodies": 0.1,
-        "big_model": 0.1, "big_model_rows": 0.1, "conn_bench": 0.1, "detail_bench": 0.1,
-        "dialog_probe_coverage": 0.1, "e2e_ai_anygeo": 0.1,
+        # a lib unit carries 3 min for building the lib tests; an entry for a tests/<dir>/main.rs
+        # binary replaces the sum of its members; app_ai_b and lib:ai_tower end in 1800 s timeouts
+        "lib:qa": 14.7, "lib:layout": 12.5, "lib:ai": 23, "lib:ai_tower": 33, "lib:rest": 18.5,
+        "app_ai_a": 1, "app_ai_b": 30.2, "app_ai_c": 1.5, "app_ai_d": 5, "app_ai_e": 1.5,
+        "app_ai_f": 4.4, "app_ai_g": 9.3, "app_e2e_a": 0.6, "app_e2e_b": 4.3, "app_e2e_c": 1.6,
+        "command_invariants": 14.9, "e2e_ai_project": 8, "e2e_goal": 1, "e2e_ai_checkpoints": 0.6,
+        "e2e_ai_invariants": 0.6, "e2e_ai_live": 0.4, "e2e_ai_flow": 0.3, "ai_contract": 0.1, "aifam_eval": 0.1, "big_bodies": 0.1,
+        "ai_limits_commands": 0.1, "big_model": 0.1, "big_model_rows": 0.1, "conn_bench": 0.1,
+        "detail_bench": 0.1, "e2e_ai_erp_brief": 0.2, "e2e_ai_palette": 0.1, "e2e_ai_script": 0.1,
+        "e2e_ai_stepped": 0.1, "e2e_ix_scripts": 0.1, "frame_budget": 0.1, "fuzz_units": 0.1,
+        "idle_repaint": 0.1, "offscreen_3d": 0.2, "perf_gate": 0.1, "plan_hover_cost": 0.1,
+        "qa_app_input": 0.1, "session_teardown": 0.1, "view_only_reads": 0.1,
     },
 }
 DEFAULT_MIN = {"ddc-gen": 3.0, "ddc-app": 1.5}
 
 # Lib test-name filters (substring match, as libtest does); one unit per group plus a rest unit.
+# A group skips the filters of other groups that are longer forms of its own.
 LIB_GROUPS = {
     "ddc-app": {
         "lib:qa": ["qa_app_layout::"],
         "lib:layout": ["layout_contract::", "layout_fold::", "layout_looks_tests::"],
         "lib:ai": ["ai::"],
+        "lib:ai_tower": ["ai::eval::tests_h01::"],
     },
 }
 
@@ -72,6 +82,12 @@ def default_features(pkg):
     return on
 
 
+def lib_args(groups, g):
+    """libtest arguments of one group: its filters, minus the groups cut out of it."""
+    inner = [s for o, f in groups.items() if o != g for s in f if any(a in s for a in groups[g])]
+    return (*groups[g], *(x for s in inner for x in ("--skip", s)))
+
+
 def units(pkg):
     """Every unit plain `cargo test -p <crate>` runs: (key, kind, arg)."""
     crate, on, out = pkg["name"], default_features(pkg), []
@@ -83,7 +99,7 @@ def units(pkg):
             if t.get("test", True):
                 groups = LIB_GROUPS.get(crate)
                 if groups:
-                    out += [(g, "lib", tuple(f)) for g, f in groups.items()]
+                    out += [(g, "lib", lib_args(groups, g)) for g in groups]
                     out.append(("lib:rest", "lib-rest", tuple(s for f in groups.values() for s in f)))
                 else:
                     out.append(("lib", "lib", None))
@@ -117,7 +133,7 @@ def assign(pkg, n):
     groups = {t["name"]: m for t in pkg["targets"] if "test" in t["kind"]
               for m in [members(t["src_path"])] if m}
     def weight(key):
-        if key in groups:
+        if key in groups and key not in w:
             return sum(w.get(m, default) for m in groups[key])
         return w.get(key, 0.2 if key in ("doc", "examples") or key.startswith("bin:") else default)
     shards = [[] for _ in range(n)]
