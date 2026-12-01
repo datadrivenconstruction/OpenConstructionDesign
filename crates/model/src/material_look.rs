@@ -403,8 +403,9 @@ impl Model {
         Ok(Some(r))
     }
 
-    /// Every (table, id, material) of [`CHECKED`], empty materials included. Tables this file
-    /// does not have are skipped.
+    /// Every (table, id, material) of [`CHECKED`], empty materials included, and the parts of
+    /// components whose material names a look (table `comp`). Tables this file does not have are
+    /// skipped.
     pub fn material_uses(&self) -> Result<Vec<(&'static str, i64, String)>, Error> {
         let mut out = vec![];
         for (table, sql) in CHECKED {
@@ -421,6 +422,36 @@ impl Model {
             for row in rows {
                 let (id, m) = row?;
                 out.push((table, id, m.unwrap_or_default()));
+            }
+        }
+        // component parts that name a look: a boiler or a pump is steel, a tank is another look
+        let comps: bool = self.db.query_row(
+            "SELECT count(*) > 0 FROM sqlite_master WHERE type='table' AND name='comp'",
+            [],
+            |r| r.get(0),
+        )?;
+        if comps {
+            let scene = self.component_scene(ddc_geom::component::Lod::Coarse, None)?;
+            let mut named: HashMap<&str, bool> = HashMap::new();
+            for inst in &scene.instances {
+                let mut seen: Vec<&str> = vec![];
+                for m in scene.materials.get(inst.mesh).into_iter().flatten() {
+                    if m.is_empty() || seen.contains(&m.as_str()) {
+                        continue;
+                    }
+                    seen.push(m);
+                    let has = match named.get(m.as_str()) {
+                        Some(&h) => h,
+                        None => {
+                            let h = self.material_look(m)?.is_some();
+                            named.insert(m, h);
+                            h
+                        }
+                    };
+                    if has {
+                        out.push(("comp", inst.id, m.clone()));
+                    }
+                }
             }
         }
         Ok(out)
