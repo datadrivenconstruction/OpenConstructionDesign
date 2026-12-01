@@ -120,7 +120,7 @@ fn offices_build_on_every_shape() {
         ("triangle", json!({"shape": "triangle", "width": 48, "depth": 42})),
         ("round tower", json!({"shape": "circle", "width": 34})),
         ("crescent", json!({"shape": "crescent", "width": 70, "depth": 30, "thickness": 16})),
-        ("L 30 deg", json!({"shape": "l", "width": 56, "depth": 56, "angle": 30, "arm": 16})),
+        ("L 30 deg", json!({"shape": "l", "width": 56, "depth": 56, "angle": 30, "arm": 14})),
         ("trapezoid plot", json!({"plot": [[0, 0], [62, 0], [50, 34], [8, 30]], "plot_setback": 3})),
         ("hexagon", json!({"shape": "regular", "sides": 6, "width": 40})),
         ("courtyard", json!({"shape": "courtyard", "width": 52})),
