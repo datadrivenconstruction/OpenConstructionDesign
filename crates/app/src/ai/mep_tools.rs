@@ -144,6 +144,7 @@ fn metrics_json(p: &MepPlanned) -> J {
         "circuits": p.build.circuits.len(),
         "critical_pa": m.critical_pa.map(fmt::num),
         "critical_to": m.critical_to.as_ref().map(|f| format!("comp:{}/{}", f.0, f.1)),
+        "riser_shift_m": m.riser_shift.map(|(x, y)| json!([fmt::num(x), fmt::num(y)])),
     })
 }
 

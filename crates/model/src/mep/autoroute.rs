@@ -152,6 +152,30 @@ pub struct RouteMetrics {
     pub critical_pa: Option<f64>,
     /// The terminal at the end of that path.
     pub critical_to: Option<(i64, String)>,
+    /// The riser was asked where another system's run or a structure stands: how far it moved
+    /// in plan (dx, dy), m.
+    pub riser_shift: Option<(f64, f64)>,
+}
+
+/// The asked riser spot when `free` accepts it, else the nearest of a ring search round it
+/// (0.1 m steps out to 1.5 m, eight directions) that `free` accepts, with the shift made; the
+/// asked spot again when none is free, so the refusal stays.
+fn free_riser_spot(at: V2, free: &dyn Fn(V2) -> bool) -> (V2, Option<(f64, f64)>) {
+    if free(at) {
+        return (at, None);
+    }
+    for k in 1..=15 {
+        let r = k as f64 * 0.1;
+        for d in 0..8 {
+            let a = d as f64 * std::f64::consts::FRAC_PI_4;
+            let (dx, dy) = (r * a.cos(), r * a.sin());
+            let p = v2(at.x + dx, at.y + dy);
+            if free(p) {
+                return (p, Some((dx, dy)));
+            }
+        }
+    }
+    (at, None)
 }
 
 impl RouteMetrics {
@@ -169,6 +193,7 @@ impl RouteMetrics {
             (a, b) => a.or(b),
         };
         self.failed.extend(o.failed.iter().cloned());
+        self.riser_shift = self.riser_shift.or(o.riser_shift);
         if o.critical_pa > self.critical_pa {
             self.critical_pa = o.critical_pa;
             self.critical_to = o.critical_to.clone();
@@ -897,6 +922,7 @@ impl Model {
         let mut tree = Tree::default();
         let mut riser: Option<(V3, V3)> = None;
         let mut joints: (Option<V3>, Option<V3>) = (None, None);
+        let mut shifted: Option<(f64, f64)> = None;
         let table = route_table();
         let ix = Index::new(site.obstacles.clone());
         let mut base_others = RoutedIndex::new(site.others.clone());
@@ -934,8 +960,29 @@ impl Model {
                             .fold(zl, f64::min);
                         (lowest - 0.4, top)
                     };
-                    let at = v2(*x, *y);
                     let near = table.riser_join_m;
+                    let (at, moved) = free_riser_spot(
+                        v2(*x, *y),
+                        &|p| {
+                            let j = join_riser(&site.stacks, &req.name, p, near, (z0, z1), layer);
+                            let Join::New { a, b, below, above } = j else { return true };
+                            let free = match (below, above) {
+                                (Some(j0), Some(j1)) => {
+                                    let m = v3(a.x, a.y, (a.z + b.z) / 2.0);
+                                    base_others.clear(a, m, clearance, Some(j0))
+                                        && base_others.clear(m, b, clearance, Some(j1))
+                                }
+                                (j0, j1) => base_others.clear(a, b, clearance, j0.or(j1)),
+                            };
+                            free && !ix.obstacles.iter().any(|o| {
+                                o.pass == Pass::Block
+                                    && b.z > o.z0 - clearance
+                                    && a.z < o.z1 + clearance
+                                    && route3d::seg_ring_dist(&o.ring, v2(a.x, a.y), v2(a.x, a.y)) < clearance - 1e-6
+                            })
+                        },
+                    );
+                    shifted = moved;
                     match join_riser(&site.stacks, &req.name, at, near, (z0, z1), layer) {
                         Join::Through(a, b) => (Source::Lines(vec![(a, b)]), None, (None, None)),
                         Join::New { a, b, below, above } => {
@@ -1077,6 +1124,7 @@ impl Model {
         let mut m = RouteMetrics {
             variant: req.variant,
             runs: runs.len(),
+            riser_shift: shifted,
             ..RouteMetrics::default()
         };
         let (bends, tees) = tree.fittings();
