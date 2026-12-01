@@ -273,7 +273,11 @@ fn column_keys(l: &GLayout) -> Vec<String> {
         .collect()
 }
 
-fn storey_keys(s: &PStorey, pre: &str) -> StoreyKeys {
+/// Lift gear at the head of a shaft: it stands on whichever storey is the top one, so its key
+/// belongs to the shaft.
+const HEAD_GEAR: [&str; 2] = ["Lift Overrun", "Lift Machine"];
+
+fn storey_keys(s: &PStorey, pre: &str, building: &str, head: &mut Count) -> StoreyKeys {
     let l = &s.layout;
     let labels = room_labels(s);
     let walls = wall_keys(l, &labels);
@@ -288,6 +292,9 @@ fn storey_keys(s: &PStorey, pre: &str) -> StoreyKeys {
                 .or_else(|| f.wall.and_then(|w| wall_room(l, w)))
                 .map_or_else(|| "free".to_string(), |r| labels[r].clone());
             let item = format!("fx-{}-{}", slug(f.family), slug(f.ty));
+            if HEAD_GEAR.contains(&f.family) {
+                return head.next(&format!("{building}/{room}/{item}"));
+            }
             fx.next(&format!("{}/{room}/{item}", pre))
         })
         .collect();
@@ -321,11 +328,12 @@ fn wall_room(l: &GLayout, w: usize) -> Option<usize> {
 /// Keys for building number `building` (1-based): `b1/s03/u02/room-kitchen`,
 /// `b1/s03/wall-party/u01.room-living+u02.room-living/0`.
 pub fn project_keys(p: &GProject, building: u32) -> ProjectKeys {
+    let mut head = Count::default();
     let storeys = p
         .storeys
         .iter()
         .enumerate()
-        .map(|(k, s)| storey_keys(s, &format!("b{building}/s{:02}", k + 1)))
+        .map(|(k, s)| storey_keys(s, &format!("b{building}/s{:02}", k + 1), &format!("b{building}"), &mut head))
         .collect();
     let mut keys = ProjectKeys {
         storeys,
