@@ -1090,7 +1090,7 @@ fn plan_floor_with(
     let mut queue: std::collections::VecDeque<Item> = items.into();
     let es = core.and_then(|c| c.end.as_ref());
     let rings = lps.len();
-    for (ring, lp) in lps.iter_mut().enumerate() {
+    eprintln!("PROBE k{k} tight{tight} turn{turn} d{d:.2} df{df:.2} rings {:?} spans {:?} core {:?} items {}", lps.iter().map(|l| (l.p(), l.rb.edges.len())).collect::<Vec<_>>(), lps.iter().map(|l| l.spans[0].iter().map(|x| ((x.0*10.0).round()/10.0, (x.1*10.0).round()/10.0)).collect::<Vec<_>>()).collect::<Vec<_>>(), core.map(|c| (c.band, c.cells.len(), c.seat.clone())), queue.len());
         let (start, end) = match (ring, core.and_then(|c| c.band.map(|b| (c, b)))) {
             (0, Some((c, (t0, t1)))) => {
                 for (i, &(x0, x1, kind)) in c.cells.iter().enumerate() {
@@ -1181,6 +1181,7 @@ fn plan_floor_with(
                 }
                 p => p,
             };
+            eprintln!("PROBE  ring{ring} cur{cur:.2} end{end:.2} item {} -> {:?} tucks{}", match queue.front() { Some(Item::Room(r)) => format!("{}:{}", r.name, r.area), Some(Item::Entrance) => "entrance".into(), _ => "flat".into() }, placed.map(|p| p.0), tucks.len());
             match placed {
                 Some((e, z)) => {
                     cur = e;
