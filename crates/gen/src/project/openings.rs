@@ -455,25 +455,23 @@ fn cat_index(id: &str) -> usize {
     catalogue().iter().position(|c| c.id == id).unwrap_or(usize::MAX)
 }
 
-/// Marks: `D01`, `W01`, ... one per distinct type in catalogue order and size, so the same
-/// project always gets the same marks whatever storey is read first.
+/// Marks: `D01`, `W01`, ... one per distinct type. They count storey by storey from the lowest
+/// up, each storey its new types in catalogue order and size, so a storey added or changed on
+/// top never renumbers the openings under it.
 fn number(p: &mut GProject) {
     let mut keys: BTreeMap<(usize, i64, i64, i64), String> = BTreeMap::new();
-    let all = |p: &GProject| -> Vec<(usize, i64, i64, i64)> {
-        p.blocks()
-            .flat_map(|(_, st)| st.layout.openings.iter())
-            .filter_map(|o| o.ty.as_ref().map(|t| key(cat_index(&t.catalogue), o)))
-            .collect()
-    };
-    for k in all(p) {
-        keys.insert(k, String::new());
-    }
     let (mut doors, mut windows) = (0, 0);
-    for (k, mark) in keys.iter_mut() {
-        let door = catalogue().get(k.0).is_none_or(|c| c.door);
-        let n = if door { &mut doors } else { &mut windows };
-        *n += 1;
-        *mark = format!("{}{:02}", if door { 'D' } else { 'W' }, n);
+    for st in p.basements.iter().rev().chain(&p.storeys) {
+        let types: std::collections::BTreeSet<_> =
+            st.layout.openings.iter().filter_map(|o| o.ty.as_ref().map(|t| key(cat_index(&t.catalogue), o))).collect();
+        for k in types {
+            keys.entry(k).or_insert_with(|| {
+                let door = catalogue().get(k.0).is_none_or(|c| c.door);
+                let n = if door { &mut doors } else { &mut windows };
+                *n += 1;
+                format!("{}{:02}", if door { 'D' } else { 'W' }, n)
+            });
+        }
     }
     for st in p.storeys.iter_mut().chain(p.basements.iter_mut()) {
         for o in &mut st.layout.openings {
