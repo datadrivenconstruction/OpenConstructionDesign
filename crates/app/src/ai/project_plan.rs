@@ -2670,6 +2670,9 @@ mod deleted_count_tests;
 mod deleted_gate_tests;
 
 #[cfg(test)]
+mod deleted_journal_tests;
+
+#[cfg(test)]
 mod deleted_kinds_tests;
 
 #[cfg(test)]
