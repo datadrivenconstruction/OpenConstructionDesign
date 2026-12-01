@@ -1941,3 +1941,31 @@ mod cite_tests {
         assert!(!c["cite"].as_str().unwrap().contains('['), "no elements, no brackets");
     }
 }
+
+#[cfg(test)]
+mod sheet_tests {
+    use super::*;
+
+    const SYSTEM: &str = include_str!("../../../ai/data/system.md");
+
+    fn has_word(line: &str, w: &str) -> bool {
+        let edge = |c: Option<char>| c.is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+        line.match_indices(w).any(|(i, _)| edge(line[..i].chars().next_back()) && edge(line[i + w.len()..].chars().next()))
+    }
+
+    /// The prompt's sheet spares a `describe_category` call per category (a third of the calls
+    /// of a live run went on learning the API): it names every create field the tool would.
+    #[test]
+    fn the_prompt_sheet_names_every_create_field_of_its_categories() {
+        let at = SYSTEM.find("## Fields of frequent categories").expect("no field sheet in the system prompt");
+        let sheet = &SYSTEM[at..SYSTEM[at..].find("\n## ").map_or(SYSTEM.len(), |e| at + e)];
+        for cat in ["wall", "floor", "door", "window", "room", "column", "beam", "ceiling", "roof"] {
+            let line = sheet.lines().find(|l| l.starts_with("- ") && l.contains(&format!("`{cat}`"))).unwrap_or_else(|| panic!("no line for {cat}"));
+            for f in category_fields(cat).unwrap()["create"].as_array().unwrap() {
+                let word = f.as_str().unwrap().split(|c: char| c.is_whitespace() || c == ':' || c == '(').next().unwrap();
+                assert!(has_word(line, word), "{cat}: the sheet lacks {word}: {line}");
+            }
+        }
+        assert!(catalog::find("describe_category").is_some());
+    }
+}
