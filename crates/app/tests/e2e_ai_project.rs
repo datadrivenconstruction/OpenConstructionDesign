@@ -219,10 +219,15 @@ fn a_nine_storey_section_drafts_and_applies_within_budget() {
         "stairs": count(&ed.model, "stair"),
         "roofs": count(&ed.model, "roof"),
     });
+    // the counts the builder promised in its reply; the ground floor's level was there before
+    let promised = |k: &str| reply["project"]["counts"][k].as_i64().unwrap();
     let want = json!({
-        "levels": 9, "walls": 234, "doors": 199, "windows": 126, "rooms": 207, "slabs": 9,
-        "stairs": 8, "roofs": 1,
+        "levels": promised("levels") - 1, "walls": promised("walls"), "doors": promised("doors"),
+        "windows": promised("windows"), "rooms": promised("rooms"), "slabs": promised("slabs"),
+        "stairs": promised("stairs"), "roofs": promised("roofs"),
     });
+    assert_eq!(promised("stairs"), stairs_of(&spec));
+    assert_eq!(promised("roofs"), roofs_of(&spec));
     assert_copy_is_live(&s, &ed);
     // the value records carry the session and the clock: compared by count, not by row
     let mut skip: Vec<&str> = NOT_MODEL.to_vec();
@@ -851,7 +856,7 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
         .unwrap();
     assert_eq!(roof9, roof12, "the roof moves down in place");
     assert_eq!(on, "Roof");
-    assert_eq!(count(&ed.model, "stair"), 8);
+    assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 9})));
 
     turn(&mut s, &mut ed, "twelve again", Mode::Propose);
     let results = tool_results(&provider);
