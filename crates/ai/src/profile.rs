@@ -7,7 +7,7 @@ use crate::http::HttpProvider;
 use crate::proto_blocks::BlocksWire;
 use crate::proto_chat::ChatWire;
 use crate::proto_text_tools::TextToolsProvider;
-use crate::provider::{Provider, ProviderError};
+use crate::provider::{Effort, Provider, ProviderError};
 use crate::secret::Secret;
 use serde::{Deserialize, Serialize};
 use std::io;
@@ -61,6 +61,9 @@ pub struct Profile {
     /// How far a turn may go on this connection, when the person chose a mode for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reach: Option<crate::limits::Reach>,
+    /// How long the model thinks; `Auto` leaves it to the server.
+    #[serde(default, skip_serializing_if = "Effort::is_auto")]
+    pub effort: Effort,
 }
 
 /// Roles of a turn: the planner (the chosen `model`) reads the request and plans in the first
@@ -122,7 +125,7 @@ pub fn build_provider(
         return Err(ProviderError::Auth);
     }
     let http = match p.protocol {
-        Protocol::ChatCompletions => HttpProvider::new(p, key, guard, Box::new(ChatWire))?,
+        Protocol::ChatCompletions => HttpProvider::new(p, key, guard, Box::new(ChatWire::for_base(&p.base_url)))?,
         Protocol::ContentBlocks => HttpProvider::new(p, key, guard, Box::new(BlocksWire))?,
     };
     let provider: Arc<dyn Provider> = Arc::new(http);
@@ -157,6 +160,7 @@ pub fn blank(id: String, name: String) -> Profile {
         price_out_per_mtok: None,
         executor: None,
         reach: None,
+        effort: Default::default(),
     }
 }
 
