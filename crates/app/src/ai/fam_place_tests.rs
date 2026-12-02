@@ -288,7 +288,7 @@ fn a_wall_family_is_refused_with_the_way_to_place_it() {
 fn an_unknown_material_comes_with_the_call_that_fixes_it() {
     let said = refusal(&mut editor(), &SHELVING.replace("\"Oak\"", "\"Zzqx\""));
     assert!(said.contains("ask the person which look Zzqx") && !said.contains("set_material"), "{said}");
-    let said = refusal(&mut editor(), &SHELVING.replace("\"Oak\"", "\"Chromed\""));
+    let said = refusal(&mut editor(), &SHELVING.replace("\"Oak\"", "\"Chromed\"")).replace('\\', "");
     assert!(said.contains("set_material") && said.contains("\"look\":\"steel\""), "{said}");
 }
 
