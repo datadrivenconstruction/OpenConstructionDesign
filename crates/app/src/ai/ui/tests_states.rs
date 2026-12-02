@@ -1292,9 +1292,15 @@ fn settings_wait_behind_one_entry(lang: ddc_ui::Lang) {
                 assert_eq!(count_text(&o, &super::depth_chip::reach_label(&cat, r)), 0, "{tag}");
             }
             let found: Vec<_> = o.buttons.iter().filter(|b| b.label == entry).collect();
-            assert!(found.len() <= 1 && found.iter().all(|b| !b.primary && b.right <= w + EPS), "{tag}: {found:?}");
+            assert_eq!(found.len(), 1, "{tag}: one entry: {found:?}");
+            assert!(!found[0].primary, "{tag}: the entry is not a primary");
+            assert!(found[0].right <= w + EPS, "{tag}: entry past the panel edge");
+            let field = o.field.unwrap_or_else(|| panic!("{tag}: no input drawn"));
+            let gap = found[0].top - field.bottom();
+            assert!(gap >= -EPS, "{tag}: entry overlaps the input ({gap})");
+            assert!(gap <= space::MD, "{tag}: entry floats {gap} px under the input");
             if w >= PANEL_W.1 {
-                assert_eq!(found.len(), 1, "{tag}: the entry is named where it fits");
+                assert!(has_text(&o, &entry), "{tag}: the entry is named where it fits");
                 st.propose = false;
                 let o = render_at(&ed, &mut st, &Facts::default(), lang, mode, egui::vec2(w, 900.0));
                 assert!(has_text(&o, &cat.t("ai.mode.read_only")), "{tag}: answers-only mode is said");
@@ -1303,8 +1309,26 @@ fn settings_wait_behind_one_entry(lang: ddc_ui::Lang) {
     }
     let o = render(&ed, &mut base(false), &Facts::default(), lang, ddc_ui::Mode::Light);
     assert_eq!(count_text(&o, &entry), 0, "{lang:?}: no entry without a connection");
-    // what the entry opens holds every option
-    let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+    assert!(!o.buttons.iter().any(|b| b.label == entry), "{lang:?}: no icon entry without a connection");
+    for mode in [ddc_ui::Mode::Light, ddc_ui::Mode::Dark] {
+        for w in [PANEL_W.0, PANEL_W.1] {
+            settings_hold_every_option(&ed, lang, mode, w, &s);
+        }
+    }
+}
+
+/// What the entry opens: every option, the depth named in full, nothing past the edge.
+fn settings_hold_every_option(
+    ed: &Editor,
+    lang: ddc_ui::Lang,
+    mode: ddc_ui::Mode,
+    w: f32,
+    s: &ddc_model::DepthSettings,
+) {
+    let cat = ddc_ui::Catalog::new(lang);
+    let th = ddc_ui::Theme::new(mode, ddc_ui::Density::Compact);
+    let depth = crate::depth_ui::chip_text(&cat, s);
+    assert!(depth.contains("D3"), "{lang:?}: {depth}");
     let ctx = egui::Context::default();
     ddc_ui::theme::install_fonts(&ctx);
     let _ = ctx.run(Default::default(), |_| {});
@@ -1314,8 +1338,8 @@ fn settings_wait_behind_one_entry(lang: ddc_ui::Lang) {
     for _ in 0..3 {
         acts.clear();
         let out = ctx.run(Default::default(), |ctx| {
-            let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
-            egui::SidePanel::left("answer.settings.test").exact_width(PANEL_W.0).resizable(false).show(ctx, |ui| {
+            let cx = Cx { th: &th, cat: &cat, ed, view3d: false, palette_open: false };
+            egui::SidePanel::left("answer.settings.test").exact_width(w).resizable(false).show(ctx, |ui| {
                 chat::answer_settings_body(ui, &mut st, &cx, true, &mut acts);
             });
         });
@@ -1325,11 +1349,14 @@ fn settings_wait_behind_one_entry(lang: ddc_ui::Lang) {
         }
     }
     assert!(acts.is_empty(), "{lang:?}: idle settings emitted {}", acts.len());
+    for (t, r, _) in &texts {
+        assert!(r.right() <= w + EPS, "{lang:?} {w}px: {t:?} past the edge");
+    }
     let has = |s: &str| texts.iter().any(|(t, _, _)| t.contains(s));
     for s in [
         cat.t("ai.mode.read_only"),
         cat.t("ai.mode.propose"),
-        crate::depth_ui::chip_text(&cat, &s),
+        depth,
         super::depth_chip::reach_label(&cat, ddc_ai::limits::Reach::Large),
         cat.t("ai.quick.create"),
     ] {

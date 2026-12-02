@@ -52,7 +52,7 @@ pub mod probe {
         FIELD.with(|f| f.borrow_mut().take())
     }
 
-    pub(super) fn push(s: Seen) {
+    pub fn push(s: Seen) {
         LOG.with(|l| l.borrow_mut().push(s));
     }
 

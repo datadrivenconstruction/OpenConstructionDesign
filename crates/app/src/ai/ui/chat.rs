@@ -202,7 +202,17 @@ fn answer_settings(
     let resp = if fits {
         button.show(ui, th)
     } else {
-        widgets::icon_button(ui, icons, th, "properties", read, &label)
+        let r = widgets::icon_button(ui, icons, th, "properties", read, &label);
+        #[cfg(test)]
+        kit::probe::push(kit::probe::Seen {
+            label: label.clone(),
+            primary: false,
+            enabled: true,
+            right: r.rect.right(),
+            top: r.rect.top(),
+            bottom: r.rect.bottom(),
+        });
+        r
     };
     egui::Popup::menu(&resp)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
