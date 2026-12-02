@@ -17,7 +17,7 @@ use crate::ui_kit::Tokens;
 use crate::view_gfx_ui::GfxLayer;
 use crate::viewport::Viewport;
 use ddc_geom::{v2, V2};
-use ddc_model::{DetailLevel, ViewKind};
+use ddc_model::{DetailLevel, ViewKey, ViewKind};
 use ddc_render::VisualStyle;
 use ddc_ui::theme::space;
 use ddc_ui::widgets::{self, MenuTone};
@@ -508,6 +508,8 @@ impl Panes {
 enum Pick {
     Style(VisualStyle),
     Detail(Option<DetailLevel>),
+    /// Detail of the plan or of the 3D view, stored in the project.
+    ViewDetail(ViewKey, DetailLevel),
     Layout(Layout),
     Off,
 }
@@ -708,12 +710,33 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
             }
         }
         Some(Pick::Detail(d)) => cx.panes.panes[i].detail = d,
+        Some(Pick::ViewDetail(v, d)) => {
+            if let Err(e) = cx.ed.run_op(crate::view_gfx_ui::detail_op(v, d)) {
+                cx.ed.status = Some(e.to_string());
+            }
+        }
         Some(Pick::Layout(l)) => {
             cx.panes.active = i;
             cx.panes.set_layout(l);
         }
         Some(Pick::Off) => cx.panes.on = false,
         None => {}
+    }
+}
+
+/// The levels of detail of a view, the one in force checked.
+fn detail_rows(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    cx: &Cx<'_>,
+    v: ViewKey,
+    row: &mut impl FnMut(&mut egui::Ui, &str, bool, bool, Pick),
+) {
+    let now = cx.ed.model.view_gfx(v).map(|s| s.effective.detail).ok();
+    widgets::menu::menu_section(ui, th, &cx.cat.t("view_cube.menu.detail"));
+    for d in DetailLevel::ALL {
+        let label = cx.cat.t(&format!("view_gfx.detail.{}", d.key()));
+        row(ui, &label, now == Some(d), true, Pick::ViewDetail(v, d));
     }
 }
 
@@ -736,6 +759,7 @@ fn menu(ui: &mut egui::Ui, th: &ddc_ui::Theme, cx: &Cx<'_>, i: usize) -> Option<
                 let label = cx.cat.t(&format!("v3d.style.{}", s.key()));
                 row(ui, &label, pane.style == s, true, Pick::Style(s));
             }
+            detail_rows(ui, th, cx, ViewKey::ThreeD, &mut row);
         }
         Src::View(_) => {
             let label = cx.cat.t("view_cube.detail.template");
@@ -745,7 +769,8 @@ fn menu(ui: &mut egui::Ui, th: &ddc_ui::Theme, cx: &Cx<'_>, i: usize) -> Option<
                 row(ui, &label, pane.detail == Some(d), true, Pick::Detail(Some(d)));
             }
         }
-        Src::Plan(_) | Src::Empty => {
+        Src::Plan(l) => detail_rows(ui, th, cx, ViewKey::Plan(l), &mut row),
+        Src::Empty => {
             let label = cx.cat.t("view_cube.detail.plan");
             row(ui, &label, false, false, Pick::Detail(None));
         }

@@ -94,6 +94,7 @@ fn table() -> FamilyDef {
             void: false,
             material: Some(s("Finish")),
             pattern: None,
+            detail: vec![],
         }],
         types: vec![TypeDef {
             name: "1600x800".into(),

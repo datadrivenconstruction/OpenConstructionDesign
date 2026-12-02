@@ -341,6 +341,7 @@ fn pane_strings_exist_in_both_languages() {
         "view_cube.menu.style",
         "view_cube.menu.layout",
         "view_cube.menu.off",
+        "view_cube.menu.detail",
         "view_cube.detail.template",
         "view_cube.detail.plan",
         "view_cube.empty.title",
