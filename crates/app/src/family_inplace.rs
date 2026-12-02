@@ -61,8 +61,8 @@ fn edit(a: &mut EditorApp) {
         Ok(())
     })));
     if let Err(e) = r {
-        // a family with parameters is edited by its part sizes, which keep the formulas
-        if matches!(&e, Error::Invalid(m) if m.contains("has parameters")) {
+        // a family with parameters or drawn solids is edited by its part sizes
+        if matches!(&e, Error::Invalid(m) if m.contains("open it in the Advanced editor")) {
             crate::family_part_ask::open(a, inst);
             return;
         }

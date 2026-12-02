@@ -15,6 +15,7 @@ use ddc_ui::widgets::Button;
 use crate::editor::{Editor, OpFn};
 use crate::family_make::t;
 use crate::shell::EditorApp;
+use crate::ui_kit::dialog::{Dialog, DialogSize};
 
 /// The question waiting for the person.
 #[derive(Clone, Debug, PartialEq)]
@@ -124,7 +125,9 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     WIN.with(|w| {
         let mut g = w.borrow_mut();
         let Some(win) = g.as_mut() else { return };
-        egui::Window::new(t("fam_part.title")).collapsible(false).resizable(false).show(ctx, |ui| {
+        let mut shown = true;
+        let dlg = Dialog::new("fam_part", t("fam_part.title"), DialogSize::Tool).open(&mut shown).scroll_body();
+        dlg.show(ctx, |ui| {
             if let Some((c, ask, name)) = win.pending.as_mut() {
                 match ask {
                     Ask::Scope { users } => {
@@ -157,11 +160,11 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             }
             egui::Grid::new("fam_part.rows").show(ui, |ui| {
                 for (d, info, s) in &mut win.rows {
-                    ui.label(format!("{} {}[{}]", d.solid, d.clause, d.arg));
+                    ui.label(format!("{} {}[{}], mm", d.solid, d.clause, d.arg));
                     ui.label(&info.text);
                     ui.text_edit_singleline(s);
                     if Button::secondary(&t("fam_part.apply")).show(ui, th).clicked() {
-                        if let Ok(mm) = s.trim().replace(',', ".").parse::<f64>() {
+                        if let Ok(mm) = crate::units::parse_locale_number(s, crate::units::ui_decimal_mark()) {
                             let c = Change {
                                 inst: win.inst,
                                 dim: d.clone(),
@@ -179,6 +182,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
                 close = true;
             }
         });
+        close |= !shown;
     });
     if close {
         WIN.with(|w| *w.borrow_mut() = None);
@@ -189,6 +193,20 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         }
         go(a, c, name);
     }
+}
+
+/// The window over two shelves: the list (0), the scope question (1), the formula question (2).
+#[cfg(test)]
+pub(crate) fn test_open(a: &mut EditorApp, question: usize) {
+    let inst = tests::shelves(&mut a.ed).1;
+    open(a, inst);
+    let c = match question {
+        0 => return,
+        1 => tests::change(inst, "Top", "z", 1, 0.45),
+        _ => tests::change(inst, "Body", "rect", 2, 0.8),
+    };
+    let name = new_type_name(&a.ed.model, inst);
+    go(a, c, name);
 }
 
 #[cfg(test)]

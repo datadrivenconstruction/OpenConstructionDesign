@@ -1,0 +1,13 @@
+{
+ "fam_part.title": "مقاسات أجزاء العائلة",
+ "fam_part.apply": "تطبيق",
+ "fam_part.close": "إغلاق",
+ "fam_part.back": "رجوع",
+ "fam_part.done": "تم تغيير جزء العائلة",
+ "fam_part.ask_scope": "للعائلة {n} من النسخ. هل يطبق التغيير على الكل أم على هذه فقط كنوع جديد؟",
+ "fam_part.all": "كل النسخ",
+ "fam_part.this_one": "هذه فقط، كنوع جديد:",
+ "fam_part.ask_driven": "هذا المقاس هو الصيغة {formula} من {params}. هل تبقى الصيغة ويتغير المعامل أم تستبدل الصيغة بالرقم؟",
+ "fam_part.change_param": "إبقاء الصيغة وتغيير المعامل",
+ "fam_part.fix_number": "الاستبدال بالرقم"
+}

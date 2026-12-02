@@ -16,16 +16,22 @@ extrude Top rect(0, 0, W, 300mm) z(400mm, 420mm) show(3d, elev)
 
 fn fx() -> (Editor, i64, i64, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
+    let (fam, a, b) = shelves(&mut ed);
+    (ed, fam, a, b)
+}
+
+/// The family and two instances of it.
+pub(crate) fn shelves(ed: &mut Editor) -> (i64, i64, i64) {
     let lv = ed.level;
     let m = &mut ed.model;
     let fam = m.load_family(SHELF).unwrap();
     let ct = m.comp_types(fam).unwrap()[0].0;
     let a = m.add_component(&CompSpec::at(lv, ct, 0.0, 0.0)).unwrap();
     let b = m.add_component(&CompSpec::at(lv, ct, 3.0, 0.0)).unwrap();
-    (ed, fam, a, b)
+    (fam, a, b)
 }
 
-fn change(inst: i64, solid: &str, clause: &str, arg: usize, value: f64) -> Change {
+pub(crate) fn change(inst: i64, solid: &str, clause: &str, arg: usize, value: f64) -> Change {
     let dim = PartDim { solid: solid.into(), clause: clause.into(), arg };
     Change { inst, dim, value, scope: PartScope::Ask, driven: Driven::Ask }
 }
@@ -90,21 +96,24 @@ extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm) show(3d, elev)
     let mut ed = Editor::new_in_memory().unwrap();
     let lv = ed.level;
     let fam = ed.model.load_family(PLAIN).unwrap();
-    let ct = ed.model.comp_types(fam).unwrap()[0].0;
-    let a = ed.model.add_component(&CompSpec::at(lv, ct, 0.0, 0.0)).unwrap();
+    let plain = ed.model.comp_types(fam).unwrap()[0].0;
+    let c = ed.model.add_component(&CompSpec::at(lv, plain, 0.0, 0.0)).unwrap();
+    let cat = ddc_geom::component::Category::Furniture;
+    let (_, a) = ed.model.family_capture("Set", cat, &[("comp", c)]).unwrap();
+    let ct = ed.model.component(a).unwrap().ctype;
     let b = ed.model.add_component(&CompSpec::at(lv, ct, 3.0, 0.0)).unwrap();
     let ses = ed.model.family_edit_begin(a).unwrap();
     let e = crate::family_inplace::finish_op(&mut ed, &ses, &[], &PartScope::Ask).unwrap_err();
     assert!(matches!(e, Error::SharedType { users: 2, .. }), "{e}");
     let depth = ed.undo_depth();
-    let one = PartScope::ThisAsNewType("Plain 2".into());
+    let one = PartScope::ThisAsNewType("Set 2".into());
     crate::family_inplace::finish_op(&mut ed, &ses, &[], &one).unwrap();
     assert_eq!(ed.undo_depth(), depth + 1);
     assert_ne!(ed.model.component(a).unwrap().ctype, ct);
     assert_eq!(ed.model.component(b).unwrap().ctype, ct);
     ed.undo();
     assert_eq!(ed.model.component(a).unwrap().ctype, ct);
-    assert!(ed.model.family_id("Plain 2").unwrap().is_none());
+    assert!(ed.model.family_id("Set 2").unwrap().is_none());
     crate::family_inplace::finish_op(&mut ed, &ses, &[], &PartScope::All).unwrap();
     assert_eq!(ed.model.component(b).unwrap().ctype, ct, "all stay on the family, which changed");
 }
