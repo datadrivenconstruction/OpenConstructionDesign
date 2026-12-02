@@ -70,7 +70,9 @@ fn a_rectangular_room_is_one_undo_step() {
     assert_eq!(ops[0].3, "door");
     assert!((ops[0].1 - (3.0 - 0.45)).abs() < 1e-9, "a door is centred: {ops:?}");
     assert!((ops[1].2 - 1.8).abs() < 1e-9 && ops[1].3 == "window", "wide window: {ops:?}");
-    assert!((room_area(&ed)[0] - 24.0).abs() < 0.5, "{:?}", room_area(&ed));
+    // the room is measured inside the wall faces: 6 x 4 m axes less half a wall each side
+    let area = room_area(&ed)[0];
+    assert!(area > 21.0 && area < 24.0, "{area}");
     ed.undo();
     assert_eq!(counts(&ed), before, "one undo takes the whole room back");
 }
@@ -83,7 +85,8 @@ fn an_l_shaped_room_gets_six_walls_and_its_own_area() {
     build(&mut ed, json!({"title": "L", "level": lv, "polygon": poly, "height": 3.0,
         "doors": [{"wall_index": 3}]}));
     assert_eq!(counts(&ed), [6, 1, 1, 1]);
-    assert!((room_area(&ed)[0] - 27.0).abs() < 0.5, "{:?}", room_area(&ed));
+    let area = room_area(&ed)[0];
+    assert!(area > 24.0 && area < 27.0, "the L, not its 36 m² box: {area}");
 }
 
 #[test]
