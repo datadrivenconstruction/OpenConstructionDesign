@@ -337,6 +337,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/options_gen.rs::DIFF_LIMIT", "app/src/ai/session.rs::DIFF_LIMIT"];
     METRIC_KEYS = "metric_keys", 8, Count, G, "an option compares on a few metrics",
         tools: [], doc: "", src: ["app/src/ai/options_keep.rs::MAX_METRIC_KEYS"];
+    SUGGEST_ARGS = "suggest_args", 1200, Chars, G, "a corrected call is sent back only while it is short",
+        tools: [], doc: "", src: ["ai/src/contract.rs::SUGGEST_MAX"];
     REF_RANGE = "ref_range", 10_000, Count, G, "one reference range stays countable",
         tools: [], doc: "", src: ["app/src/ai/plan.rs::MAX_RANGE"];
     POINT_TARGETS = "point_targets", 50, Count, G, "one pointing question stays readable",

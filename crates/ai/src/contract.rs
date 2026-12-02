@@ -9,7 +9,7 @@ use crate::schema::{closest_name, Schema};
 use serde_json::{Number, Value as J};
 
 /// Longest ready call a refusal carries; a longer one is described by the hint alone.
-pub const SUGGEST_MAX: usize = 1200;
+pub const SUGGEST_MAX: usize = crate::limits::SUGGEST_ARGS.us();
 /// Words of a list a hint shows.
 pub const WORDS_SHOWN: usize = 16;
 /// Faults mended in one call.
