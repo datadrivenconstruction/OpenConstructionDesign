@@ -93,6 +93,7 @@ const ACTIONS: &[&str] = &[
     "ai-mode",
     "ai-demo",
     "select-room",
+    "scope-demo",
     "frames",
     "shot",
     "wait",
@@ -693,6 +694,7 @@ pub fn run(
                 crate::ai::ui::modes::enter(&mut app, m);
             }
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "scope-demo" => crate::scope_ui::demo(&mut app.ed),
             "select-room" => {
                 let id = app
                     .ed
