@@ -165,7 +165,18 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
         }
         ui.add_space(space::MD);
     }
-    let ready = message(&asks, &st.asks);
+    if let Some(t) = send.filter(|t| !t.is_empty()) {
+        acts.push(Action::Send(t, mode));
+    }
+}
+
+/// Sending the answers or starting without them: above the input, always in view.
+pub(super) fn actions(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mode, acts: &mut Vec<Action>) {
+    let asks = waiting(&st.log);
+    let (th, cat) = (cx.th, cx.cat);
+    let fresh = matches!(st.log.last(), Some(Entry::Assistant(t)) if *t == st.asks.text);
+    let ready = if fresh { message(&asks, &st.asks) } else { String::new() };
+    let mut send = None;
     ui.horizontal_wrapped(|ui| {
         // Send under the field, or Apply, stays the one primary
         if Button::secondary(&cat.t("ai.ask.send")).small().enabled(!ready.is_empty()).show(ui, th).clicked() {
