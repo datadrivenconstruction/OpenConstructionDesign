@@ -12,6 +12,7 @@ use ddc_ai::provider::{Part, Role};
 use ddc_ai::Mode;
 use ddc_app::ai::attach::{self, AttachData};
 use ddc_app::editor::Editor;
+use ddc_model::checks::CheckScope;
 use e2e_ai_common::*;
 use e2e_common::count;
 use serde_json::{json, Value as J};
