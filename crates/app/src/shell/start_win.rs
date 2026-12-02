@@ -545,10 +545,11 @@ impl EditorApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(bg))
             .show(ctx, |ui| {
+                use crate::ui_kit::KitScroll as _;
                 egui::ScrollArea::vertical()
                     .id_salt("start.scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| {
+                    .kit_show(ui, |ui| {
                         let avail = ui.available_width();
                         let w = (avail - 48.0).clamp(280.0, 1080.0);
                         let pad = ((avail - w) / 2.0).max(16.0);

@@ -50,7 +50,7 @@ fn rooms_with_fixtures() -> (Editor, i64) {
 /// (the panel, or the plain box mass).
 fn fixture(id: &str) -> (Editor, i64) {
     match id {
-        "route_mep" | "supply_fixtures" | "power_devices" => rooms_with_fixtures(),
+        "route_mep" | "supply_fixtures" | "power_devices" | "mate_connectors" => rooms_with_fixtures(),
         "edit_mass" | "mass_to_family" | "make_family" => {
             let (ed, plain, _) = masses();
             (ed, plain)
@@ -225,6 +225,12 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         "power_devices" => vec![tool(
             "power_devices",
             json!({"title": "Power", "panel": format!("comp:{panel}")}),
+        )],
+        // the washbasin is wall-hosted and stays; the free-standing WC moves to its cold connector
+        "mate_connectors" => vec![tool(
+            "mate_connectors",
+            json!({"title": "Join", "a": {"elem": format!("comp:{}", panel - 1), "connector": "Cold"},
+                   "b": {"elem": format!("comp:{}", panel - 2), "connector": "Cold"}}),
         )],
         "measure_save" => vec![tool(
             id,

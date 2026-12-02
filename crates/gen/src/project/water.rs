@@ -956,43 +956,67 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
             }
             let stack_shift = rule("services.water.stack_shift");
             let mut best: Option<(usize, RoomDesign, Option<Cluster>, usize)> = None;
-            for (cand, cj, align) in cands {
-                let m = space.mark();
-                let mut fresh: Option<Cluster> = None;
-                let cl: &Cluster = match cand {
-                    Some(c) => &clusters[c],
-                    None => {
-                        let f = corner(room, cj);
-                        let probe = Cluster::new(f, false, 0.0, 0.0);
-                        let (cw, hw, wc) = flows_at(p, &rooms, probe.stack());
-                        let mut c = Cluster::new(f, wc, cw, hw);
-                        if let Some((w, along_u)) = align {
-                            let q = c.f.uv(wc_outs[w]);
-                            let s = if along_u { (q.0, c.s.1) } else { (c.s.0, q.1) };
-                            let off = if along_u { s.0 - c.s.0 } else { s.1 - c.s.1 };
-                            if off <= 1e-9 || off > stack_shift {
+            let make = |f: Frame, align: Option<(usize, bool)>| -> Option<Cluster> {
+                let probe = Cluster::new(f, false, 0.0, 0.0);
+                let (cw, hw, wc) = flows_at(p, &rooms, probe.stack());
+                let mut c = Cluster::new(f, wc, cw, hw);
+                if let Some((w, along_u)) = align {
+                    let q = c.f.uv(wc_outs[w]);
+                    let s = if along_u { (q.0, c.s.1) } else { (c.s.0, q.1) };
+                    let off = if along_u { s.0 - c.s.0 } else { s.1 - c.s.1 };
+                    if off <= 1e-9 || off > stack_shift {
+                        return None;
+                    }
+                    c.set_stack(s);
+                }
+                c.vent = roof_top(p, c.stack()) + norms().vent_above_roof();
+                Some(c)
+            };
+            // corners first; only when none is clear, the nearest clear spot along each wall
+            for loose in [false, true] {
+                if loose && best.is_some() {
+                    break;
+                }
+                for &(cand, cj, align) in &cands {
+                    if loose && (cand.is_some() || align.is_some()) {
+                        continue;
+                    }
+                    let m = space.mark();
+                    let mut fresh: Option<Cluster> = None;
+                    let cl: &Cluster = match cand {
+                        Some(c) => &clusters[c],
+                        None => {
+                            let f = corner(room, cj);
+                            let Some(mut c) = make(Frame { o: f.o, a: f.a, b: f.b }, align) else { continue };
+                            if loose && !cluster_clear(p, &c, k) {
+                                let len = room.sides[cj].len;
+                                let slid = (1..)
+                                    .map(|i| i as f64 * 0.1)
+                                    .take_while(|t| *t < len)
+                                    .filter_map(|t| make(Frame { o: f.p(t, 0.0), a: f.a, b: f.b }, None))
+                                    .find(|c| cluster_clear(p, c, k));
+                                if let Some(sc) = slid {
+                                    c = sc;
+                                }
+                            }
+                            if !cluster_clear(p, &c, k) || !space.try_add(&verticals(&c, (e + cz_max, e + hz_max)), svc::gap()) {
+                                space.rollback(m);
                                 continue;
                             }
-                            c.set_stack(s);
+                            fresh = Some(c);
+                            fresh.as_ref().unwrap()
                         }
-                        c.vent = roof_top(p, c.stack()) + norms().vent_above_roof();
-                        if !cluster_clear(p, &c, k) || !space.try_add(&verticals(&c, (e + cz_max, e + hz_max)), svc::gap()) {
-                            space.rollback(m);
-                            continue;
-                        }
-                        fresh = Some(c);
-                        fresh.as_ref().unwrap()
+                    };
+                    let d = design_room(&mut space, p, k, room, fx, cl, &pk);
+                    let score = d.served;
+                    let keep = best.as_ref().is_none_or(|b| score > b.3);
+                    space.rollback(m);
+                    if keep {
+                        best = Some((cand.unwrap_or(usize::MAX), d, fresh, score));
                     }
-                };
-                let d = design_room(&mut space, p, k, room, fx, cl, &pk);
-                let score = d.served;
-                let keep = best.as_ref().is_none_or(|b| score > b.3);
-                space.rollback(m);
-                if keep {
-                    best = Some((cand.unwrap_or(usize::MAX), d, fresh, score));
-                }
-                if score == total {
-                    break;
+                    if score == total {
+                        break;
+                    }
                 }
             }
             let Some((ci, _, fresh, _)) = best else {
@@ -1627,5 +1651,64 @@ mod tests {
         let near = vec![(-0.6, -0.6), (-0.1, -0.6), (-0.1, -0.1), (-0.6, -0.1)];
         let far = vec![(6.0, 6.0), (7.0, 6.0), (7.0, 7.0), (6.0, 7.0)];
         assert_eq!(shaft_order(&corners, &[far, near])[0], 0);
+    }
+
+    /// A wet room whose outline loses a corner is still served through its working rectangle:
+    /// its fixtures get supply, drain and power.
+    #[test]
+    fn an_l_shaped_wet_room_gets_supply_drain_and_power() {
+        use crate::project::{build_project, parse_spec, svc, SvcSys};
+        let brief = |on: bool| serde_json::json!({"typology": "house", "floors": 1, "services": on});
+        let mut p = build_project(&parse_spec(&brief(false)).unwrap()).unwrap();
+        let inside = |r: &svc::R, q: (f64, f64)| q.0 > r[0] && q.0 < r[2] && q.1 > r[1] && q.1 < r[3];
+        let l = &p.storeys[0].layout;
+        // a rectangular room holding a WC, cut by a 0.4 m notch at a corner nothing stands near
+        let (ri, r, c, (x, y, x1, y1)) = l
+            .rooms
+            .iter()
+            .enumerate()
+            .filter(|(_, gr)| gr.polygon.len() == 4)
+            .find_map(|(i, gr)| {
+                let r = svc::bbox(&gr.polygon);
+                l.fixtures.iter().find(|f| f.family == "WC" && inside(&r, (f.at.0, f.at.1)))?;
+                let corners = [(r[0], r[1], 1.0, 1.0), (r[2], r[1], -1.0, 1.0), (r[2], r[3], -1.0, -1.0), (r[0], r[3], 1.0, -1.0)];
+                (0..4)
+                    .map(|c| {
+                        let (x, y, sx, sy) = corners[c];
+                        (c, (x, y, x + 0.4 * sx, y + 0.4 * sy))
+                    })
+                    .find(|&(_, (x, y, x1, y1))| {
+                        let pad = svc::grow(&svc::bbox(&[(x, y), (x1, y1)]), 0.5);
+                        !l.fixtures.iter().any(|f| svc::footprint(f).is_some_and(|fp| svc::hit(&fp, &pad, 0.0)) || inside(&pad, (f.at.0, f.at.1)))
+                    })
+                    .map(|(c, n)| (i, r, c, n))
+            })
+            .expect("a WC room with a free corner");
+        // the counter-clockwise ring with the notch corner replaced by three points
+        let corners = [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])];
+        let mut ring = vec![];
+        for d in 0..4 {
+            if d == 0 {
+                if c % 2 == 0 {
+                    ring.extend([(x, y1), (x1, y1), (x1, y)]);
+                } else {
+                    ring.extend([(x1, y), (x1, y1), (x, y1)]);
+                }
+            } else {
+                ring.push(corners[(c + d) % 4]);
+            }
+        }
+        let was_ccw = crate::project::massing::ring_area(&p.storeys[0].layout.rooms[ri].polygon) > 0.0;
+        if was_ccw != (crate::project::massing::ring_area(&ring) > 0.0) {
+            ring.reverse();
+        }
+        p.storeys[0].layout.rooms[ri].polygon = ring;
+        assert!(svc::rooms(&p.storeys[0]).iter().any(|w| w.idx == ri), "the L-shaped room has a working rectangle");
+        super::super::services(&parse_spec(&brief(true)).unwrap(), &mut p);
+        let fx: Vec<usize> = p.storeys[0].layout.fixtures.iter().enumerate().filter(|(_, f)| inside(&r, (f.at.0, f.at.1))).map(|(i, _)| i).collect();
+        let has = |sys: SvcSys| p.services.links.iter().any(|k| k.storey == 0 && k.sys == sys && fx.contains(&k.fixture));
+        assert!(has(SvcSys::Cold), "cold water in the L-shaped room");
+        assert!(has(SvcSys::Sanitary), "drain in the L-shaped room");
+        assert!(has(SvcSys::Power), "power in the L-shaped room");
     }
 }
