@@ -4,7 +4,8 @@ on:
   # timing tests. The full suite (every test, Windows and Linux, macOS) runs every 3 hours; the
   # generator and the heavy tests also report there without blocking anything. Pushes to main run
   # the same gate. After a green scheduled run on main a preview tag and release are made, only
-  # inside the publish window (see tools/preview_tag.py).
+  # inside the publish window (see tools/preview_tag.py). The same scheduled run on main tags the next
+  # patch version (desktop and browser) when it has no blocking red; minor and major only by hand.
   schedule:
     - cron: '0 */3 * * *'
   push:
@@ -21,10 +22,11 @@ on:
         description: "print the preview tag that would be created; create nothing"
         type: boolean
         default: false
-      stable:
-        description: "on main: run the full suite and, if the gate is green inside the window, tag the next stable version"
-        type: boolean
-        default: false
+      release:
+        description: "on main: full run, then tag the next patch, minor or major version if nothing blocking is red"
+        type: choice
+        options: ['', patch, minor, major]
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -49,7 +51,7 @@ jobs:
       - id: t
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.tier }}" = full ] || [ "${{ inputs.stable }}" = true ]; then
+          if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.tier }}" = full ] || [ -n "${{ inputs.release }}" ]; then
             echo "full=true" >> "$GITHUB_OUTPUT"
             echo 'os=["windows-latest","ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           else
@@ -298,7 +300,6 @@ jobs:
           done
 
   # Nightly preview: only a scheduled run on main (or a dry run by hand, which creates nothing).
-  # A dispatch on main with stable=true tags v<base> or the next patch instead (never scheduled).
   # Needs the gate green and a commit without a preview tag; then takes the next free
   # v<base>-preview.N and hands it to release.yml as a prerelease.
   preview-plan:
@@ -307,8 +308,7 @@ jobs:
     if: >-
       always() && (
         (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
-        || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
-        || (github.event_name == 'workflow_dispatch' && inputs.stable && github.ref == 'refs/heads/main'))
+        || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -330,14 +330,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GATE: ${{ needs.gate-ok.result }}
           DRY: ${{ inputs.dry_run }}
-          STABLE: ${{ inputs.stable }}
         run: |
           git fetch -q --force --tags origin
           # a dry run on a branch looks at main, a real run at the commit the gate ran on
           if [ "$DRY" = true ]; then sha=$(git rev-parse origin/main); else sha=$GITHUB_SHA; fi
-          # stable only by hand (stable=true) after this full run's gate passed
-          if [ "$STABLE" = true ]; then kind=stable; else kind=preview; fi
-          out=$(python3 tools/preview_tag.py "$PREVIEW_BASE" "$sha" $([ "$STABLE" = true ] && echo --stable))
+          out=$(python3 tools/preview_tag.py "$PREVIEW_BASE" "$sha")
           tag=$(echo "$out" | sed -n 's/^tag=//p')
           skip=$(echo "$out" | sed -n 's/^skip=//p')
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -348,7 +345,7 @@ jobs:
           else why="would create"; create=true; fi
           echo "create=$create" >> "$GITHUB_OUTPUT"
           [ "$DRY" = true ] || why=${why#would }
-          msg="$kind $tag at ${sha:0:8}: $why (gate: $GATE)"
+          msg="preview $tag at ${sha:0:8}: $why (gate: $GATE)"
           echo "$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"
           if [ "$create" = true ] && [ "$DRY" != true ]; then
             # a tag made with the job token starts no workflow; a taken name fails here
@@ -367,4 +364,79 @@ jobs:
       tag: ${{ needs.preview-plan.outputs.tag }}
       new_release: true
       macos: true
+    secrets: inherit
+
+  # Stable release: a scheduled run on main (patch only) or a dispatch on main with release set.
+  # Blocking means a red test by name outside FLAKY and tests/{generator,unfinished,timing}.txt, or a
+  # red required job; tools/autoland.py verdict reads the logs of this run. dry_run creates nothing.
+  stable-plan:
+    name: stable plan
+    needs: gate-ok
+    if: >-
+      always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule'
+        || (github.event_name == 'workflow_dispatch' && inputs.release != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: preview-tag
+      cancel-in-progress: false
+    outputs:
+      tag: ${{ steps.p.outputs.tag }}
+      web: ${{ steps.p.outputs.web }}
+      create: ${{ steps.p.outputs.create }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: p
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.release || 'patch' }}
+          DRY: ${{ inputs.dry_run }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          git fetch -q --force --tags origin
+          sha=$GITHUB_SHA
+          out=$(python3 tools/preview_tag.py --release "$BUMP" "$sha" $([ "$EVENT" = schedule ] && echo --scheduled))
+          tag=$(echo "$out" | sed -n 's/^tag=//p'); web=$(echo "$out" | sed -n 's/^web=//p')
+          skip=$(echo "$out" | sed -n 's/^skip=//p')
+          if [ -z "$skip" ] && ! python3 tools/autoland.py verdict "$GITHUB_RUN_ID"; then skip="blocking reds in this run"; fi
+          create=false; [ -z "$skip" ] && [ "$DRY" != true ] && create=true
+          msg="stable $tag (web $web) at ${sha:0:8}: ${skip:-$([ "$DRY" = true ] && echo would create || echo create)}"
+          echo "$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          { echo "tag=$tag"; echo "web=$web"; echo "create=$create"; } >> "$GITHUB_OUTPUT"
+          if [ "$create" = true ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" > /dev/null
+          fi
+
+  stable-release:
+    name: stable release
+    needs: stable-plan
+    if: needs.stable-plan.outputs.create == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.stable-plan.outputs.tag }}
+      new_release: true
+      macos: true
+    secrets: inherit
+
+  stable-web:
+    name: stable browser release
+    needs: stable-plan
+    if: needs.stable-plan.outputs.create == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/web-erp-release.yml
+    with:
+      version: ${{ needs.stable-plan.outputs.web }}
+      publish: true
     secrets: inherit

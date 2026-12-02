@@ -63,15 +63,23 @@ class PreviewTag(unittest.TestCase):
         self.assertEqual(p.decide("1.5.0", [], [], at(16, 25))[1], "")
         self.assertEqual(p.decide("1.5.0", [], [], at(7, 35))[1], "")
 
-    def test_stable_is_base_first_then_next_patch(self):
-        self.assertEqual(p.next_stable("1.5.0", ["v1.4.1", "v1.5.0-preview.3"]), "v1.5.0")
-        self.assertEqual(p.next_stable("1.5.0", ["v1.4.1", "v1.5.0", "v1.5.1", "v1.5.0-preview.3"]), "v1.5.2")
+    def test_next_versions(self):
+        tags = ["v1.4.1", "v1.6.0", "v1.6.2", "v1.10.0-preview.3", "v1.6.3-web.1"]
+        self.assertEqual(p.next_version(tags, "patch"), "v1.6.3")
+        self.assertEqual(p.next_version(tags, "minor"), "v1.7.0")
+        self.assertEqual(p.next_version(tags, "major"), "v2.0.0")
 
-    def test_stable_respects_window_and_existing_tag(self):
-        self.assertEqual(p.decide_stable("1.5.0", [], [], at(12, 0))[1], "outside the publish window 16:25-07:35 Europe/Berlin")
-        self.assertEqual(p.decide_stable("1.5.0", ["v1.5.0"], ["v1.5.0"], NIGHT)[1], "commit already has a stable tag")
-        self.assertEqual(p.decide_stable("1.5.0", ["v1.5.0"], ["v1.5.0-preview.2"], NIGHT), ("v1.5.1", ""))
+    def test_scheduled_patch_in_window_with_new_commits(self):
+        self.assertEqual(p.decide_release(["v1.6.1"], [], 3, "patch", True, NIGHT), ("v1.6.2", "1.6.2-web.1", ""))
 
+    def test_scheduled_never_minor_or_major(self):
+        self.assertEqual(p.decide_release(["v1.6.1"], [], 3, "minor", True, NIGHT)[2], "minor and major versions are made only by hand")
+        self.assertEqual(p.decide_release(["v1.6.1"], [], 3, "minor", False, NIGHT)[:2], ("v1.7.0", "1.7.0-web.1"))
+
+    def test_release_skips(self):
+        self.assertIn("window", p.decide_release(["v1.6.1"], [], 3, "patch", True, at(12, 0))[2])
+        self.assertEqual(p.decide_release(["v1.6.1"], [], 0, "patch", True, NIGHT)[2], "no new commits on main since v1.6.1")
+        self.assertEqual(p.decide_release(["v1.6.1"], ["v1.6.1"], 0, "patch", False, NIGHT)[2], "commit already has a stable tag")
 
 if __name__ == "__main__":
     unittest.main()

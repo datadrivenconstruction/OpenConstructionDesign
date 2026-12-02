@@ -2,13 +2,20 @@ name: web-erp-release
 # Builds the browser editor, packs ddc-web-editor/1 + ddc-web-release/1 for a GitHub release,
 # signs the zip and checks it with the ERP's own installer code. The maintainer then attaches the
 # artifact to the release and commits latest-web.json to erp-link/release/ (docs/BROWSER.md).
-# Manual only: the signing key is a repository secret and never reaches pull request runs.
+# Manual, or called by ci.yml for a stable release with publish: true, which also makes the release
+# v<version> with the zip and signature and commits latest-web.json to main. The signing key is a
+# repository secret and never reaches pull request runs.
 on:
   workflow_dispatch:
     inputs:
       version: {description: 'browser release version, for example 1.2.0-web.1', required: true}
+      publish: {description: 'make the release and commit latest-web.json', type: boolean, default: false}
+  workflow_call:
+    inputs:
+      version: {type: string, required: true}
+      publish: {type: boolean, default: false}
 permissions:
-  contents: read
+  contents: write
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
@@ -91,3 +98,13 @@ jobs:
           path: dist/web-release
           retention-days: 14
           compression-level: 0
+      - name: publish
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d=dist/web-release; tag="v$WEB_VERSION"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "OpenConstructionDesign $tag"             --notes "Browser editor $tag." "$d/OpenConstructionDesign-$tag-web.zip" "$d/OpenConstructionDesign-$tag-web.zip.minisig"
+          f=erp-link/release/latest-web.json
+          old=$(gh api "repos/$GITHUB_REPOSITORY/contents/$f?ref=main" --jq .sha)
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$f" -f message="Browser feed $tag" -f branch=main             -f sha="$old" -f content="$(base64 -w0 "$d/latest-web.json")"             -f "committer[name]=DataDrivenConstruction" -f "committer[email]=DataDrivenConstruction@users.noreply.github.com" > /dev/null

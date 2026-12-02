@@ -4,6 +4,7 @@
 
   python tools/autoland.py land [--dry-run] [--branches fix/a,fix/b]
   python tools/autoland.py health [--dry-run]
+  python tools/autoland.py verdict <run>     exit 1 when the run has a blocking red
 
 A branch is ready when it has an open pull request labelled `ready` (see CONTRIBUTING.md).
 `land` merges the ready branches whose latest gate run passed their own new tests onto main in
@@ -105,6 +106,11 @@ def new_red(base, run, filters=()):
     return sorted(k for k, s in run.items() if s == "FAILED" and k not in fa and not non_blocking(k, filters))
 
 
+def blocking_reds(st, problems, filters=()):
+    """Reds that stop a release: failed tests outside FLAKY and the non-blocking lists, red required jobs."""
+    return problems + ["%s %s" % k for k, s in sorted(st.items()) if s == "FAILED" and not non_blocking(k, filters)]
+
+
 def own_tests_pass(base, run, problems):
     """A branch run is usable when it built everywhere and its tests that main lacks all pass."""
     if problems:
@@ -167,7 +173,7 @@ def api(path, *extra, method=None):
     return json.loads(out) if out.strip().startswith(("{", "[")) else out
 
 
-def run_jobs(run):
+def run_jobs(run, linux=False):
     jobs = []
     for page in (1, 2, 3):
         got = api("repos/%s/actions/runs/%s/jobs?per_page=50&page=%d" % (REPO, run, page)).get("jobs", [])
@@ -179,7 +185,7 @@ def run_jobs(run):
         if j["conclusion"] in ("skipped", None):
             continue
         # the gate is Windows; full runs also test Linux, which main's gate baseline lacks
-        if j["name"].startswith("test ") and "ubuntu" in j["name"]:
+        if j["name"].startswith("test ") and "ubuntu" in j["name"] and not linux:
             continue
         text = sh("gh", "api", "repos/%s/actions/jobs/%s/logs" % (REPO, j["id"]), check=False).stdout if JOB_RE.match(j["name"]) else ""
         out.append((j["name"], j["conclusion"], text))
@@ -406,12 +412,26 @@ def health(args):
         sh("git", "worktree", "remove", "--force", wt, check=False)
 
 
+NON_BLOCKING_LISTS = ("tests/generator.txt", "tests/unfinished.txt", "tests/timing.txt")
+
+
+def verdict(args):
+    filters = [f for p in NON_BLOCKING_LISTS for f in load_filters(p)]
+    red = blocking_reds(*run_jobs(args.run, linux=True), filters)
+    print("run %s blocking reds: %d %s" % (args.run, len(red), red[:10]))
+    if red:
+        sys.exit(1)
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["land", "health"])
+    ap.add_argument("cmd", choices=["land", "health", "verdict"])
+    ap.add_argument("run", nargs="?")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--branches", default="")
     a = ap.parse_args(argv)
+    if a.cmd == "verdict":
+        return verdict(a)
     sh("git", "fetch", "-q", "--prune", "origin")
     (land if a.cmd == "land" else health)(a)
 

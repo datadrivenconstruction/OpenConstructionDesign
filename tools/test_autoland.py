@@ -74,6 +74,16 @@ class NewRed(unittest.TestCase):
         self.assertEqual(a.new_red(BASE, st, filters), [("ddc-app", "elem::b")])
 
 
+class Release(unittest.TestCase):
+    def test_flaky_and_listed_reds_do_not_block(self):
+        st, pr = run(["test elem::lifecycle::lifecycle_fast ... FAILED", "test ai::eval::tests_h01::c ... FAILED"])
+        self.assertEqual(a.blocking_reds(st, pr, [("ddc-app", "ai::eval::tests_h01::")]), [])
+
+    def test_any_other_red_blocks(self):
+        st, pr = run(["test elem::old_red ... FAILED"], extra=[("supply chain (required)", "failure", "")])
+        self.assertEqual(a.blocking_reds(st, pr), ["red job: supply chain (required)", "ddc-app elem::old_red"])
+
+
 class Readiness(unittest.TestCase):
     def test_own_new_tests_pass(self):
         ok, why = a.own_tests_pass(BASE, *run(["test elem::a ... ok", "test elem::new ... ok"]))
