@@ -19,7 +19,7 @@
     {"name": "view", "about": "select similar, isolate, colour by a property, reset the view",
      "tools": ["select_similar", "isolate_elements", "color_by", "reset_view"]},
     {"name": "data", "about": "schedules, spatial and relation queries, clashes, check checkpoints, saved measures, norms, requirements, rules, issues",
-     "tools": ["clash", "norms_programme", "plan_semantics", "list_params", "schedule", "export_schedule", "create_schedule", "query_spatial",
+     "tools": ["clash", "check_layout", "norms_programme", "plan_semantics", "list_params", "schedule", "export_schedule", "create_schedule", "query_spatial",
                "query_relations", "query_topology", "measure_list", "measure_eval", "measure_save", "find_missing", "norms_lookup", "norms_check",
                "check_requirements", "requirements_report", "load_requirements", "apply_fix",
                "define_rule", "create_issue", "list_issues", "mark_checkpoint"]},

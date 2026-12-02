@@ -249,6 +249,7 @@
  "ai.tool.add_param": "Готовлю параметр",
  "ai.tool.apply_fix": "Готовлю исправление",
  "ai.tool.clash": "Ищу пересечения",
+ "ai.tool.check_layout": "Проверяю двери и проходы",
  "ai.tool.create_elements": "Готовлю новые элементы",
  "ai.tool.create_type": "Готовлю новый тип",
  "ai.tool.define_rule": "Составляю правило",
