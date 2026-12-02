@@ -29,6 +29,8 @@ mod shade;
 #[cfg(feature = "gpu")]
 mod soft_device;
 #[cfg(feature = "gpu")]
+mod soft_device;
+#[cfg(feature = "gpu")]
 pub mod synth;
 pub mod texture;
 #[cfg(feature = "gpu")]
