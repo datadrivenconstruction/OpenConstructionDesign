@@ -386,7 +386,7 @@ impl Viewport {
         }
         // a captured picture of the model is the canvas alone: no cube, no view toolbar
         let bare = crate::ai::render_off::capturing();
-        let cube = !bare && self.view_cube(ui, rect, scene, aspect);
+        let cube = !bare && self.orient_cube(ui, rect, scene, aspect);
         if cube {
             clicked = None;
         }
@@ -546,7 +546,7 @@ impl Viewport {
     }
 
     /// View cube: faces, edges, corners, dragging, home button, projection (`view3d::cube`).
-    fn view_cube(
+    fn orient_cube(
         &mut self,
         ui: &mut egui::Ui,
         rect: egui::Rect,

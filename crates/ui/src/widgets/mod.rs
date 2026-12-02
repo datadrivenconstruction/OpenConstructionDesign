@@ -78,7 +78,7 @@ fn icon_button_info(ui: &Ui, resp: &egui::Response, title: &str) {
     }
 }
 
-/// Icon colour of a button in `ui` (ICONS_V4.md roles): accent when on, ink otherwise. A
+/// Icon colour of a button in `ui`: accent when on, ink otherwise. A
 /// disabled Ui does not fade its painter, so the ink is the disabled tint, applied once.
 pub fn icon_ink(ui: &Ui, th: &Theme, on: bool) -> Color32 {
     use crate::icons::{tint, Tint};

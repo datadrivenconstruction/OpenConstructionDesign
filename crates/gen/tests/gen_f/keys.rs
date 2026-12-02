@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Stable element keys (card E1): the same brief gives the same keys, and a change in one
+//! Stable element keys: the same brief gives the same keys, and a change in one
 //! place leaves the keys elsewhere alone.
 
 use ddc_gen::project::{build_project, merge_patch, parse_spec, project_keys, ProjectKeys};
@@ -96,7 +96,7 @@ fn one_more_floor_keeps_every_key_of_the_floors_below() {
     }
 }
 
-/// The gate case of card E1: one unit mix changed on one floor keeps 95 % of all keys.
+/// The gate case: one unit mix changed on one floor keeps 95 % of all keys.
 #[test]
 fn one_floor_changed_keeps_95_percent_of_all_keys() {
     let rooms = json!([

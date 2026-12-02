@@ -711,7 +711,7 @@ fn delete_once(l: &mut Life, f: &Family, label: &str, sels: Vec<Sel>, gone: &[(&
     if composed(f) && f.table != "room_sep" && after.scene == before.scene {
         return Err(format!("{label}: the 3D fingerprint did not change: the body stays in 3D"));
     }
-    // annotations and rooms are not part of the plan signature (matrix gap E8); their row is checked above
+    // annotations and rooms are not part of the plan signature; their row is checked above
     if !matches!(f.table, "anno" | "room" | "room_sep" | "analytical_adj") && after.scene == before.scene && after.plan == before.plan {
         return Err(format!("{label}: neither the 3D fingerprint nor the plan changed"));
     }

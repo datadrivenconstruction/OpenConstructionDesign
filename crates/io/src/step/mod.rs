@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! STEP AP203/AP214 reader (docs/design/IO_FORMATS.md): own Part 21 parser; B-rep faces
+//! STEP AP203/AP214 reader: own Part 21 parser; B-rep faces
 //! tessellated in parameter space, faceted B-reps and shell models; assemblies through
 //! representation relationships with item transforms and mapped items; length units;
 //! surface colours. Returns a [`MeshSet`]: one part per placed solid, metres, Z up.
-//! The exact path (docs/IO4.md): [`read_exact`] into `crate::exact` bodies, [`write`] back out.
+//! The exact path: [`read_exact`] into `crate::exact` bodies, [`write`] back out.
 
 mod curve;
 mod exact_read;

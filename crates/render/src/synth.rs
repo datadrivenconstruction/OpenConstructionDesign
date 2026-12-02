@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Synthetic model for benchmarks: towers with repeated bodies (instances), a small share of
 //! unique meshes, glass and occluder shells. The scene is deterministic: numbers from different
-//! runs are comparable. Goals and measurement order — `docs/design/PERF_3D.md`.
+//! runs are comparable.
 
 use crate::camera::OrbitCamera;
 use crate::chunks::{box_mesh, Inst, Instanced};

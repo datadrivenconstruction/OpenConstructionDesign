@@ -20,7 +20,7 @@ use crate::values::{
 };
 use crate::Measure;
 
-/// Tolerance of constraints: 1 mm, the node rule of AI_GEOMETRY_PLAN.md 3.4.
+/// Tolerance of constraints: 1 mm, the node rule.
 const TOL: f64 = 0.001;
 const ANG_TOL: f64 = 1e-4;
 

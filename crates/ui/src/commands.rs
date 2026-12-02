@@ -15,7 +15,7 @@ pub fn command_icons() -> &'static BTreeMap<String, String> {
     M.get_or_init(|| serde_json::from_str(COMMAND_ICONS_JSON).expect("data/command_icons.json"))
 }
 use crate::fragments::COMMAND_FRAGMENTS;
-/// Mnemonic sequence timeout, seconds (SHELL_AND_COMMANDS §4).
+/// Mnemonic sequence timeout, seconds.
 pub const MNEMONIC_TIMEOUT: f64 = 1.5;
 
 /// Fixed order of the built-in ribbon tabs.
@@ -39,7 +39,7 @@ pub fn modify_rank(c: &Command) -> usize {
 pub struct Command {
     pub id: String,
     /// Icon file name in docs/design/icons_v4, embedded and unique per tool (tests in `icons`);
-    /// `""` = a panel or palette command with no glyph (docs/design/ICONS_V4.md).
+    /// `""` = a panel or palette command with no glyph.
     pub icon: String,
     #[serde(default)]
     pub mnemonic: Option<String>,
@@ -644,7 +644,7 @@ mod tests {
         assert_eq!(two.get("y").unwrap().tab.as_deref(), Some("arch"));
     }
 
-    /// TOOLS_UI §6: every tab carries its listed panels.
+    /// Every tab carries its listed panels.
     #[test]
     fn ribbon_tabs_full() {
         let r = Registry::builtin();

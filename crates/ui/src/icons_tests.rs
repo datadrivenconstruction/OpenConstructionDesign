@@ -1,4 +1,4 @@
-//! Tests of the generated icon set (ICONS_V4.md); `tools/icons/check.py` runs the same bars
+//! Tests of the generated icon set; `tools/icons/check.py` runs the same bars
 //! before a regeneration is committed.
 use super::*;
 

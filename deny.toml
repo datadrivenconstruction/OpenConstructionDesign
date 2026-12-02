@@ -1,10 +1,10 @@
-# Supply-chain gate: `cargo deny check`. Policy source: legal/LICENSE_POLICY.md.
+# Supply-chain gate: `cargo deny check`.
 
 [graph]
 all-features = true
 
 [licenses]
-# Allowed column of legal/LICENSE_POLICY.md; review-only (MPL-2.0, LGPL, CC-BY-4.0) needs an
+# Allowed licences; review-only (MPL-2.0, LGPL, CC-BY-4.0) needs an
 # explicit exception after review, forbidden licences are never added here.
 allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "BSL-1.0", "CC0-1.0", "MIT-0"]
 confidence-threshold = 0.9

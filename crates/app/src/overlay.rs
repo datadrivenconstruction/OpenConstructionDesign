@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Unified canvas language (plan and 3D, both themes): overlay palette from tokens and primitives
 //! with a constant size in screen pixels: handles, snap glyphs, dimension labels and lines,
-//! selection box, tool ghost, material hatches, axis marks, AI preview. Values and meaning:
-//! docs/design/VISUAL_LANGUAGE.md. No per-frame allocations except the outlines that
+//! selection box, tool ghost, material hatches, axis marks, AI preview.
+//! No per-frame allocations except the outlines that
 //! `Painter` itself takes.
 
 use std::sync::OnceLock;
@@ -50,7 +50,7 @@ const HATCH_MIN_PX: f32 = 3.0;
 /// Sparsest dot step, used when the outline does not fit the budget.
 const DOTS_STEP_MAX: f32 = 96.0;
 
-/// Kind of change in the AI preview (`docs/design/AI_ASSISTANT.md`).
+/// Kind of change in the AI preview.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AiKind {
     Created,

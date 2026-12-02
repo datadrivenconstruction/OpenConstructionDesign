@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Phrases of `contract` that tests fix word for word, and those tests.
-//! The idea follows pascalorg/editor `packages/core/src/agent-tools/refusal.ts`
-//! (MIT License, Copyright (c) Pascal): a refusal is information for the model, not a crash.
 
 pub(crate) fn rename(bad: &str, good: &str) -> String {
     format!("rename field {bad} to {good}")

@@ -1,6 +1,6 @@
 //! City benchmark: a generated city, camera paths through it (orbit, flyover, street with fast
 //! turns, dive from the whole city to one building), frame time to completion on the GPU and the
-//! memory of the city layer. Budgets: `docs/CITY1.md`; `examples/city_bench.rs` checks them.
+//! memory of the city layer. `examples/city_bench.rs` checks the budgets.
 
 use super::gen::{city_projects, totals, CitySpec};
 use super::project::offset;

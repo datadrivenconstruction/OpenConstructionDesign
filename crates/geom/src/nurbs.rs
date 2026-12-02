@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Own NURBS curves and surfaces (AI_NATIVE.md section 9.2).
+//! Own NURBS curves and surfaces.
 //!
 //! Curves: de Boor evaluation, rational derivatives of any order, knot insertion (Boehm),
 //! exact degree elevation, global interpolation, exact circular arcs. Surfaces: tensor

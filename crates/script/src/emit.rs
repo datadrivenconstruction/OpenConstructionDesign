@@ -14,7 +14,7 @@ use serde_json::{Map, Value as J};
 use crate::values::{FormV, Shape, V3};
 use crate::{LimitKind, Measure, ParamOut, PartOut};
 
-/// Smallest part a realistic model holds (AI_GEOMETRY_PLAN.md 3.4), metres.
+/// Smallest part a realistic model holds, metres.
 pub(crate) const MIN_PART: f64 = 0.005;
 const LOG_LINES: usize = 200;
 const LOG_CHARS: usize = 500;

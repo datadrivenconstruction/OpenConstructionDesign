@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Audit item 1 (P0): no surface shows a command id or a catalog key in place of a label.
+//! No surface shows a command id or a catalog key in place of a label.
 //!
 //! Two checks, both languages, explicit catalogs (the global language is never touched):
 //! - every command a surface can show (the palette lists them all; the ribbon adds group and tab
@@ -9,7 +9,7 @@
 //!   on the contextual tab, the File menu, the canvas context menu (empty and with a wall
 //!   selected) and Ctrl+K with an empty query and with queries.
 //!
-//! Also the ribbon naming rules of audit item 39: one command has one button on the whole
+//! Also the ribbon naming rules: one command has one button on the whole
 //! ribbon, and a short ribbon label only leaves words out of the full name.
 
 use crate::layout_contract::{app_in, driven_ctx, pass_on, Probe};

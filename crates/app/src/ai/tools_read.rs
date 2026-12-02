@@ -1954,8 +1954,7 @@ mod sheet_tests {
         line.match_indices(w).any(|(i, _)| edge(line[..i].chars().next_back()) && edge(line[i + w.len()..].chars().next()))
     }
 
-    /// The prompt's sheet spares a `describe_category` call per category (a third of the calls
-    /// of a live run went on learning the API): it names every create field the tool would.
+    /// The prompt's sheet spares a `describe_category` call per category: it names every create field the tool would.
     #[test]
     fn the_prompt_sheet_names_every_create_field_of_its_categories() {
         let at = SYSTEM.find("## Fields of frequent categories").expect("no field sheet in the system prompt");

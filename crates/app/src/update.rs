@@ -1462,7 +1462,7 @@ mod tests {
         }
     }
 
-    /// Light/dark at 1x and 2x into C:/tmp/update_shots (run with --ignored).
+    /// Light/dark at 1x and 2x into `update_shots` of the temp folder (run with --ignored).
     #[cfg(feature = "gui")]
     #[test]
     #[ignore]
@@ -1470,8 +1470,8 @@ mod tests {
         let (pick, desc) = crate::gfx::choose(&crate::gfx::candidates(None, false), &mut |_| {})
             .expect("graphics adapter");
         let rs = crate::shot::render_state(pick).unwrap();
-        let dir = std::path::Path::new("C:/tmp/update_shots");
-        std::fs::create_dir_all(dir).unwrap();
+        let dir = std::env::temp_dir().join("update_shots");
+        std::fs::create_dir_all(&dir).unwrap();
         let rel = Release {
             version: "9.0.0".into(),
             date: "2026-11-20".into(),

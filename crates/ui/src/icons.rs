@@ -1,5 +1,5 @@
 //! Icons: the generated set `docs/design/icons_v4/<direction>/<master>/<name>.svg`
-//! (`tools/icons/gen.py`, ICONS_V4.md). Each size draws the optical master that matches its
+//! (`tools/icons/gen.py`). Each size draws the optical master that matches its
 //! physical pixels (16 / 20 / 24, 1:1), rasterized to a white alpha mask, cached as an egui
 //! texture and tinted at draw time (`currentColor` = the caller's ink).
 //! The ribbon set `assets/icons3/<master>/<name>.svg` (`tools/icons/ribbon.py`) carries its own
@@ -9,7 +9,7 @@ use resvg::{tiny_skia, usvg};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-/// Drawing direction (ICONS_V4.md): A outline, B duotone, C filled.
+/// Drawing direction: A outline, B duotone, C filled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Direction {
@@ -382,7 +382,7 @@ fn render_svg(svg: &str, px: u32) -> Result<ColorImage, IconError> {
     ))
 }
 
-/// Icon ink by state (ICONS_V4.md colour roles), from theme tokens so the dark theme follows.
+/// Icon ink by state, from theme tokens so the dark theme follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tint {
     /// At rest and on hover (the hover shows in the tile background).

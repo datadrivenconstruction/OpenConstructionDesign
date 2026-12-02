@@ -3,7 +3,7 @@
 //! Saving to IFC: `file.save_ifc`, `file.save_ifc_as`, `data.export_ifc`. A named save on its own
 //! job slot, separate from Ctrl+S, which only ever writes `.ddc`. Default target is a copy,
 //! `<stem>-edited.ifc`; the imported file is replaced only after an explicit per-project choice.
-//! Contract: docs/design/OPEN_SAVE.md, section 6. Stages: `job`. Result: `report`. Status: `pill`.
+//! Stages: `job`. Result: `report`. Status: `pill`.
 //!
 //! Seams with the IFC commit and the exporter:
 //! - `source_of` reads `Model::sources()`: IFC appears there once the IFC commit writes `src_file`.

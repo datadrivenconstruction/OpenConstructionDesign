@@ -263,7 +263,7 @@ fn relaunch_safe(log: &mut StartupLog) -> Result<(), String> {
     std::process::exit(st.code().unwrap_or(1));
 }
 
-/// Benchmark on a synthetic model: order and targets are in `docs/design/PERF_3D.md`.
+/// Benchmark on a synthetic model.
 fn synthetic(elements: usize, a: &Args) -> Result<(), String> {
     let spec = ddc_render::synth::SynthSpec {
         elements,

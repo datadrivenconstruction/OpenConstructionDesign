@@ -3,7 +3,7 @@
 //! City layer: a federation of many projects drawn through the chunk renderer. Per update it picks
 //! a cut through each project's proxy tree by screen-space error (frustum and hi-Z: hidden nodes
 //! are never refined), streams full unit content within one memory budget and composes a `Scene`
-//! only when the cut changes. Contract and budgets: `docs/CITY1.md`.
+//! only when the cut changes.
 
 #[cfg(feature = "gpu")]
 pub mod bench;

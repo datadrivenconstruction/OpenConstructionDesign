@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Opening presets of `create_room` and the tests that fix its behaviour.
-//! The idea of a single room operation with preset openings follows pascalorg/editor (MIT);
-//! no code of it is ported.
 
 /// Preset: name, width, height, sill (metres).
 pub type Preset = (&'static str, f64, f64, f64);

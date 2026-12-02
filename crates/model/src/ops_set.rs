@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! `Set` on existing rows (docs/design/AI_NATIVE.md, "Set fields").
+//! `Set` on existing rows.
 //!
 //! Walls, columns, beams, slabs, openings and rooms are lowered to `bulk::Edit` and project
 //! parameters to `Edit::ParamValue`, the functions the XLSX import runs, so an envelope and the import give

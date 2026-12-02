@@ -56,7 +56,7 @@ pub struct Prefs {
     /// Commands-and-keys panel: open, and floating instead of docked.
     pub help_open: bool,
     pub help_float: bool,
-    /// Autosave (TOOLS_UI §9): on/off, interval 1–60 min, after N changes (0 = time only),
+    /// Autosave: on/off, interval 1–60 min, after N changes (0 = time only),
     /// how many snapshots to keep, folder (empty = `data_dir()/autosave`),
     /// save reminder after N min (0 = off).
     pub autosave: bool,

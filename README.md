@@ -86,7 +86,7 @@ OpenConstructionDesign is a CAD-BIM editor written in Rust, with its own geometr
 readers. You describe a building in the built-in chat, over MCP or as a JSON brief; the editor
 produces real walls, rooms, doors, stairs and building services as a highlighted preview, and
 nothing changes in your model until you press **Apply**. Bring a cloud model with your own key,
-or run a local model through Ollama. The model and its full change history live in one SQLite
+or run a local model on your own computer. The model and its full change history live in one SQLite
 file on your machine, and IFC goes in and out.
 
 > [!NOTE]
@@ -177,7 +177,7 @@ quantities and its level.
 ## Quickstart
 
 1. Start `ddc-app.exe`.
-2. Open **Ask AI** in the ribbon and pick a model: Ollama on your own computer (no key), or paste
+2. Open **Ask AI** in the ribbon and pick a model: a local one on your own computer (no key), or paste
    a key for a cloud provider. The key stays in the Windows credential store.
 3. Describe a change in plain words, for example
    *"Add a 2-storey extension on the east side, 12 × 8 m, joined to the corridor on both levels."*
@@ -332,19 +332,19 @@ Plan and 3D in one window. Whatever the AI proposes, you can open, edit and fini
 
 ## AI and MCP
 
-The editor runs no AI service of its own and is not tied to a vendor. It speaks OpenAI-style chat
-completions and Anthropic-style messages, plus MCP for external clients. You pay your provider
+The editor runs no AI service of its own and is not tied to a vendor. It speaks the two common
+protocols, chat completions and messages, plus MCP for external clients. You pay your provider
 directly, or nothing with a local model.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/ui2-ai.webp" alt="AI assistant settings: connection set to an Ollama model on this computer, design depth D1 to D5 per discipline" width="100%"></td>
+<td width="50%"><img src="docs/images/ui2-ai.webp" alt="AI assistant settings: connection set to a local model on this computer, design depth D1 to D5 per discipline" width="100%"></td>
 <td width="50%" valign="top">
 
 | Connection | What you set |
 |---|---|
-| **Local** | Ollama on `localhost:11434` is found automatically. No key; data stays on the machine. |
-| **Cloud** | An address and a key (Anthropic, OpenAI, Google Gemini, Mistral, DeepSeek and others). The key is kept in the OS secure store, never in the project file. |
+| **Local** | A model server on `localhost:11434` is found automatically. No key; data stays on the machine. |
+| **Cloud** | An address and a key of any provider that speaks chat completions or messages. The key is kept in the OS secure store, never in the project file. |
 | **Model gateway** | One key for many models: the address of a chat-completions compatible gateway is filled in; the model list brings prices and context sizes, and the money left is shown next to the session cost. A spent key limit and an empty account are told apart. |
 | **Custom** | Protocol, address and headers for your own server. An allow-list says which hosts the editor may call. |
 | **MCP** | Off by default, local only, same Apply rule. |
@@ -383,14 +383,10 @@ HTTP clients (for example `.cursor/mcp.json`):
     "headers": { "Authorization": "Bearer <token>" } } } }
 ```
 
-Command-line clients:
+Command-line clients: add a server named `ddc-editor` with the HTTP transport, the address
+`http://127.0.0.1:47621/mcp` and the header `Authorization: Bearer <token>`.
 
-```sh
-claude mcp add --transport http ddc-editor http://127.0.0.1:47621/mcp \
-  --header "Authorization: Bearer <token>"
-```
-
-Clients that need a stdio bridge (for example `claude_desktop_config.json`):
+Clients that need a stdio bridge:
 
 ```json
 { "mcpServers": { "ddc-editor": {
