@@ -103,3 +103,7 @@ mod paged_checks_tests;
 #[cfg(test)]
 #[path = "geo_receipt_tests.rs"]
 mod geo_receipt_tests;
+
+#[cfg(test)]
+#[path = "refusal_contract_tests.rs"]
+mod refusal_contract_tests;
