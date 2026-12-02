@@ -16,6 +16,8 @@
  "ai.fix.clash": "Resolve the clash",
  "ai.fix.delete": "Remove the extra elements",
  "ai.fix.edit": "Correct the values",
+ "ai.settings.preset.claude": "Claude (Anthropic)",
+ "ai.settings.preset.claude_sub": "Claude models with your Anthropic API key. The address, models and prices are filled in: Sonnet by default, Haiku for speed, Opus for the hardest work.",
  "ai.settings.preset.gateway": "Model gateway",
  "ai.settings.preset.gateway_sub": "One key for many models over the common chat interface. The address is filled in; list the models and pick one, its prices come with it.",
  "ai.unit.count": "pcs",

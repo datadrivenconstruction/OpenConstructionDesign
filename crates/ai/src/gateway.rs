@@ -71,21 +71,24 @@ pub fn parse_model_infos(doc: &J) -> Vec<ModelInfo> {
         .filter_map(|m| {
             let id = m.get("id").or_else(|| m.get("name")).and_then(J::as_str)?;
             let price = |k: &str| per_mtok(m.get("pricing").and_then(|p| p.get(k)));
+            let known = crate::direct::prices(id);
             Some(ModelInfo {
                 id: id.to_string(),
                 context_tokens: m
                     .get("context_length")
+                    .or_else(|| m.get("max_input_tokens"))
                     .and_then(J::as_u64)
                     .and_then(|n| u32::try_from(n).ok())
                     .filter(|&n| n > 0),
                 max_output_tokens: m
                     .get("top_provider")
                     .and_then(|t| t.get("max_completion_tokens"))
+                    .or_else(|| m.get("max_tokens"))
                     .and_then(J::as_u64)
                     .and_then(|n| u32::try_from(n).ok())
                     .filter(|&n| n > 0),
-                price_in_per_mtok: price("prompt"),
-                price_out_per_mtok: price("completion"),
+                price_in_per_mtok: price("prompt").or(known.map(|k| k.0)),
+                price_out_per_mtok: price("completion").or(known.map(|k| k.1)),
             })
         })
         .collect();
@@ -184,6 +187,14 @@ mod tests {
             (None, None)
         );
         assert_eq!(m[3], ModelInfo::named("d/plain"));
+    }
+
+    #[test]
+    fn a_direct_model_list_gives_sizes_and_known_prices() {
+        let doc = json!({"data": [{"type": "model", "id": "claude-haiku-5-5", "max_input_tokens": 1000000, "max_tokens": 128000}]});
+        let m = parse_model_infos(&doc);
+        assert_eq!((m[0].context_tokens, m[0].max_output_tokens), (Some(1_000_000), Some(128_000)));
+        assert_eq!((m[0].price_in_per_mtok, m[0].price_out_per_mtok), (Some(0.1), Some(0.5)));
     }
 
     #[test]

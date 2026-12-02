@@ -16,6 +16,8 @@
  "ai.fix.clash": "Разрешить коллизию",
  "ai.fix.delete": "Убрать лишние элементы",
  "ai.fix.edit": "Исправить значения",
+ "ai.settings.preset.claude": "Claude (Anthropic)",
+ "ai.settings.preset.claude_sub": "Модели Claude с вашим ключом Anthropic API. Адрес, модели и цены уже заполнены: по умолчанию Sonnet, Haiku для скорости, Opus для самых сложных задач.",
  "ai.settings.preset.gateway": "Шлюз моделей",
  "ai.settings.preset.gateway_sub": "Один ключ для многих моделей через общий интерфейс чата. Адрес уже заполнен; загрузите список моделей и выберите одну, цены придут вместе с ней.",
  "ai.unit.count": "шт",
