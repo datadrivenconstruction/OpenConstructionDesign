@@ -10,7 +10,10 @@ const NAME = "design editor (browser)";
 const VERSION = "__VERSION__"; // build_bundle.sh writes the workspace version here
 const DRAFT_FILE = "draft.ddcrev";
 const AUTOSAVE_MS = 1500; // idle time after the last edit
-const RETRY_MS = 10000;
+// read when used: the tests shorten them
+const retryMs = () => globalThis.__DDC_RETRY_MS ?? 10000;
+const replyMs = () => globalThis.__DDC_REPLY_MS ?? 120000; // a save or a file that gets no answer
+const longestMs = () => globalThis.__DDC_LONGEST_MS ?? 10000; // steady editing is saved at least this often
 const MAX_PACKAGE = 64 * 1024 * 1024;
 const NARROW_PX = 900;
 // the editor's AI panel speaks this wire to its provider; the ERP answers it with brief_from_text
@@ -18,6 +21,8 @@ const AI_WIRE = "ddc-web-bridge/1";
 // save errors that another try does not cure
 const CALL_PREFIX = "erp-brief-";
 const FINAL = new Set(["no_permission", "too_large", "rejected", "integrity", "version"]);
+
+const NOTE_CSS = "position:absolute;inset:auto 16px 16px 16px;padding:12px;background:#fff;color:#222;border:1px solid #c33;font:14px sans-serif";
 
 let wasmReady = null;
 let seq = 0;
@@ -111,6 +116,9 @@ export async function mount(element, host) {
     gone: false,
     loading: 0, // generation of the model load in progress; edits during a load are not the person's
     dirty: false,
+    dirtyAt: 0,
+    broken: false, // the model was not loaded: nothing may be saved over the stored one
+    opens: 0, // every `open`; a slower earlier one gives way
     quiet: -1, // revision the editor itself made (keys minted by a package): not an edit
     draftId: null,
     saving: false,
@@ -119,14 +127,33 @@ export async function mount(element, host) {
     waiting: new Map(), // request_id -> resolve
   };
 
-  const ask = (msg, transfer) =>
+  const ask = (msg, transfer, limit = 0) =>
     new Promise((resolve) => {
       const request_id = `r${++st.req}`;
-      st.waiting.set(request_id, resolve);
+      const late = limit && setTimeout(() => {
+        if (st.waiting.delete(request_id)) resolve({ ok: false, error: { code: "network", message: "the ERP did not answer" } });
+      }, limit);
+      st.waiting.set(request_id, (r) => {
+        clearTimeout(late);
+        resolve(r);
+      });
       post({ ...msg, request_id }, transfer);
     });
 
-  const editable = () => !!st.open && !st.refused && st.open.mode === "edit" && !!st.open.permissions?.can_edit && !smallDevice();
+  /** One line over the canvas; empty text takes it away. */
+  function tell(text) {
+    st.alert?.remove();
+    st.alert = null;
+    if (!text) return;
+    const note = document.createElement("div");
+    note.setAttribute("role", "alert");
+    note.style.cssText = NOTE_CSS;
+    note.textContent = text;
+    element.appendChild(note);
+    st.alert = note;
+  }
+
+  const editable = () => !!st.open && !st.refused && !st.broken && st.open.mode === "edit" && !!st.open.permissions?.can_edit && !smallDevice();
 
   // locale catalogs and script fonts come from this bundle when the language needs them; each is
   // checked against the bundle's manifest. A file that does not arrive leaves English / Latin faces.
@@ -151,6 +178,7 @@ export async function mount(element, host) {
   function setDirty(on) {
     if (st.dirty === on) return;
     st.dirty = on;
+    st.dirtyAt = on ? Date.now() : 0;
     post({ type: "dirty", dirty: on });
   }
 
@@ -165,31 +193,40 @@ export async function mount(element, host) {
     st.saving = true;
     try {
       const o = st.open;
+      const id = st.draftId;
       const rev = ed.revision();
       let pkg;
       try {
-        pkg = ed.save_package(o.project.id, o.project.name || "draft", st.draftId, o.brief?.depth_level ?? undefined);
+        pkg = ed.save_package(o.project.id, o.project.name || "draft", id, o.brief?.depth_level ?? undefined);
       } catch (e) {
         console.error("ddc editor: the draft package was not built", e);
+        tell(`Not saved: ${String(e?.message ?? e).slice(0, 300)}`);
         return;
       }
       st.quiet = ed.revision();
       if (pkg.length > MAX_PACKAGE) {
         console.error(`ddc editor: draft of ${pkg.length} bytes is over the 64 MiB limit`);
+        tell("Not saved: the draft is over 64 MiB.");
         return;
       }
       const package_sha256 = await sha256Hex(pkg);
-      const r = await ask({ type: "save", package: pkg, package_bytes: pkg.length, package_sha256 }, [pkg.buffer]);
+      const r = await ask({ type: "save", package: pkg, package_bytes: pkg.length, package_sha256 }, [pkg.buffer], replyMs());
       if (st.gone) return;
       if (r.ok) {
-        if (r.draft?.revision_id) st.draftId = r.draft.revision_id;
+        tell("");
+        // the project may have been opened on a new revision meanwhile: its draft keeps its own id
+        if (r.draft?.revision_id && st.draftId === id) st.draftId = r.draft.revision_id;
         // an edit while the save was out keeps it dirty and saves again
         if (ed.revision() === rev || ed.revision() === st.quiet) setDirty(false);
-        else schedule(AUTOSAVE_MS);
+        else {
+          st.dirtyAt = Date.now();
+          schedule(AUTOSAVE_MS);
+        }
       } else if (!FINAL.has(r.error?.code)) {
-        schedule(RETRY_MS);
+        schedule(retryMs());
       } else {
         console.error("ddc editor: the ERP refused the draft", r.error);
+        tell(`Not saved: ${String(r.error?.message || r.error?.code).slice(0, 300)}`);
       }
     } finally {
       st.saving = false;
@@ -197,7 +234,7 @@ export async function mount(element, host) {
   }
 
   async function readFile(path) {
-    const r = await ask({ type: "read_file", path });
+    const r = await ask({ type: "read_file", path }, undefined, replyMs());
     if (!r.ok) throw new Error(`${path}: ${r.error?.message || r.error?.code || "not read"}`);
     return bytesOf(r.bytes);
   }
@@ -207,9 +244,47 @@ export async function mount(element, host) {
     if (view !== ed.view_only()) ed.set_view_only(view); // switching clears the selection
   }
 
-  async function onOpen(m) {
+  /** Open again while edits wait to be saved: the model stays. After a revision made from this very
+   * draft they become the next draft on it; on another person's revision they keep their old parent,
+   * so the ERP refuses the revision instead of one side overwriting the other. */
+  async function keepEdits(m) {
+    const gen = ++st.opens;
+    const tip = m.revision;
+    if (tip && tip.revision_id === st.draftId) {
+      clearTimeout(st.timer);
+      try {
+        const rows = tip.files?.find((f) => f.role === "elements");
+        const source = tip.files?.find((f) => f.role === "source");
+        const file = rows || source;
+        if (!file) throw new Error("the revision has no rows and no model");
+        const bytes = await readFile(file.path);
+        if (st.gone || gen !== st.opens) return;
+        if (rows) ed.set_parent_rows(tip.revision_id, bytes);
+        else ed.set_parent_model(tip.revision_id, bytes);
+      } catch (e) {
+        if (st.gone || gen !== st.opens) return;
+        console.error("ddc editor: the new revision was not read", e);
+        st.broken = true;
+        st.open = m;
+        tell("Not saved: the new revision could not be read. The latest edits are only on this screen.");
+        return applyMode();
+      }
+      st.draftId = newId();
+    }
     st.open = m;
-    const gen = ++st.loading;
+    ed.set_locale(m.locale || "en");
+    ed.set_theme(m.theme === "dark" ? "dark" : "light");
+    applyMode();
+    schedule(AUTOSAVE_MS);
+  }
+
+  async function onOpen(m) {
+    if (st.open?.project.id === m.project.id && st.dirty && !st.broken && !st.loading) return keepEdits(m);
+    st.opens++;
+    st.open = m;
+    st.broken = false;
+    tell("");
+    const gen = (st.loading = st.opens);
     clearTimeout(st.timer);
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
@@ -253,6 +328,10 @@ export async function mount(element, host) {
       }
     } catch (e) {
       console.error("ddc editor: the model was not loaded", e);
+      if (gen === st.loading && !st.gone) {
+        st.broken = true;
+        tell("The model was not loaded, so editing is off and the stored draft is untouched. Reload the page.");
+      }
     } finally {
       if (gen === st.loading && !st.gone) {
         st.quiet = ed.revision();
@@ -266,7 +345,7 @@ export async function mount(element, host) {
   ed.on_change((rev) => {
     if (st.loading || rev === st.quiet || !editable()) return;
     setDirty(true);
-    schedule(AUTOSAVE_MS);
+    schedule(Math.max(0, Math.min(AUTOSAVE_MS, st.dirtyAt + longestMs() - Date.now())));
   });
   ed.on_select((json) => post({ type: "select", elements: JSON.parse(json).slice(0, 5000) }));
   // the AI panel's provider: the ERP runs brief_from_text and asks the person; no AI service is called here
@@ -300,7 +379,7 @@ export async function mount(element, host) {
     ed.set_view_only(true);
     const note = document.createElement("div");
     note.setAttribute("role", "alert");
-    note.style.cssText = "position:absolute;inset:auto 16px 16px 16px;padding:12px;background:#fff;color:#222;border:1px solid #c33;font:14px sans-serif";
+    note.style.cssText = NOTE_CSS;
     note.textContent = `This browser editor speaks bridge ${BRIDGE}, the ERP ${(supported || []).join(", ") || "none"}: open the project in the desktop editor.`;
     element.appendChild(note);
     st.note = note;
@@ -346,6 +425,7 @@ export async function mount(element, host) {
       ed.free();
       canvas.remove();
       st.note?.remove();
+      tell("");
     },
   };
 }

@@ -27,7 +27,7 @@ class WebEntry(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         out = subprocess.run(["node", str(WEB / "entry_harness.mjs"), str(WEB / "entry.js")],
-                             capture_output=True, text=True, timeout=60, check=True).stdout
+                             capture_output=True, text=True, timeout=120, check=True).stdout
         cls.runs = {r["name"]: r for r in json.loads(out)}
 
     def types(self, name):
@@ -110,6 +110,37 @@ class WebEntry(unittest.TestCase):
             self.assertTrue(all(c["removed"] for c in r["el"]), name)
             self.assertEqual(r["listeners"], 0, name)
             self.assertEqual([c[0] for c in r["calls"][-2:]], ["destroy", "free"], name)
+
+    def test_a_failed_load_never_saves_over_the_draft(self):
+        self.assertNotIn("save", self.types("load_failed"))
+        self.assertNotIn("dirty", self.types("load_failed"))
+        self.assertNotIn([False], self.calls("load_failed", "set_view_only"), "stays view-only")
+        self.assertEqual(self.runs["load_failed"]["notes"], 1, "the person is told")
+
+    def test_open_again_keeps_unsaved_edits(self):
+        self.assertEqual(self.runs["reopen_dirty"]["reloaded"], 0)
+        self.assertIn("save", self.types("reopen_dirty"))
+
+    def test_edits_after_an_own_revision_build_on_it_with_a_new_draft_id(self):
+        draft = "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13"
+        self.assertEqual(self.calls("reopen_own_revision", "set_parent_rows")[-1], [draft, 40])
+        self.assertNotEqual(self.calls("reopen_own_revision", "save_package")[-1][1], draft)
+
+    def test_edits_are_never_moved_onto_another_persons_revision(self):
+        tips = {c[0] for c in self.calls("reopen_other_revision", "set_parent_rows")}
+        self.assertEqual(tips, {"9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"})
+        self.assertEqual(self.calls("reopen_other_revision", "save_package")[-1][1], "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13")
+
+    def test_a_package_that_cannot_be_built_is_shown_until_a_save_works(self):
+        r = self.runs["package_failed"]
+        self.assertEqual((r["shown"], r["after"]), (1, 0))
+        self.assertIn("save", self.types("package_failed"))
+
+    def test_a_silent_host_does_not_stop_saving(self):
+        self.assertGreaterEqual(self.types("silent_host").count("save"), 2)
+
+    def test_steady_editing_is_saved_within_the_longest_wait(self):
+        self.assertGreaterEqual(self.runs["busy_person"]["saves"], 1)
 
     def test_on_demand_files_are_added_only_when_the_manifest_vouches(self):
         added = [c[1:] for c in self.runs["assets"]["calls"] if c[0] == "add_asset"]

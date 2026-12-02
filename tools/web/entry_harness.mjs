@@ -15,12 +15,12 @@ export class WebEditor {
   view_only() { return this.view; }
   revision() { return this.rev; }
   load_model(b) { this.#c("load_model", b.length); }
-  load_package(b) { this.#c("load_package", b.length); }
+  load_package(b) { this.#c("load_package", b.length); if (this.badDraft) throw new Error("bad draft"); }
   set_parent_model(id, b) { this.#c("set_parent_model", id, b.length); }
   set_parent_rows(id, b) { this.#c("set_parent_rows", id, b.length); }
   clear_parent() { this.#c("clear_parent"); }
   brief_tool_call(j) { this.#c("brief_tool_call", JSON.parse(j).name); return JSON.stringify({ name: "generate_project", args: { spec: { typology: "apartment_section" }, why: "w" } }); }
-  save_package(pid, name, draft, depth) { this.#c("save_package", pid, draft ?? null); return new Uint8Array(100).fill(7); }
+  save_package(pid, name, draft, depth) { this.#c("save_package", pid, draft ?? null); if (this.noPackage) throw new Error("qa: 1 check finding"); return new Uint8Array(100).fill(7); }
   set_locale(l) { this.#c("set_locale", l); }
   set_theme(t) { this.#c("set_theme", t); }
   select_keys(j) { this.#c("select_keys", j); return 1; }
@@ -58,8 +58,9 @@ function plain(m) {
   return out;
 }
 
-async function run(mount, name, width, script) {
+async function run(mount, name, width, script, times = {}) {
   page(width);
+  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS"]) globalThis[k] = times[k];
   globalThis.__ddc = { calls: [] };
   const posted = [];
   const el = element();
@@ -199,6 +200,101 @@ out.push(await run(mount, "refused", 1400, async ({ h, posted }) => {
   h.unmount();
   return {};
 }));
+
+// the draft cannot be read: the editor must not become editable on whatever model it holds
+out.push(await run(mount, "load_failed", 1400, async ({ h, ed, posted, el }) => {
+  ed.badDraft = true;
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  await sleep(1700);
+  const notes = el.children.filter((c) => c.attrs.role === "alert" && !c.removed).length;
+  h.unmount();
+  return { notes };
+}));
+
+// the host sends open again (window turned, rights changed) while edits are not saved yet
+out.push(await run(mount, "reopen_dirty", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  const from = globalThis.__ddc.calls.length;
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  await sleep(1700);
+  const reloaded = globalThis.__ddc.calls.slice(from).filter((c) => c[0] === "load_package" || c[0] === "load_model").length;
+  h.unmount();
+  return { reloaded };
+}));
+
+// a revision was made from this draft while newer edits were open: they become the next draft on it
+out.push(await run(mount, "reopen_own_revision", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  const next = open("edit", false, true);
+  next.revision.revision_id = DRAFT;
+  const from = posted.length;
+  h.post(next);
+  await answerFiles(h, posted, from);
+  await sleep(1700);
+  h.unmount();
+  return {};
+}));
+
+// another person's revision became the tip: the edits stay on their old parent, the ERP decides
+out.push(await run(mount, "reopen_other_revision", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  const next = open("edit", true, true);
+  next.revision.revision_id = "11111111-2222-4333-8444-555555555555";
+  const from = posted.length;
+  h.post(next);
+  await answerFiles(h, posted, from);
+  await sleep(1700);
+  h.unmount();
+  return {};
+}));
+
+// checks stop the package, then the person fixes the model
+out.push(await run(mount, "package_failed", 1400, async ({ h, ed, posted, el, last }) => {
+  const notes = () => el.children.filter((c) => c.attrs.role === "alert" && !c.removed).length;
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.noPackage = true;
+  ed.rev = 2; ed.change(2);
+  await sleep(1700);
+  const shown = notes();
+  ed.noPackage = false;
+  ed.rev = 3; ed.change(3);
+  for (let t = 0; t < 60 && !last("save"); t++) await sleep(50);
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-16T10:00:00Z", element_count: 3 } });
+  await sleep(20);
+  const after = notes();
+  h.unmount();
+  return { shown, after };
+}));
+
+// the ERP never answers a save: the next try still comes
+out.push(await run(mount, "silent_host", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  await sleep(1400 + 1500);
+  h.unmount();
+  return {};
+}, { __DDC_REPLY_MS: 200, __DDC_RETRY_MS: 200 }));
+
+// an edit every half second: saved all the same within the longest wait
+out.push(await run(mount, "busy_person", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  for (let n = 2; n < 14; n++) { ed.rev = n; ed.change(n); await sleep(250); }
+  const saves = posted.filter((m) => m.type === "save").length;
+  h.unmount();
+  return { saves };
+}, { __DDC_LONGEST_MS: 1000 }));
 
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });
