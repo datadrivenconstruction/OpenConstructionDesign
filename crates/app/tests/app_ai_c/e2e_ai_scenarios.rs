@@ -228,7 +228,7 @@ const BUDGETS: &[(&str, u64, f64)] = &[
     ("canopies_4", 40_000, 0.10),
     ("canopies_4_one_by_one", 400_000, 0.40),
     ("family_type_instances", 60_000, 0.20),
-    ("family_type_instances_one_by_one", 400_000, 0.40),
+    ("family_type_instances_one_by_one", 80_000, 0.25),
     ("audit_custom_rules", 30_000, 0.10),
     ("house_from_plan_outline", 30_000, 0.10),
 ];
