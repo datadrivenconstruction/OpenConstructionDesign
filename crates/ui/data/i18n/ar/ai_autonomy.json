@@ -1,0 +1,10 @@
+{
+ "ai.autonomy.title": "ما يطبّقه الذكاء الاصطناعي تلقائيًا",
+ "ai.autonomy.ask": "اسأل",
+ "ai.autonomy.small": "صغير",
+ "ai.autonomy.auto": "تلقائي",
+ "ai.autonomy.ask_hint": "تنتظر كل خطة تطبيقك.",
+ "ai.autonomy.small_hint": "تُطبَّق الخطة الصغيرة دون حذف أو أنواع أو مستويات تلقائيًا، وتنتظر البقية Apply. وكل خطة خطوة تراجع واحدة.",
+ "ai.autonomy.auto_hint": "تُطبَّق كل خطة تلقائيًا كخطوة تراجع واحدة. أما الخطة التي تحذف عناصر كثيرة فتنتظر Apply.",
+ "ai.autonomy.small_max": "الحجم الصغير حتى"
+}

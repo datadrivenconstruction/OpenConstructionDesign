@@ -1,0 +1,10 @@
+{
+ "ai.autonomy.title": "Was die KI selbst anwendet",
+ "ai.autonomy.ask": "Fragen",
+ "ai.autonomy.small": "Klein",
+ "ai.autonomy.auto": "Auto",
+ "ai.autonomy.ask_hint": "Jeder Plan wartet auf Ihr Apply.",
+ "ai.autonomy.small_hint": "Ein kleiner Plan ohne Löschungen, Typen oder Ebenen wird selbst angewendet, die übrigen warten auf Apply. Jeder ist ein Rückgängig-Schritt.",
+ "ai.autonomy.auto_hint": "Jeder Plan wird selbst als ein Rückgängig-Schritt angewendet. Ein Plan, der viele Elemente löscht, wartet trotzdem auf Apply.",
+ "ai.autonomy.small_max": "Klein heißt höchstens"
+}
