@@ -206,6 +206,8 @@ jobs:
 
   fmt:
     name: fmt (advisory)
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The tree is not yet formatted in one pass; this job reports and does not block.

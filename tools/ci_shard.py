@@ -46,7 +46,7 @@ WEIGHTS = {
         "lib:qa": 14.7, "lib:layout": 12.5, "lib:ai_tower": 33, "app_ai_b": 30.2,
         "lib:ai": 5.1, "lib:ai_eval": 4.3, "lib:shell": 6.6, "lib:tools": 4.8,
         "lib:ui1": 5.3, "lib:ui2": 5.0, "lib:rest": 7.7,
-        "app_e2e_b": 6.3, "app_ai_d": 1.2, "app_ai_e": 1.1, "app_ai_g": 1.0, "e2e_ai_flow": 1.0,
+        "app_e2e_b": 0.9, "app_ai_d": 1.2, "app_ai_e": 1.1, "app_ai_g": 1.0, "e2e_ai_flow": 1.0,
         "app_ai_f": 0.9, "app_ai_c": 0.9, "app_e2e_c": 0.9, "e2e_ai_checkpoints": 0.8,
         "app_ai_a": 0.7, "e2e_ai_invariants": 0.6, "app_e2e_a": 0.5, "e2e_ai_project": 0.4,
     },
