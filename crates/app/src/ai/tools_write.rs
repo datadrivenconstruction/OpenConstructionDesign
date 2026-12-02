@@ -1015,6 +1015,10 @@ pub(super) fn plan_type(
         .unwrap_or_default();
     let known = materials::names(&c.ed.model);
     // read and checked before the slot is reserved: a refusal leaves nothing behind
+    let shape = match cat {
+        "column" | "beam" => Some(super::section_text::of(a["name"].as_str().unwrap_or(""), fields)?),
+        _ => fields["shape"].as_str().or(fields["section"].as_str()).map(str::to_string),
+    };
     let of = match (cat, fields["family"].as_str()) {
         ("comp", Some(fam)) => {
             let all = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
@@ -1033,7 +1037,7 @@ pub(super) fn plan_type(
         cat: cat.to_string(),
         name: fmt::text(a["name"].as_str().ok_or("name must be text")?),
         layers: layers_of(fields, &known)?,
-        shape: fields["shape"].as_str().or(fields["section"].as_str()).map(str::to_string),
+        shape,
         material: materials::canon(
             &known,
             &fmt::visible(fields["material"].as_str().unwrap_or("concrete")),

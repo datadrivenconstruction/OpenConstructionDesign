@@ -347,7 +347,7 @@ fn type_fields(table: &str) -> J {
     let mut j = match table {
         "wall_type" => json!({"create": ["name", "fields: layers"], "edit": ["edit_wall_type: add, remove or resize a layer", "copy_types_from another project"], "how": &how, "read": "get_element wall_type:N lists the layers"}),
         "slab_type" => json!({"create": ["name", "fields: thickness and material (one layer), or layers"], "edit": ["parameters"], "how": &how, "used_by": "floor, roof, ceiling"}),
-        "member_type" => json!({"create": ["name", "fields: shape such as rect 0.3 0.3 (or section), material"], "edit": ["parameters"], "how": &how, "used_by": "column, beam"}),
+        "member_type" => json!({"create": ["name", "fields: material, shape", super::section_text::FORMS], "edit": ["parameters"], "how": &how, "used_by": "column, beam"}),
         _ => json!({"create": ["name", "family"], "edit": ["parameters"], "how": &how, "used_by": "comp, door, window"}),
     };
     j["create_cat"] = json!(cat);
