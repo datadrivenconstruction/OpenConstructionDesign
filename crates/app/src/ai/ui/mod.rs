@@ -2122,7 +2122,10 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         };
         if st.docked() && !clean {
             let frame = panel_frame(th);
-            let r = egui::SidePanel::right("ddc.panel.ai")
+            // a reading direction from the right puts the conversation on the left
+            let rtl = ddc_ui::i18n::rtl();
+            let side = if rtl { egui::panel::Side::Left } else { egui::panel::Side::Right };
+            let r = egui::SidePanel::new(side, "ddc.panel.ai")
                 .default_width(width)
                 .width_range(PANEL_W.0..=PANEL_W.1)
                 .resizable(true)

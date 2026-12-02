@@ -345,5 +345,6 @@
  "ai.ask.send": "Kirim jawaban",
  "ai.ask.start": "Mulai saja, pilihkan untuk saya",
  "ai.ask.start_msg": "Mulai saja. Pilih sendiri yang belum pasti dan sebutkan asumsi Anda.",
- "ai.plan.show_build": "Tampilkan per langkah"
+ "ai.plan.show_build": "Tampilkan per langkah",
+ "ai.ask.best": "Disarankan"
 }

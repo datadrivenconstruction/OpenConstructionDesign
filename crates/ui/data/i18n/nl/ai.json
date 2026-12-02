@@ -345,5 +345,6 @@
  "ai.ask.send": "Antwoorden sturen",
  "ai.ask.start": "Begin maar, kies voor mij",
  "ai.ask.start_msg": "Begin maar. Kies zelf wat nog open is en vertel wat u hebt aangenomen.",
- "ai.plan.show_build": "Stap voor stap tonen"
+ "ai.plan.show_build": "Stap voor stap tonen",
+ "ai.ask.best": "Aanbevolen"
 }

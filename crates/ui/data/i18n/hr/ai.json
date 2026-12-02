@@ -345,5 +345,6 @@
  "ai.ask.send": "Pošalji odgovore",
  "ai.ask.start": "Počni, odaberi za mene",
  "ai.ask.start_msg": "Počni. Sam odaberi što je otvoreno i reci što si pretpostavio.",
- "ai.plan.show_build": "Prikaži korak po korak"
+ "ai.plan.show_build": "Prikaži korak po korak",
+ "ai.ask.best": "Preporučeno"
 }

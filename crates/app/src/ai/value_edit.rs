@@ -10,8 +10,6 @@ use crate::units::{DecimalMark, Units};
 use ddc_model::{PVal, ParamType};
 use ddc_ui::i18n::Catalog;
 
-/// Values listed under a row before the rest waits behind the row's disclosure.
-pub const SHOWN: usize = 4;
 /// Elements of one create item whose numbers are offered on the card.
 pub const ELEMS: usize = 8;
 /// Range of a size the properties panel has no row for (metres).

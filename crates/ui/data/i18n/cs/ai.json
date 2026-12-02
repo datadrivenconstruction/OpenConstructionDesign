@@ -345,5 +345,6 @@
  "ai.ask.send": "Odeslat odpovědi",
  "ai.ask.start": "Začít, vyberte za mě",
  "ai.ask.start_msg": "Začněte. Vyberte sami, co je otevřené, a řekněte, co jste předpokládali.",
- "ai.plan.show_build": "Ukázat po krocích"
+ "ai.plan.show_build": "Ukázat po krocích",
+ "ai.ask.best": "Doporučeno"
 }

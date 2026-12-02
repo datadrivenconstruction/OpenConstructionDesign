@@ -345,5 +345,6 @@
  "ai.ask.send": "Yanıtları gönder",
  "ai.ask.start": "Başla, benim için seç",
  "ai.ask.start_msg": "Başla. Açık kalanları kendin seç ve neleri varsaydığını söyle.",
- "ai.plan.show_build": "Adım adım göster"
+ "ai.plan.show_build": "Adım adım göster",
+ "ai.ask.best": "Önerilen"
 }

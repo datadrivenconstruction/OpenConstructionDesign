@@ -105,7 +105,7 @@ pub fn panel(
         cx.cat.t("ai.tab.options"),
     ];
     let names = [labels[0].as_str(), labels[1].as_str(), labels[2].as_str()];
-    kit::tab_bar(ui, cx.th, &names, &mut st.tab);
+    view_tabs(ui, cx.th, &names, &mut st.tab);
     ui.add_space(space::XS);
     if st.tab != 0 {
         super::ctx_chips::strip(ui, st, cx, hot, acts);
@@ -118,6 +118,27 @@ pub fn panel(
         st.chips_at_input = true;
         dialog(ui, st, cx, icons, f, acts, hot, true, None);
         st.chips_at_input = false;
+    }
+}
+
+/// The panel's three views: a small switch, or the full bar where it would not fit.
+fn view_tabs(ui: &mut Ui, th: &ddc_ui::Theme, names: &[&str], sel: &mut usize) {
+    let font = th.font(Role::Label);
+    let words: f32 = names
+        .iter()
+        .map(|n| {
+            let t = ddc_ui::rtl::display(n).into_owned();
+            ui.painter().layout_no_wrap(t, font.clone(), th.c("text.primary")).size().x
+        })
+        .sum();
+    let least = words + 2.0 * space::XS * names.len() as f32 + 2.0 * space::XXS;
+    if least > ui.available_width() {
+        kit::tab_bar(ui, th, names, sel);
+        return;
+    }
+    ui.add_space(space::XXS);
+    if let Some(i) = widgets::segmented(ui, th, names, *sel) {
+        *sel = i;
     }
 }
 
@@ -154,19 +175,27 @@ pub(super) fn header(
                     .iter()
                     .map(|p| {
                         let key = if connect::is_local(p) { "ai.conn.local" } else { "ai.conn.cloud" };
-                        ddc_ui::rtl::display(&format!("{} · {}", p.name, cat.t(key))).into_owned()
+                        format!("{} · {}", p.name, cat.t(key))
                     })
                     .collect();
-                let names: Vec<&str> = names.iter().map(String::as_str).collect();
-                let mut i = st.profile;
-                let width = (ui.available_width() * 0.6).min(200.0);
-                if kit::dropdown(ui, th, "ddc.ai.profile", &mut i, &names, width) {
-                    acts.push(Action::SetProfile(i));
-                }
+                let room = (ui.available_width() * 0.6).min(200.0);
+                let shown = names.get(st.profile).cloned().unwrap_or_default();
+                let r = kit::name_menu(ui, th, icons, &shown, room);
+                egui::Popup::menu(&r).show(|ui| {
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        for (i, n) in names.iter().enumerate() {
+                            let n = ddc_ui::rtl::display(n);
+                            let b = if i == st.profile { Button::secondary(&n) } else { Button::quiet(&n) };
+                            if b.show(ui, th).clicked() && i != st.profile {
+                                acts.push(Action::SetProfile(i));
+                            }
+                        }
+                    });
+                });
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 let title = RichText::new(ddc_ui::rtl::display(title).into_owned())
-                    .font(th.font(Role::Title))
+                    .font(th.font(Role::BodyStrong))
                     .color(th.c("text.primary"));
                 ui.add(egui::Label::new(title).selectable(false).truncate());
             });
@@ -191,8 +220,11 @@ fn answer_settings(
     // the safe mode is never hidden: the entry names it
     let label = if read { cat.t(logic::mode_key(Mode::ReadOnly)) } else { cat.t("ai.answer.settings") };
     let tip = cat.t("ai.answer.settings");
-    let send_w = Button::primary(&cat.t("ai.common.send")).small().width(ui, th);
-    let button = Button::quiet(&label).small().tooltip(&tip, "");
+    let send_w = kit::TARGET;
+    let menu = egui::Id::new("ddc.ai.answer_settings.menu");
+    let button = Button::quiet(&label).small();
+    // the tip would lie over the open settings
+    let button = if egui::Popup::is_id_open(ui.ctx(), menu) { button } else { button.tooltip(&tip, "") };
     let fits = button.width(ui, th) + send_w + 2.0 * ui.spacing().item_spacing.x <= ui.available_width();
     let resp = if fits {
         button.show(ui, th)
@@ -210,6 +242,7 @@ fn answer_settings(
         r
     };
     egui::Popup::menu(&resp)
+        .id(menu)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             let screen = ui.ctx().screen_rect();
@@ -217,7 +250,12 @@ fn answer_settings(
             egui::ScrollArea::vertical()
                 .id_salt("ddc.ai.answer_settings")
                 .max_height(screen.height() * 0.6)
-                .kit_show(ui, |ui| answer_settings_body(ui, st, cx, can_send, acts));
+                .kit_show(ui, |ui| {
+                    // a menu stretches its lines; these are sentences
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        answer_settings_body(ui, st, cx, can_send, acts)
+                    });
+                });
         });
 }
 
@@ -231,11 +269,7 @@ pub(super) fn answer_settings_body(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     let head = |ui: &mut Ui, text: String| {
-        ui.add(
-            egui::Label::new(RichText::new(text).font(th.font(Role::BodyStrong)).color(th.c("text.primary")))
-                .selectable(false)
-                .wrap(),
-        );
+        kit::say(ui, th, &text, Role::BodyStrong, "text.primary");
     };
     head(ui, cat.t("ai.mode.pick_tip"));
     mode_rows(ui, st, cx, acts);
@@ -264,11 +298,7 @@ fn mode_rows(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
                 (name.clone(), Role::Label, "text.primary"),
                 (cat.t(desc), Role::Caption, "text.secondary"),
             ] {
-                ui.add(
-                    egui::Label::new(RichText::new(text).font(th.font(role)).color(th.c(color)))
-                        .selectable(false)
-                        .wrap(),
-                );
+                kit::say(ui, th, &text, role, color);
             }
         });
         r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &name));
@@ -329,6 +359,8 @@ pub(super) fn dialog(
     // not connected and nothing said yet: no dead composer or status, but a plan keeps its actions
     let connect = shows_connect_cta(state, st.log.is_empty()) || !with_composer;
     let pending = f.plan.as_deref().filter(|p| !p.items.is_empty());
+    // before the first words the input stands in the middle of the panel, with the examples
+    let hero = !connect && above.is_none() && st.chips_at_input && greets(st, f, state) && ui.available_height() >= ICON_ROOM;
     if !connect || pending.is_some() || above.is_some() {
         egui::TopBottomPanel::bottom("ddc.ai.composer_panel")
             .frame(Frame::new().inner_margin(Margin {
@@ -351,20 +383,9 @@ pub(super) fn dialog(
                     ui.add_space(space::XS);
                 }
                 if !connect {
-                    if !f.busy && !st.starting {
-                        super::attach_ui::chips(ui, st, cx, acts);
-                        super::attach_ui::req_card(ui, st, cx, acts);
-                        ui.add_space(space::XS);
+                    if !hero {
+                        input_group(ui, st, cx, icons, f, acts, hot);
                     }
-                    let idle = !f.busy && !st.starting;
-                    if idle && !super::asks::waiting(&st.log).is_empty() {
-                        super::asks::actions(ui, st, cx, mode_of(st), acts);
-                        ui.add_space(space::XS);
-                    } else if st.chips_at_input && pending.is_none() && !f.busy {
-                        super::ctx_chips::strip(ui, st, cx, hot, acts);
-                        ui.add_space(space::XS);
-                    }
-                    composer(ui, st, cx, icons, f, acts);
                     status_line(ui, st, cx, state, f, acts);
                 }
             });
@@ -381,9 +402,44 @@ pub(super) fn dialog(
                 )
                 .kit_show(ui, |ui| {
                     ui.set_width(ui.available_width().min(text_w));
-                    body(ui, st, cx, icons, state, f, acts, hot);
+                    body(ui, st, cx, icons, state, f, acts, hot, hero);
                 });
         });
+}
+
+/// The input with what belongs to it: attachments, the open question's buttons, the context.
+fn input_group(
+    ui: &mut Ui,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    icons: &mut IconCache,
+    f: &Facts,
+    acts: &mut Vec<Action>,
+    hot: &mut Option<Vec<ElKey>>,
+) {
+    let idle = !f.busy && !st.starting;
+    if idle {
+        super::attach_ui::chips(ui, st, cx, acts);
+        super::attach_ui::req_card(ui, st, cx, acts);
+        ui.add_space(space::XS);
+    }
+    let planned = f.plan.as_deref().is_some_and(|p| !p.items.is_empty());
+    if idle && !super::asks::waiting(&st.log).is_empty() {
+        let main = f.plan.is_none() && st.consent.is_none() && st.input.trim().is_empty();
+        super::asks::actions(ui, st, cx, mode_of(st), main, acts);
+        ui.add_space(space::XS);
+    } else if st.chips_at_input && !planned && !f.busy {
+        super::ctx_chips::strip(ui, st, cx, hot, acts);
+        ui.add_space(space::XS);
+    }
+    composer(ui, st, cx, icons, f, acts);
+}
+
+/// The greeting and its examples are shown. The build and review tabs bring their own examples:
+/// the chat's greeting would crowd them.
+fn greets(st: &PanelUi, f: &Facts, state: PanelState) -> bool {
+    let own = matches!(st.modes.cur, Some(super::modes::AiMode::Build | super::modes::AiMode::Review));
+    st.log.is_empty() && f.plan.is_none() && state == PanelState::Idle && !own
 }
 
 fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<Action>) {
@@ -448,6 +504,7 @@ fn key_at(ui: &Ui, st: &PanelUi, cx: &Cx<'_>) -> logic::KeyAt {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn body(
     ui: &mut Ui,
     st: &mut PanelUi,
@@ -457,6 +514,7 @@ fn body(
     f: &Facts,
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
+    hero: bool,
 ) {
     let (th, cat) = (cx.th, cx.cat);
     let connect = shows_connect_cta(state, st.log.is_empty());
@@ -471,9 +529,9 @@ fn body(
         }
         return;
     }
-    // the build and review tabs bring their own examples: the chat's greeting would crowd them
-    let own_examples = matches!(st.modes.cur, Some(super::modes::AiMode::Build | super::modes::AiMode::Review));
-    if st.log.is_empty() && f.plan.is_none() && state == PanelState::Idle && !own_examples {
+    if hero {
+        welcome(ui, st, cx, icons, f, acts, hot);
+    } else if greets(st, f, state) {
         suggestions(ui, st, cx, icons, acts);
     }
     log(
@@ -506,7 +564,7 @@ fn body(
     }
     let mut card_top = None;
     match state {
-        PanelState::Streaming => kit::loading_state(ui, th, &cat.t("ai.state.streaming")),
+        PanelState::Streaming => waiting_card(ui, st, cx, f),
         PanelState::Preparing => match st.prepared {
             Some((done, total)) if total > 0 => kit::progress(
                 ui,
@@ -514,7 +572,7 @@ fn body(
                 done as f32 / total as f32,
                 &cat.t("ai.state.preparing"),
             ),
-            _ => kit::loading_state(ui, th, &cat.t("ai.state.preparing")),
+            _ => waiting_rows(ui, th, &cat.t("ai.state.preparing"), ""),
         },
         PanelState::NeedConsent => consent::card(ui, st, cx, acts),
         PanelState::LocalOnlyBlocked => local_blocked(ui, cx, acts),
@@ -542,6 +600,48 @@ fn body(
     if let Some(r) = card_top.or(ask_top) {
         let now = egui::style::ScrollAnimation::none();
         ui.scroll_to_rect_animation(r, Some(egui::Align::TOP), now);
+    }
+}
+
+/// While an answer is on its way: what happens now, how long it took so far, and grey lines
+/// where the answer will stand.
+fn waiting_card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, f: &Facts) {
+    let cat = cx.cat;
+    let row = stream_status::stream_status(&st.stream, web_time::Instant::now());
+    if !f.busy || !row.live() {
+        waiting_rows(ui, cx.th, &cat.t("ai.state.streaming"), "");
+        return;
+    }
+    let what = match &row.tool {
+        Some(t) => cat.t(&logic::tool_key(t)),
+        None => cat.t(if row.local_busy { "ai.stream.local" } else { "ai.state.streaming" }),
+    };
+    let secs = cat.tf("ai.stream.secs", &[("n", &row.secs.to_string())]);
+    waiting_rows(ui, cx.th, &what, &secs);
+}
+
+fn waiting_rows(ui: &mut Ui, th: &ddc_ui::Theme, what: &str, secs: &str) {
+    ui.add_space(space::XS);
+    kit::row(ui, |ui| {
+        kit::spinner(ui, th);
+        if !secs.is_empty() {
+            kit::caption(ui, th, secs);
+        }
+        kit::say(ui, th, what, Role::Label, "text.primary");
+    });
+    let wide = ui.available_width();
+    let calm = th.reduced_motion || ui.ctx().style().animation_time <= 0.0;
+    let t = ui.input(|i| i.time);
+    // one slow breath of the colour; still when motion is off
+    let glow = if calm { 0.5 } else { 0.5 + 0.5 * (t * 2.0).sin() as f32 };
+    let fill = th.c("bg.sunken").lerp_to_gamma(th.c("bg.hover"), glow);
+    for share in [0.92, 0.78, 0.55] {
+        let (r, _) = ui.allocate_exact_size(egui::vec2(wide, 10.0), egui::Sense::hover());
+        let mut bar = egui::Rect::from_min_size(r.min, egui::vec2(wide * share, 10.0));
+        if ddc_ui::i18n::rtl() {
+            bar = bar.translate(egui::vec2(wide - bar.width(), 0.0));
+        }
+        ui.painter().rect_filled(bar, th.radius("sm"), fill);
     }
 }
 
@@ -700,9 +800,12 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
 
 fn prompt_icon(key: &str) -> &'static str {
     match key {
-        "ai.suggest.check" => "check",
-        "ai.suggest.replace" => "spark-fix",
+        "ai.suggest.check" => "check-mark",
+        "ai.suggest.replace" => "swap-type",
         "ai.prompt.explain" => "spark-why",
+        "ai.suggest.count" => "door",
+        "ai.start.ex1" => "home-3d",
+        "ai.start.ex2" => "roof-shed",
         _ => "query",
     }
 }
@@ -715,10 +818,11 @@ fn prompt_row(
     key: &str,
     text: &str,
 ) -> bool {
-    let icon = icon_size::SM;
-    let pad = space::XS;
+    let icon = icon_size::MD;
+    let pad = space::MD;
+    let rtl = ddc_ui::i18n::rtl();
     let wrap = (ui.available_width() - icon - space::SM - 2.0 * pad).max(1.0);
-    let (font, ink) = (th.font(Role::Label), th.c("text.secondary"));
+    let (font, ink) = (th.font(Role::Label), th.c("text.primary"));
     let shown = if ddc_ui::rtl::contains_rtl(text) {
         ddc_ui::rtl::display_wrapped(text, ddc_ui::i18n::rtl(), wrap, |t| {
             ui.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), ink).size().x)
@@ -727,21 +831,96 @@ fn prompt_row(
         text.to_string()
     };
     let galley = ui.painter().layout(shown, font, ink, wrap);
-    let h = (galley.size().y + 2.0 * pad).max(th.d().row);
+    let h = (galley.size().y + 2.0 * space::SM).max(kit::TARGET + space::SM);
     let size = egui::vec2(ui.available_width(), h);
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
     // a quiet card that lifts on hover: the starters read as things to tap, not as text
-    let fill = th.c(if r.hovered() { "bg.hover" } else { "bg.sunken" });
-    let edge = egui::Stroke::new(1.0, th.c("border.subtle"));
-    ui.painter().rect(rect, th.radius("md"), fill, edge, egui::StrokeKind::Inside);
-    let at = egui::pos2(rect.left() + pad, rect.center().y - icon / 2.0);
-    let color = th.c(if r.hovered() { "text.primary" } else { "text.secondary" });
+    let hot = ui.ctx().animate_bool_with_time(r.id.with("lift"), r.hovered(), ui.style().animation_time);
+    let fill = th.c("bg.panel").lerp_to_gamma(th.c("bg.hover"), hot);
+    let edge = if r.has_focus() {
+        egui::Stroke::new(2.0, th.c("accent"))
+    } else {
+        egui::Stroke::new(1.0, th.c(if r.hovered() { "border.control" } else { "border.subtle" }))
+    };
+    ui.painter().rect(rect, th.radius("lg"), fill, edge, egui::StrokeKind::Inside);
+    let x = if rtl { rect.right() - pad - icon } else { rect.left() + pad };
+    let at = egui::pos2(x, rect.center().y - icon / 2.0);
     let spot = egui::Rect::from_min_size(at, egui::Vec2::splat(icon));
-    icons.paint(ui, prompt_icon(key), icon as u32, spot, color);
+    icons.paint(ui, prompt_icon(key), icon as u32, spot, th.c("accent"));
     let text_y = rect.center().y - galley.size().y / 2.0;
-    ui.painter().galley(egui::pos2(at.x + icon + space::SM, text_y), galley, color);
+    let text_x = if rtl { at.x - space::SM - galley.size().x } else { at.x + icon + space::SM };
+    ui.painter().galley(egui::pos2(text_x, text_y), galley, ink);
     r.clicked()
+}
+
+/// Before the first words in a tall panel: the greeting, the input and the examples as one group
+/// a little above the middle.
+fn welcome(
+    ui: &mut Ui,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    icons: &mut IconCache,
+    f: &Facts,
+    acts: &mut Vec<Action>,
+    hot: &mut Option<Vec<ElKey>>,
+) {
+    let (th, cat) = (cx.th, cx.cat);
+    // the group's height is last frame's
+    let hid = egui::Id::new("ddc.ai.welcome_h");
+    let known: f32 = ui.data(|d| d.get_temp(hid)).unwrap_or(0.0);
+    let left = ui.clip_rect().bottom() - ui.cursor().top();
+    if left.is_finite() {
+        ui.add_space(((left - known) * 0.4).max(space::MD).round());
+    }
+    let y0 = ui.cursor().top();
+    ui.vertical_centered(|ui| {
+        ui.spacing_mut().item_spacing.y = space::XS;
+        widgets::text::state_label(ui, &cat.t("ai.state.idle"), th.font(Role::Title), th.c("text.primary"));
+        let (font, ink) = (th.font(Role::Body), th.c("text.secondary"));
+        widgets::text::state_label(ui, &cat.t("ai.start.hint"), font.clone(), ink);
+        widgets::text::state_label(ui, &cat.t("ai.state.idle.hint"), font, ink);
+    });
+    ui.add_space(space::LG);
+    input_group(ui, st, cx, icons, f, acts, hot);
+    ui.add_space(space::MD);
+    let with_selection = !cx.ed.selection.is_empty() && st.use_selection;
+    let described: &[&'static str] = if with_selection { &[] } else { &START_EXAMPLES[..1] };
+    starter_rows(ui, st, cx, icons, described, with_selection);
+    attach_button(ui, cx, acts);
+    let h = ui.cursor().top() - y0;
+    ui.data_mut(|d| d.insert_temp(hid, h));
+}
+
+/// Examples to tap: the text goes into the input, for the person to change and send.
+fn starter_rows(
+    ui: &mut Ui,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    icons: &mut IconCache,
+    described: &[&'static str],
+    with_selection: bool,
+) {
+    for key in described.iter().copied().chain(suggestion_keys(with_selection).into_iter().map(|k| k.0)) {
+        let text = cx.cat.t(key);
+        if prompt_row(ui, cx.th, icons, key, &text) {
+            st.input = text;
+            st.focus_input = true;
+        }
+        ui.add_space(space::XS);
+    }
+}
+
+fn attach_button(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    ui.vertical_centered(|ui| {
+        if Button::quiet(&cx.cat.t("ai.start.attach"))
+            .tooltip(&cx.cat.t("ai.att.attach_tip"), "")
+            .show(ui, cx.th)
+            .clicked()
+        {
+            acts.push(Action::AttachFiles);
+        }
+    });
 }
 
 /// Before the first words: an invitation, the plan attachment and examples. A tap on an example
@@ -763,16 +942,7 @@ fn suggestions(
     } else {
         widgets::empty_state(ui, th, Some((&mut *icons, "spark")), &cat.t("ai.state.idle"), &hint, None);
     }
-    ui.vertical_centered(|ui| {
-        if Button::secondary(&cat.t("ai.start.attach"))
-            .small()
-            .tooltip(&cat.t("ai.att.attach_tip"), "")
-            .show(ui, th)
-            .clicked()
-        {
-            acts.push(Action::AttachFiles);
-        }
-    });
+    attach_button(ui, cx, acts);
     // the rows sit right above the composer: the room above them is last frame's leftover
     let hid = egui::Id::new("ddc.ai.prompts_h");
     let known: f32 = ui.data(|d| d.get_temp(hid)).unwrap_or(0.0);
@@ -783,14 +953,7 @@ fn suggestions(
     let y0 = ui.cursor().top();
     let with_selection = !cx.ed.selection.is_empty() && st.use_selection;
     let described: &[&'static str] = if room < SHORT_ROOM || with_selection { &[] } else { &START_EXAMPLES };
-    for key in described.iter().copied().chain(suggestion_keys(with_selection).into_iter().map(|k| k.0)) {
-        let text = cat.t(key);
-        if prompt_row(ui, th, icons, key, &text) {
-            st.input = text;
-            st.focus_input = true;
-        }
-        ui.add_space(space::XS);
-    }
+    starter_rows(ui, st, cx, icons, described, with_selection);
     let h = ui.cursor().top() - y0;
     ui.data_mut(|d| d.insert_temp(hid, h));
 }
@@ -1313,7 +1476,7 @@ fn composer(
     let surface = Frame::new()
         .fill(th.c("bg.input"))
         .stroke(egui::Stroke::new(ddc_ui::sem::stroke::CONTROL, ring))
-        .corner_radius(th.control_radius())
+        .corner_radius(th.radius("lg"))
         .inner_margin(surface_margin());
     let mut send = false;
     surface.show(ui, |ui| {
@@ -1373,29 +1536,20 @@ fn composer(
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if f.busy || st.starting {
             let label = cat.t("ai.common.stop");
-            if Button::secondary(&label)
-                .small()
-                .tooltip(&cat.t("cmd.ai.cancel"), logic::STOP_KEYS)
-                .show(ui, th)
-                .clicked()
-            {
+            let tip = cat.t("cmd.ai.cancel");
+            let keys = logic::STOP_KEYS;
+            if kit::round_button(ui, th, kit::Glyph::Stop, &label, &tip, keys, false, true).clicked() {
                 acts.push(Action::Cancel);
             }
             return;
         }
         // Apply, or the consent choice, is the primary while it is shown: only one per surface
         let label = cat.t("ai.common.send");
-        let b = if f.plan.is_some() || st.consent.is_some() {
-            Button::secondary(&label)
-        } else {
-            Button::primary(&label)
-        };
-        if b.small()
-            .enabled(can_send)
-            .tooltip(&send_tip, "Enter")
-            .show(ui, th)
-            .clicked()
-        {
+        // an open question answers with its own button until the person types
+        let asked = st.input.trim().is_empty() && !super::asks::waiting(&st.log).is_empty();
+        let main = f.plan.is_none() && st.consent.is_none() && !asked;
+        let glyph = kit::Glyph::Send;
+        if kit::round_button(ui, th, glyph, &label, &send_tip, "Enter", main, can_send).clicked() {
             send = true;
         }
         });
@@ -1405,17 +1559,11 @@ fn composer(
         return;
     }
     if !f.busy && !st.starting {
-        // the keys in one quiet line under the surface, where the eye leaves the field
-        ui.add_space(space::XXS);
-        ui.add(
-            egui::Label::new(
-                RichText::new(cat.t("ai.composer.keys_hint"))
-                    .font(th.font(Role::Caption))
-                    .color(th.c("text.secondary")),
-            )
-            .selectable(false)
-            .wrap(),
-        );
+        // the keys are said until the first message; after that the Send tip tells them
+        if st.log.is_empty() && f.plan.is_none() {
+            ui.add_space(space::XXS);
+            kit::caption(ui, th, &cat.t("ai.composer.keys_hint"));
+        }
         let context = budget::context_of(st);
         let chips = budget::live_chips(st, cx);
         let bud = budget::measure(&st.input, &chips, context);
@@ -1486,7 +1634,11 @@ fn status_line(
         let est = (!f.busy && st.journal_open).then(|| usual_turn(ui.ctx(), &cx.ed.model, cat)).flatten();
         with_balance(cat, line, step, left, est)
     }).filter(|t| !t.is_empty());
-    let status_text = if f.busy && row.live() {
+    // a running answer is told by the waiting card, where the answer will stand
+    let in_card = state == PanelState::Streaming && !row.stalled && !row.local_busy;
+    let status_text = if in_card {
+        String::new()
+    } else if f.busy && row.live() {
         let line = stream_status::row_text(&row, &|k, a| cat.tf(k, a));
         let made = stream_status::made_text(cat, &row.made);
         stream_status::with_made(line, &row, &made, &cat.t("ai.stream.sep"))
@@ -1505,27 +1657,27 @@ fn status_line(
     };
     let gap = ui.spacing().item_spacing.x;
     let mut buttons = 0.0;
-    if !st.sent.is_empty() {
-        buttons += width(&cat.t("cmd.ai.what_sent")) + BUTTON_PAD + gap;
-    }
-    if !st.journal.steps.is_empty() {
-        let label = cat.tf("ai.journal.open", &[("n", &st.journal.steps.len().to_string())]);
-        buttons += width(&label) + BUTTON_PAD + gap;
+    let more = !st.sent.is_empty() || !st.journal.steps.is_empty() || usage_text.is_some();
+    if more {
+        buttons += width(&cat.t("ai.step.details")) + BUTTON_PAD + gap;
     }
     let stop_w = if row.stalled || row.local_busy { width(&cat.t("ai.stream.stop")) + BUTTON_PAD + gap } else { 0.0 };
-    let spinner_w = if f.busy { ui.spacing().interact_size.y + gap } else { 0.0 };
+    let spinner_w = if f.busy && !in_card { ui.spacing().interact_size.y + gap } else { 0.0 };
     let layout = status_layout(
         ui.available_width(),
         width(&status_text) + CARET_W,
-        usage_text.as_deref().map_or(0.0, |t| width(t)),
+        0.0,
         buttons + stop_w + spinner_w,
         gap,
     );
+    if status_text.is_empty() && !row.incomplete && !more {
+        return;
+    }
     ui.horizontal(|ui| {
-        if f.busy {
+        if f.busy && !in_card {
             kit::spinner(ui, th);
         }
-        if f.busy && row.live() {
+        if f.busy && row.live() && !in_card {
             let line = status_text.clone();
             let line = if row.caret {
                 let calm = th.reduced_motion || ui.ctx().style().animation_time <= 0.0;
@@ -1562,39 +1714,53 @@ fn status_line(
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if !st.sent.is_empty()
-                && Button::quiet(&cat.t("cmd.ai.what_sent"))
-                    .small()
-                    .show(ui, th)
-                    .clicked()
-            {
-                acts.push(Action::OpenSent);
+            if !more {
+                return;
             }
-            let steps = st.journal.steps.len();
-            if steps > 0 {
-                let label = cat.tf("ai.journal.open", &[("n", &steps.to_string())]);
-                if Button::quiet(&label).small().show(ui, th).clicked() {
-                    acts.push(Action::ToggleJournal);
-                }
-            }
-            if let Some(line) = usage_text.as_deref().filter(|_| !layout.stacked) {
-                let r = usage_caption(ui, th, line, diverges);
-                if st.usage.cost.is_some() {
-                    r.on_hover_text(cat.t("ai.usage.cost_tip"));
-                }
-            }
+            let r = Button::quiet(&cat.t("ai.step.details")).small().show(ui, th);
+            egui::Popup::menu(&r).id(egui::Id::new("ddc.ai.details.menu")).show(|ui| {
+                ui.set_width(DETAILS_W.min(ui.ctx().screen_rect().width() - 2.0 * space::MD));
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                    details(ui, st, cx, usage_text.as_deref(), diverges, acts)
+                });
+            });
         });
     });
-    if let Some(line) = usage_text.as_deref().filter(|_| layout.stacked) {
-        let r = elided_caption(ui, th, line, ui.available_width(), if diverges { "warning" } else { "text.secondary" });
-        if st.usage.cost.is_some() {
-            r.on_hover_text(cat.t("ai.usage.cost_tip"));
-        }
-    }
     if st.journal_open && !st.journal.steps.is_empty() {
         step_feed(ui, &st.journal, cx, acts);
     }
 }
+
+/// What the last requests used, sent and did.
+fn details(
+    ui: &mut Ui,
+    st: &PanelUi,
+    cx: &Cx<'_>,
+    usage: Option<&str>,
+    diverges: bool,
+    acts: &mut Vec<Action>,
+) {
+    let (th, cat) = (cx.th, cx.cat);
+    if let Some(line) = usage {
+        let r = usage_caption(ui, th, line, diverges);
+        if st.usage.cost.is_some() {
+            r.on_hover_text(cat.t("ai.usage.cost_tip"));
+        }
+    }
+    let steps = st.journal.steps.len();
+    if steps > 0 {
+        let label = cat.tf("ai.journal.open", &[("n", &steps.to_string())]);
+        if Button::quiet(&label).show(ui, th).clicked() {
+            acts.push(Action::ToggleJournal);
+        }
+    }
+    if !st.sent.is_empty() && Button::quiet(&cat.t("cmd.ai.what_sent")).show(ui, th).clicked() {
+        acts.push(Action::OpenSent);
+    }
+}
+
+/// Width of the details list.
+const DETAILS_W: f32 = 260.0;
 
 /// The end of the plan card: always in view, joined to the list that scrolls above it.
 fn plan_foot(ui: &mut Ui, th: &ddc_ui::Theme, add: impl FnOnce(&mut Ui)) {
@@ -1618,6 +1784,7 @@ const CARET_W: f32 = 10.0;
 /// of its own; `status_room` is what the status text may take before it is cut.
 #[derive(Debug, PartialEq)]
 struct StatusLayout {
+    #[cfg_attr(not(test), allow(dead_code))]
     stacked: bool,
     status_room: f32,
 }

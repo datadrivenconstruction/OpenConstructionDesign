@@ -345,5 +345,6 @@
  "ai.ask.send": "Lähetä vastaukset",
  "ai.ask.start": "Aloita, valitse puolestani",
  "ai.ask.start_msg": "Aloita. Valitse itse avoimet asiat ja kerro, mitä oletit.",
- "ai.plan.show_build": "Näytä vaiheittain"
+ "ai.plan.show_build": "Näytä vaiheittain",
+ "ai.ask.best": "Suositeltu"
 }

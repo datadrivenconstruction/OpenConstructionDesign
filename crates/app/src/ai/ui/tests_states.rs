@@ -576,6 +576,13 @@ fn run_lang(lang: ddc_ui::Lang) {
                     let armed = o.buttons.iter().any(|b| b.primary && b.enabled);
                     assert_eq!(armed, c.f.can_apply, "{tag}: Apply enabled only when it can run");
                 }
+                PanelState::Idle if on_dialog && c.name.starts_with("asks_") => {
+                    let main: Vec<_> = o.buttons.iter().filter(|b| b.primary).collect();
+                    assert_eq!(main.len(), 1, "{tag}: one primary {main:?}");
+                    let go = [cat.t("ai.ask.send"), cat.t("onb.next")];
+                    assert!(go.contains(&main[0].label), "{tag}: the question goes on");
+                    assert!(o.buttons.iter().any(|b| b.label == send), "{tag}: no Send");
+                }
                 PanelState::Idle if on_dialog && c.f.plan.is_none() => {
                     assert!(
                         o.buttons.iter().any(|b| b.label == send && b.primary),

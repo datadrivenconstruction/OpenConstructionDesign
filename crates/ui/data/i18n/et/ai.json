@@ -345,5 +345,6 @@
  "ai.ask.send": "Saada vastused",
  "ai.ask.start": "Alusta, vali minu eest",
  "ai.ask.start_msg": "Alusta. Vali lahtised asjad ise ja ütle, mida eeldasid.",
- "ai.plan.show_build": "Näita sammhaaval"
+ "ai.plan.show_build": "Näita sammhaaval",
+ "ai.ask.best": "Soovitatav"
 }

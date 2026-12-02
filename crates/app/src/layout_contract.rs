@@ -4308,7 +4308,7 @@ fn span_top(p: &Probe, text: &str) -> Option<f32> {
     p.spans.iter().filter(|(t, _)| t.contains(text)).map(|(_, r)| r.top()).reduce(f32::min)
 }
 
-/// Panel open and idle: the starter rows are quiet rows grouped right above the composer.
+/// Panel open and idle: title, composer, then the starter rows as one group under it.
 fn ai_open_prompts(lang: Lang) {
     let cat = Catalog::new(lang);
     for width in [280.0_f32, 360.0, 640.0] {
@@ -4320,7 +4320,8 @@ fn ai_open_prompts(lang: Lang) {
             .find(|c| is_text_field(c))
             .unwrap_or_else(|| panic!("{lang:?} {width}: no composer"));
         let title = span_top(&p, &cat.t("ai.state.idle")).expect("idle title");
-        for key in ["ai.suggest.count", "ai.suggest.check"] {
+        let mut rows = vec![];
+        for key in ["ai.start.ex1", "ai.suggest.count", "ai.suggest.check"] {
             let label = cat.t(key);
             let row = p
                 .controls
@@ -4329,13 +4330,19 @@ fn ai_open_prompts(lang: Lang) {
                 .unwrap_or_else(|| panic!("{lang:?} {width}: no row {key}"));
             assert!(row.rect.top() > title, "{lang:?} {width}: row {key} above the title");
             assert!(
-                row.rect.bottom() <= input.rect.top() + EPS,
+                row.rect.top() >= input.rect.bottom() - EPS,
                 "{lang:?} {width}: row {key} overlaps the composer"
             );
-            assert!(
-                input.rect.top() - row.rect.bottom() < 160.0,
-                "{lang:?} {width}: row {key} floats far above the composer"
-            );
+            rows.push(row.rect);
+        }
+        assert!(title < input.rect.top(), "{lang:?} {width}: the composer is above the title");
+        assert!(
+            rows[0].top() - input.rect.bottom() < 160.0,
+            "{lang:?} {width}: the rows float far under the composer"
+        );
+        for pair in rows.windows(2) {
+            let gap = pair[1].top() - pair[0].bottom();
+            assert!((-EPS..=24.0).contains(&gap), "{lang:?} {width}: rows {gap} px apart");
         }
     }
 }

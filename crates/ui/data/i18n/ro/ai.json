@@ -345,5 +345,6 @@
  "ai.ask.send": "Trimite răspunsurile",
  "ai.ask.start": "Începe, alege pentru mine",
  "ai.ask.start_msg": "Începe. Alege ce a rămas deschis și spune-mi ce ai presupus.",
- "ai.plan.show_build": "Arată pas cu pas"
+ "ai.plan.show_build": "Arată pas cu pas",
+ "ai.ask.best": "Recomandat"
 }

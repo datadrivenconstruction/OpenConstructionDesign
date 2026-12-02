@@ -4,7 +4,7 @@
 //! assistant writes the questions from the person's own description; nothing here knows a project
 //! type. Lines read `? question` and `- answer | consequence`. Typing stays free all the time.
 
-use super::kit::{space, Button};
+use super::kit::{self, space, Button};
 use super::{Action, Cx, Entry, PanelUi};
 use ddc_ui::theme::Role;
 use ddc_ui::widgets;
@@ -27,6 +27,8 @@ pub struct AskState {
     text: String,
     answers: Vec<String>,
     own: Vec<String>,
+    /// The question in view.
+    at: usize,
 }
 
 /// The reply without its block, and the questions of the block. A block still being written has
@@ -112,7 +114,8 @@ fn words(ui: &mut Ui, text: &str, font: egui::FontId, color: egui::Color32) {
     });
 }
 
-/// The card under the last reply. One question alone is answered by one tap.
+/// The card under the last reply: one question at a time. One question alone is answered by one
+/// tap; of several, each answer is picked and the button under the card goes on.
 pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mode, acts: &mut Vec<Action>) {
     let asks = waiting(&st.log);
     let Some(Entry::Assistant(text)) = st.log.last().filter(|_| !asks.is_empty()) else {
@@ -123,66 +126,142 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
             text: text.clone(),
             answers: vec![String::new(); asks.len()],
             own: vec![String::new(); asks.len()],
+            at: 0,
         };
     }
     let (th, cat) = (cx.th, cx.cat);
     let mut send = None;
+    let i = st.asks.at.min(asks.len() - 1);
+    let a = &asks[i];
     ui.add_space(space::XS);
-    for (i, a) in asks.iter().enumerate() {
-        words(ui, &a.question, th.font(Role::BodyStrong), th.c("text.primary"));
-        ui.add_space(space::XS);
-        for (label, note) in &a.options {
-            let on = st.asks.answers[i] == *label && st.asks.own[i].trim().is_empty();
-            let r = widgets::card_button(ui, th, on, |ui| {
-                ui.set_width(ui.available_width());
-                ui.spacing_mut().item_spacing.y = space::XXS;
-                words(ui, label, th.font(Role::Label), th.c("text.primary"));
-                if !note.is_empty() {
-                    words(ui, note, th.font(Role::Caption), th.c("text.secondary"));
-                }
-            });
-            r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, label));
-            if r.clicked() {
-                st.asks.own[i].clear();
-                st.asks.answers[i] = if on { String::new() } else { label.clone() };
-                if asks.len() == 1 && !on {
-                    send = Some(message(&asks, &st.asks));
-                }
-            }
-            ui.add_space(space::XS);
-        }
-        let hint = cat.t("ai.ask.own");
-        let r = ui.add(
-            TextEdit::singleline(&mut st.asks.own[i])
-                .id(egui::Id::new(("ddc.ai.ask.own", i)))
-                .desired_width(f32::INFINITY)
-                .margin(egui::Margin::symmetric(space::SM as i8, space::XS as i8))
-                .hint_text(RichText::new(ddc_ui::rtl::display(&hint).into_owned()).color(th.c("text.secondary")))
-                .font(th.font(Role::Body)),
-        );
-        if r.lost_focus() && ui.input(|k| k.key_pressed(egui::Key::Enter)) && asks.len() == 1 {
-            send = Some(message(&asks, &st.asks));
-        }
-        ui.add_space(space::MD);
+    if asks.len() > 1 {
+        kit::caption(ui, th, &format!("{} / {}", i + 1, asks.len()));
     }
+    words(ui, &a.question, th.font(Role::BodyStrong), th.c("text.primary"));
+    ui.add_space(space::XS);
+    for (k, (label, note)) in a.options.iter().enumerate() {
+        let on = st.asks.answers[i] == *label && st.asks.own[i].trim().is_empty();
+        let best = k == 0 && a.options.len() > 1;
+        if option_row(ui, cx, (i, k), on, label, note, best) {
+            st.asks.own[i].clear();
+            st.asks.answers[i] = if on { String::new() } else { label.clone() };
+            if asks.len() == 1 && !on {
+                send = Some(message(&asks, &st.asks));
+            }
+        }
+        ui.add_space(space::XS);
+    }
+    let hint = cat.t("ai.ask.own");
+    let r = ui.add(
+        TextEdit::singleline(&mut st.asks.own[i])
+            .id(egui::Id::new(("ddc.ai.ask.own", i)))
+            .desired_width(f32::INFINITY)
+            .margin(egui::Margin::symmetric(space::MD as i8, space::SM as i8))
+            .hint_text(RichText::new(ddc_ui::rtl::display(&hint).into_owned()).color(th.c("text.secondary")))
+            .font(th.font(Role::Body)),
+    );
+    if r.lost_focus() && ui.input(|k| k.key_pressed(egui::Key::Enter)) {
+        if asks.len() == 1 {
+            send = Some(message(&asks, &st.asks));
+        } else {
+            st.asks.at = (i + 1).min(asks.len() - 1);
+        }
+    }
+    ui.add_space(space::SM);
     if let Some(t) = send.filter(|t| !t.is_empty()) {
         acts.push(Action::Send(t, mode));
     }
 }
 
-/// Sending the answers or starting without them: above the input, always in view.
-pub(super) fn actions(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mode, acts: &mut Vec<Action>) {
+/// An answer to pick: a round mark that fills when picked, the answer, what it means.
+fn option_row(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    id: (usize, usize),
+    on: bool,
+    label: &str,
+    note: &str,
+    best: bool,
+) -> bool {
+    let (th, cat) = (cx.th, cx.cat);
+    let rtl = ddc_ui::i18n::rtl();
+    let r = ui
+        .push_id(("ddc.ai.ask", id), |ui| {
+            widgets::card_button(ui, th, on, |ui| {
+                ui.set_width(ui.available_width());
+                let side = MARK + space::SM;
+                let full = ui.available_rect_before_wrap();
+                let mut inner = full;
+                if rtl {
+                    inner.max.x -= side;
+                } else {
+                    inner.min.x += side;
+                }
+                let used = ui
+                    .scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+                        ui.spacing_mut().item_spacing.y = space::XXS;
+                        words(ui, label, th.font(Role::BodyStrong), th.c("text.primary"));
+                        if !note.is_empty() {
+                            words(ui, note, th.font(Role::Caption), th.c("text.secondary"));
+                        }
+                        if best {
+                            kit::say(ui, th, &cat.t("ai.ask.best"), Role::Caption, "accent");
+                        }
+                    })
+                    .response
+                    .rect;
+                let x = if rtl { full.right() - MARK / 2.0 } else { full.left() + MARK / 2.0 };
+                let c = egui::pos2(x, used.top() + MARK / 2.0);
+                let line = th.c(if on { "accent" } else { "border.control" });
+                ui.painter().circle_stroke(c, MARK / 2.0 - 1.0, egui::Stroke::new(1.5, line));
+                if on {
+                    ui.painter().circle_filled(c, MARK / 2.0 - 4.5, line);
+                }
+            })
+        })
+        .inner;
+    r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, on, label));
+    if r.has_focus() {
+        let ring = egui::Stroke::new(2.0, th.c("accent"));
+        ui.painter().rect_stroke(r.rect, th.radius("lg"), ring, egui::StrokeKind::Inside);
+    }
+    r.clicked()
+}
+
+/// Side of the round mark in front of an answer.
+const MARK: f32 = 16.0;
+
+/// Going on, back, or starting without answers: above the input, always in view. `main` when
+/// nothing else on the panel is the one thing to press.
+pub(super) fn actions(
+    ui: &mut Ui,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    mode: ddc_ai::Mode,
+    main: bool,
+    acts: &mut Vec<Action>,
+) {
     let asks = waiting(&st.log);
     let (th, cat) = (cx.th, cx.cat);
     let fresh = matches!(st.log.last(), Some(Entry::Assistant(t)) if *t == st.asks.text);
     let ready = if fresh { message(&asks, &st.asks) } else { String::new() };
+    let at = if fresh { st.asks.at.min(asks.len().saturating_sub(1)) } else { 0 };
+    let last = at + 1 >= asks.len();
     let mut send = None;
     ui.horizontal_wrapped(|ui| {
-        // Send under the field, or Apply, stays the one primary
-        if Button::secondary(&cat.t("ai.ask.send")).small().enabled(!ready.is_empty()).show(ui, th).clicked() {
-            send = Some(ready.clone());
+        let label = if last { cat.t("ai.ask.send") } else { cat.t("onb.next") };
+        let b = if main { Button::primary(&label) } else { Button::secondary(&label) };
+        if b.enabled(!last || !ready.is_empty()).show(ui, th).clicked() {
+            if last {
+                send = Some(ready.clone());
+            } else {
+                st.asks.at = at + 1;
+            }
         }
-        if Button::quiet(&cat.t("ai.ask.start")).small().show(ui, th).clicked() {
+        if at > 0 && Button::quiet(&cat.t("onb.back")).show(ui, th).clicked() {
+            st.asks.at = at - 1;
+        }
+        if Button::quiet(&cat.t("ai.ask.start")).show(ui, th).clicked() {
             let go = cat.t("ai.ask.start_msg");
             send = Some(if ready.is_empty() { go } else { format!("{ready}\n{go}") });
         }
@@ -236,6 +315,7 @@ mod tests {
             text: String::new(),
             answers: vec!["Simple".into(), String::new()],
             own: vec!["very detailed".into(), String::new()],
+            at: 0,
         };
         assert_eq!(message(&a, &st), "How detailed? very detailed");
     }
