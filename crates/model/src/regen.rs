@@ -90,6 +90,12 @@ const INERT: &[&str] = &[
     // design depth of elements and the project setting: no geometry
     "elem_depth",
     "depth_cfg",
+    // words and facts about work: no geometry
+    "scope_intent",
+    "scope_on",
+    "scope_fact",
+    "scope_place",
+    "scope_type_uid",
 ];
 
 /// Derived tables (written only by regeneration), for comparison with a full regeneration.

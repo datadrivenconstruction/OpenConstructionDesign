@@ -404,7 +404,7 @@ use crate::schema::has_col;
 
 type Flags = BTreeMap<i64, (bool, Option<i64>, Option<String>)>;
 
-fn read_flags(db: &Connection, id: i64) -> Result<Flags, Error> {
+pub(crate) fn read_flags(db: &Connection, id: i64) -> Result<Flags, Error> {
     if !has_table(db, "wall_layer_flag")? {
         return Ok(Flags::new());
     }
