@@ -174,7 +174,7 @@ pub(crate) fn place_bubbles(ends: &[(Pos2, egui::Vec2)]) -> Vec<Pos2> {
 
 /// Model-tool element layer: below room labels, handles and the draft.
 pub fn paint_layer(p: &egui::Painter, ed: &mut Editor, t: &Tokens, to_s: &dyn Fn(V2) -> Pos2) {
-    ed.tool.layer.sync(&ed.model, ed.level, ed.revision);
+    ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
     draw_layer(p, ed, t, &pal(t), to_s);
     crate::struct_props::paint_sel(p, ed, t.ov().selection, to_s);
 }

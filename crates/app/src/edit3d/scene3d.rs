@@ -88,6 +88,9 @@ impl Part {
     }
 }
 
+/// A provider's fingerprints from the previous build of one cache (see `dirty_levels`).
+pub type Seen = Option<Box<dyn std::any::Any + Send>>;
+
 /// Provider of a category's bodies.
 pub trait SceneProvider: Send + Sync {
     /// Unique key (`"column"`, `"footing"`, ...): the same key replaces the built-in provider.
@@ -117,8 +120,10 @@ pub trait SceneProvider: Send + Sync {
         None
     }
     /// Levels with changed bodies after an edit of `tables()` (`None` means by `main_table`):
-    /// the provider compares its own fingerprints; an empty list means no rebuild is needed.
-    fn dirty_levels(&self, _ed: &Editor) -> Option<Vec<i64>> {
+    /// the provider compares its fingerprints with `seen`, which the scene cache keeps for it (one
+    /// per cache: another view or editor must not consume the change); an empty list means no
+    /// rebuild is needed.
+    fn dirty_levels(&self, _ed: &Editor, _seen: &mut Seen) -> Option<Vec<i64>> {
         None
     }
 }
@@ -307,6 +312,8 @@ pub struct Cache {
     slot_epoch: u64,
     /// (part mesh, drawn tag) to the part with that tag: the base Arc is held so its address stays its own.
     retagged: HashMap<(usize, u32), (Arc<SceneMesh>, Arc<SceneMesh>)>,
+    /// provider -> its fingerprints at this cache's last build.
+    seen: HashMap<&'static str, Seen>,
 }
 
 enum Dirty {
@@ -315,7 +322,7 @@ enum Dirty {
     Levels(HashSet<i64>),
 }
 
-fn dirty(p: &dyn SceneProvider, ch: &Changes, c: &Cache, ed: &Editor) -> Dirty {
+fn dirty(p: &dyn SceneProvider, ch: &Changes, c: &mut Cache, ed: &Editor) -> Dirty {
     if ch.is_empty() {
         return Dirty::None;
     }
@@ -327,7 +334,7 @@ fn dirty(p: &dyn SceneProvider, ch: &Changes, c: &Cache, ed: &Editor) -> Dirty {
         return Dirty::None;
     }
     if !ch.all {
-        if let Some(ls) = p.dirty_levels(ed) {
+        if let Some(ls) = p.dirty_levels(ed, c.seen.entry(p.key()).or_default()) {
             return Dirty::Levels(ls.into_iter().collect());
         }
     }

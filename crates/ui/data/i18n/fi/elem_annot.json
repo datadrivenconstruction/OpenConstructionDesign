@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Merkinnät kuuluvat omaan näkymäänsä eivätkä ne ole luetteloissa. Etsi ja muokkaa niitä näkymän merkintätyökaluilla."
+ "elem.no.anno_schedule": "Merkinnät kuuluvat omaan näkymäänsä eivätkä ne ole luetteloissa. Etsi ja muokkaa niitä näkymän merkintätyökaluilla.",
+ "elem.no.anno_3d": "Merkinnät piirretään vain omaan 2D-näkymäänsä, eikä niillä ole 3D-kappaletta. Muokkaa niitä näkymässä, johon ne on sijoitettu."
 }

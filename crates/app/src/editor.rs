@@ -353,6 +353,8 @@ pub struct Editor {
     pub topo: crate::topo::State,
     /// Structural outlines of the level (schema 26) for picking in plan.
     pub struct_fp: structx::StructFp,
+    /// Rebar and analytical layers shown in this editor's views.
+    pub hosted: crate::rebar_scene::Shown,
     /// The running heavy edit: computed on a worker, applied here as one undo step.
     pub heavy: Option<crate::heavy::Heavy>,
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
@@ -523,6 +525,7 @@ impl Editor {
             big: Default::default(),
             topo: Default::default(),
             struct_fp: Default::default(),
+            hosted: Default::default(),
             heavy: None,
             bg: false,
             undo: vec![],
@@ -650,6 +653,7 @@ impl Editor {
         self.reload_model()?;
         self.scoped_key = scoped::key(self);
         self.struct_reload();
+        self.big.plan_sync(&self.model, self.level);
         self.revision += 1;
         crate::room_watch::after_reload(self);
         Ok(())
@@ -1537,7 +1541,10 @@ impl Editor {
         let far = |s: Sel| (s, f64::MAX);
         let cw = f(self.cw_pick(p).filter(|c| !matches!(c.0, Sel::Slab(_))))
             .or_else(|| f(self.struct_pick(p)))
+            .or_else(|| f(self.big.plan_pick(self.level, p, self.tool.radius)))
             .or_else(|| f(self.mass_pick(p).map(|id| far(Sel::Mass(id)))))
+            // a click right on a bar takes the bar; the rest of the host's fill takes the host
+            .or_else(|| f(self.bar_pick(p)))
             .or_else(|| f(self.body_pick(p, false).map(|(k, id)| far(Sel::Body(k, id)))))
             .or_else(|| f(self.hosted_pick(p)))
             .or_else(|| f(self.room_pick(p).map(|id| far(Sel::Room(id)))))

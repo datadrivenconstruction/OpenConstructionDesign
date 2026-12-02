@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Annoteringar hör till sin vy och listas inte i scheman. Använd vyns annoteringsverktyg för att hitta och redigera dem."
+ "elem.no.anno_schedule": "Annoteringar hör till sin vy och listas inte i scheman. Använd vyns annoteringsverktyg för att hitta och redigera dem.",
+ "elem.no.anno_3d": "Annoteringar ritas bara i sin 2D-vy och har ingen 3D-kropp. Redigera dem i vyn där de placerades."
 }

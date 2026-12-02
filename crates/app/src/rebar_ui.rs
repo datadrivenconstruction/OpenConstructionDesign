@@ -603,15 +603,15 @@ pub fn register(app: &mut EditorApp) {
         }
     });
     app.register_command("str.analytical", |a| {
-        let on = !crate::rebar_scene::analytical_shown();
-        crate::rebar_scene::set_analytical_shown(on);
+        let on = !a.ed.hosted.analytical;
+        a.ed.hosted.analytical = on;
         UI.with(|s| s.borrow_mut().analytical = on);
         refresh_views(a);
         a.ed.say(Severity::Info, t(if on { "rebar.an.shown" } else { "rebar.an.hidden" }));
     });
     app.register_command("str.analytical_export", export_json);
     app.register_command("str.rebar_toggle", |a| {
-        crate::rebar_scene::set_rebar_shown(!crate::rebar_scene::rebar_shown());
+        a.ed.hosted.rebar = !a.ed.hosted.rebar;
         refresh_views(a);
     });
 }
@@ -1234,7 +1234,7 @@ fn analytical_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut UiState)
     let a = st.an.as_ref().map(|x| x.1.clone());
     let mut open = true;
     let (mut json, mut apply, mut clear) = (false, false, false);
-    let mut shown = crate::rebar_scene::analytical_shown();
+    let mut shown = app.ed.hosted.analytical;
     let (ru, lu) = (
         matches!(app.sh.cat.lang, ddc_ui::i18n::Lang::Ru),
         LenUnit::of(app.ed.tool.units),
@@ -1313,8 +1313,8 @@ fn analytical_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut UiState)
             ui.separator();
             json = Button::secondary(&t("rebar.an.export")).show(ui, &th).clicked();
         });
-    if shown != crate::rebar_scene::analytical_shown() {
-        crate::rebar_scene::set_analytical_shown(shown);
+    if shown != app.ed.hosted.analytical {
+        app.ed.hosted.analytical = shown;
         refresh_views(app);
     }
     if apply || clear {

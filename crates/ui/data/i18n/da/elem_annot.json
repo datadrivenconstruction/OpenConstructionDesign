@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Annoteringer hører til deres visning og er ikke med i skemaer. Brug visningens annoteringsværktøjer til at finde og redigere dem."
+ "elem.no.anno_schedule": "Annoteringer hører til deres visning og er ikke med i skemaer. Brug visningens annoteringsværktøjer til at finde og redigere dem.",
+ "elem.no.anno_3d": "Annoteringer tegnes kun i deres 2D-visning og har intet 3D-legeme. Rediger dem i den visning, hvor de blev placeret."
 }

@@ -178,6 +178,8 @@ pub struct Big {
     mep_src: HashMap<i64, (Arc<Vec<ddc_model::MepBody>>, u64, Vec<usize>)>,
     /// Height the cables were placed at.
     cables_dz: Option<u64>,
+    /// Model change and level `plan_sync` read the outlines at.
+    plan_head: Option<(u64, i64)>,
 }
 
 /// What the component scene is made of on every level: the meshes in their display colours and
@@ -281,6 +283,54 @@ impl Big {
             }),
             _ => vec![],
         }
+    }
+
+    /// Plan outlines read from the model, so the plan picks runs and components before any 3D
+    /// scene is composed; the scene refines them later from the same rows.
+    pub fn plan_sync(&mut self, m: &Model, level: i64) {
+        let head = m.change_head();
+        if self.plan_head == Some((head, level)) {
+            return;
+        }
+        self.plan_head = Some((head, level));
+        self.axes.clear();
+        for id in m.mep_run_info().unwrap_or_default().into_keys() {
+            if let Ok(s) = m.mep_run(id) {
+                let half = run_half(&s);
+                self.axes.insert(id, Axis { level: s.level, points: s.points, half });
+            }
+        }
+        self.comp_at = m
+            .sql()
+            .prepare("SELECT c.id, q.wx, q.wy FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1")
+            .and_then(|mut st| {
+                st.query_map([level], |r| Ok((r.get(0)?, v2(r.get(1)?, r.get(2)?))))?
+                    .collect()
+            })
+            .unwrap_or_default();
+    }
+
+    /// The run or component nearest to `p` within `r` (a point inside an outline is at 0).
+    pub fn plan_pick(&self, level: i64, p: V2, r: f64) -> Option<(Sel, f64)> {
+        self.plan_sels(level)
+            .into_iter()
+            .filter_map(|s| {
+                let d = self
+                    .outlines(s)
+                    .iter()
+                    .filter(|o| o.len() >= 3)
+                    .map(|o| {
+                        if crate::selection::inside_poly(p, o) {
+                            return 0.0;
+                        }
+                        (0..o.len())
+                            .map(|i| (crate::snap::closest_on_segment(p, o[i], o[(i + 1) % o.len()]).0 - p).len())
+                            .fold(f64::MAX, f64::min)
+                    })
+                    .fold(f64::MAX, f64::min);
+                (d <= r).then_some((s, d))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
     }
 
     /// Level runs and components (for box selection, isolation, Tab).
@@ -1605,6 +1655,20 @@ mod tests {
             assert!((c.total - 1000.0).abs() < 1e-6, "{name}: {}", c.total);
             assert!(c.devices.iter().all(|d| d.connected), "{name}: {:?}", c.devices);
         }
+    }
+
+    #[test]
+    fn plan_picks_runs_before_any_scene() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        demo(&mut ed).unwrap();
+        ed.reload().unwrap();
+        let runs: Vec<Sel> = ed.big.plan_sels(ed.level).into_iter().filter(|s| matches!(s, Sel::Mep(_))).collect();
+        assert!(!runs.is_empty(), "the plan has no run before the 3D scene");
+        let o = ed.big.outlines(runs[0]);
+        let p = (o[0][0] + o[0][2]) * 0.5;
+        let hit = crate::selection::candidates(&ed, p, 0.05, |_| true);
+        assert!(hit.iter().flatten().any(|s| *s == runs[0]), "{hit:?}");
+        assert_eq!(ed.pick_at(p, &|_| true), Some(runs[0]));
     }
 
     #[test]

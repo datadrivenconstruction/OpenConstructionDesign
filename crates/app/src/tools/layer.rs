@@ -43,7 +43,7 @@ pub enum Cls {
 
 #[derive(Default)]
 pub struct Layer {
-    key: Option<(u64, i64)>,
+    key: Option<(u64, i64, crate::rebar_scene::Shown)>,
     /// (name, start, end) — plan-view extents (2D, if set), otherwise model extents.
     pub grids: Vec<(String, V2, V2)>,
     /// Grid line bubbles (start, end), parallel to `grids`.
@@ -76,15 +76,15 @@ fn ids(m: &Model, sql: &str, level: i64) -> Vec<i64> {
 
 impl Layer {
     /// Re-read if the model or level changed.
-    pub fn sync(&mut self, m: &Model, level: i64, rev: u64) {
-        if self.key == Some((rev, level)) {
+    pub fn sync(&mut self, m: &Model, level: i64, rev: u64, hosted: crate::rebar_scene::Shown) {
+        if self.key == Some((rev, level, hosted)) {
             return;
         }
-        *self = Layer::load(m, level);
-        self.key = Some((rev, level));
+        *self = Layer::load(m, level, hosted);
+        self.key = Some((rev, level, hosted));
     }
 
-    fn load(m: &Model, level: i64) -> Layer {
+    fn load(m: &Model, level: i64, hosted: crate::rebar_scene::Shown) -> Layer {
         let gfx = m.view_paint(ViewKey::Plan(level)).ok();
         let no_grid = gfx
             .as_ref()
@@ -263,7 +263,7 @@ impl Layer {
                 l.comps.push((v2(c.at.0, c.at.1), sh));
             }
         }
-        for (axis, c, pts, closed) in crate::rebar_scene::plan_polys(m, level) {
+        for (axis, c, pts, closed) in crate::rebar_scene::plan_polys(m, level, hosted) {
             let cls = if axis { Cls::MepAxis(c) } else { Cls::Mep(c) };
             l.polys.push((cls, pts, closed, PhaseShow::Normal));
         }
@@ -328,10 +328,10 @@ mod tests {
             })
             .unwrap();
         let ps = m.phases().unwrap();
-        assert!(cols(&Layer::load(&m, lv))
+        assert!(cols(&Layer::load(&m, lv, Default::default()))
             .iter()
             .all(|s| *s == PhaseShow::Normal));
-        assert!(!cols(&Layer::load(&m, lv)).is_empty());
+        assert!(!cols(&Layer::load(&m, lv, Default::default())).is_empty());
         // view in the first phase: the column is created later — absent from the layer
         let v = ViewKey::Plan(lv);
         m.set_view_phase(
@@ -342,7 +342,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(cols(&Layer::load(&m, lv)).is_empty());
+        assert!(cols(&Layer::load(&m, lv, Default::default())).is_empty());
         // demolished in the view phase, "Demolition" filter — dashed
         m.demolish(&[("col", c)], ps[2].id).unwrap();
         m.set_view_phase(
@@ -353,7 +353,7 @@ mod tests {
             },
         )
         .unwrap();
-        let l = Layer::load(&m, lv);
+        let l = Layer::load(&m, lv, Default::default());
         assert!(!cols(&l).is_empty() && cols(&l).iter().all(|s| *s == PhaseShow::Dashed));
     }
 }

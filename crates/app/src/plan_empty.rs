@@ -180,7 +180,7 @@ mod tests {
         ed.model.add_mep_run(&spec).unwrap();
         ed.reload().unwrap();
         assert!(ed.walls.is_empty() && ed.rooms.is_empty());
-        ed.tool.layer.sync(&ed.model, ed.level, ed.revision);
+        ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
         let n = drawn(&ed);
         assert!(n > 0, "a pipe is drawn content");
         assert_eq!(plan_empty_kind(n, n, OFF, Some(2)), None);
