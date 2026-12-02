@@ -217,14 +217,25 @@ pub fn compact(text: &str) -> String {
     }
 }
 
-/// Empty `required` lists go, and the top-level title and why lose the description the
-/// system prompt gives once.
+/// Empty `required` lists and `additionalProperties: false` go (the catalog validates every
+/// call, so the wire need not repeat it per object), and the top-level title and why lose the
+/// description the system prompt gives once.
 fn lean(v: &mut J, top: bool) {
     let Some(o) = v.as_object_mut() else {
         return;
     };
     if o.get("required").and_then(J::as_array).is_some_and(|a| a.is_empty()) {
         o.remove("required");
+    }
+    if o.get("additionalProperties") == Some(&J::Bool(false)) {
+        o.remove("additionalProperties");
+    }
+    // sizes are validated by the catalog and stated in the tool text; an enum implies its type
+    for k in ["maxLength", "maxItems", "minItems"] {
+        o.remove(k);
+    }
+    if o.contains_key("enum") && o.get("type").and_then(J::as_str) == Some("string") {
+        o.remove("type");
     }
     if let Some(p) = o.get_mut("properties").and_then(J::as_object_mut) {
         for (k, x) in p.iter_mut() {
@@ -768,6 +779,25 @@ mod tests {
         assert!(core.iter().all(|t| t.name != "move_elements" && t.name != "deliver_project"));
         let ro = chat_schemas(Mode::ReadOnly, true, &all);
         assert!(ro.iter().all(|t| t.name != "generate_project"));
+    }
+
+    #[test]
+    fn the_chat_wire_does_not_repeat_closed_objects() {
+        let all: BTreeSet<String> = groups().iter().map(|g| g.name.clone()).collect();
+        let _on = generator_tools_scope(true);
+        for t in chat_schemas(Mode::Propose, true, &all) {
+            if t.name == LOAD_TOOLS || t.name == HELP {
+                continue;
+            }
+            let text = t.input_schema.to_string();
+            for k in ["additionalProperties", "maxLength", "maxItems", "minItems"] {
+                assert!(!text.contains(k), "{} {k}", t.name);
+            }
+        }
+        // the catalog itself still closes every object and validates the call
+        let spec = catalog::find("create_elements").unwrap();
+        let e = catalog::validate(spec, &json!({"bogus": 1})).unwrap_err();
+        assert!(e.contains("unknown field bogus"), "{e}");
     }
 
     /// What the chat description of a tool leaves out is still in `help <tool>`.
