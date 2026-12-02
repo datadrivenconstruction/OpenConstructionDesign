@@ -14,6 +14,9 @@ use ddc_ai::CallCx;
 use ddc_model::{ParamOrigin, ParamRow, TypeScope};
 use serde_json::{json, Value as J};
 
+/// An outline is read whole, so it can be sent back changed.
+const VALUE_MAX: usize = 6000;
+
 /// `wall:12`, `door:5` or `n3` style references of any family: the family and the row id.
 pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String> {
     let text = a["ref"].as_str().ok_or("ref must be text such as wall:12")?.trim();
@@ -61,7 +64,7 @@ pub fn elem_describe(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
                 "editable": r.editable,
                 "formula": r.formula,
                 "origin": origin_word(r.origin),
-                "value": r.value.as_deref().map(fmt::text),
+                "value": r.value.as_deref().map(|v| fmt::clip(v, VALUE_MAX)),
             })
         })
         .collect();
@@ -98,10 +101,13 @@ fn scope_of(a: &J) -> Result<TypeScope, String> {
 
 pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (f, id) = elem_of(c, a)?;
-    let name = a["name"].as_str().ok_or("name must be text")?.trim().to_string();
+    let mut name = a["name"].as_str().ok_or("name must be text")?.trim().to_string();
     let value = a["value"].as_str().ok_or("value must be text")?.to_string();
     let scope = scope_of(a)?;
     let Cap::Yes(_) = f.set_param else { return Err(format!("{} parameters cannot be set", f.table)) };
+    if let Some(n) = crate::elem::api::listed_name(&c.ed.model, f.table, id, &name) {
+        name = n;
+    }
     let rows = list(c, f, id)?;
     let row = rows
         .iter()
@@ -112,7 +118,7 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             format!("{}:{id} has no parameter {}; elem_describe lists them: {have}", f.table, fmt::text(&name))
         })?;
     if !row.editable {
-        let why = if row.formula { "it is computed by a family formula" } else { "it is edited by the kind's own tools" };
+        let why = if row.formula { "it is computed by a family formula".to_string() } else { crate::elem::api::read_only_why(f.table, &name) };
         return Err(format!("{} cannot be set: {why}", fmt::text(&name)));
     }
     if !row.instance && scope == TypeScope::Auto {
