@@ -93,11 +93,12 @@ pub fn find_types(m: &Model, a: &J) -> Result<Vec<J>, String> {
             let conns: Vec<J> = ports
                 .iter()
                 .map(|p| {
+                    let dir = [p.dir.x, p.dir.y, p.dir.z].map(|v| (v * 100.0).round() / 100.0);
                     json!({
                         "name": p.name, "kind": p.domain.name(),
                         "system": p.system.map(|s| s.name()),
                         "dn_mm": (p.size * 1e4).round() / 10.0,
-                        "dir": [p.dir.x, p.dir.y, p.dir.z].map(|v| (v * 100.0).round() / 100.0),
+                        "dir": dir,
                     })
                 })
                 .collect();
