@@ -10179,14 +10179,14 @@
             "type": "integer"
           },
           "members": {
-            "description": "column:ID / beam:ID in type order: base_plate column; pinned, rigid_end_plate support then beam; splices lower/first then upper/second; truss_gusset chord then webs; bracing_gusset host(s) then braces; purlin_cleat rafter then purlin; stair_stringer support then stringer; sphere_node all members. Omit for bulk",
+            "description": "column:ID / beam:ID in type order: base_plate column; pinned, rigid_end_plate support then beam; splices lower/first then upper/second; truss_gusset chord then webs; bracing_gusset host(s) then braces; purlin_cleat rafter then purlin; stair_stringer support then stringer; sphere_node all members; post_cap post then beam on it; beam_bracket and mortise_tenon support then member; half_lap the two members; dowel_seat (concrete) support then seated beam. Omit for bulk",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "params": {
-            "description": "bolt, plate, leg, gap, embed, ball (mm); class (4.6, 8.8, 10.9); rows, cols, anchors; variant (fin, end_plate, cover); stiffeners; side (1, -1)",
+            "description": "bolt, plate, leg, gap, embed, ball (mm); class (4.6, 8.8, 10.9); rows, cols, anchors; variant (fin, end_plate, cover); stiffeners; side (1, -1); pin (mm: screw, dowel, peg or bar diameter of the timber and concrete families); mat (steel/timber/concrete per member, read from the member types when left out)",
             "type": "object"
           },
           "title": {
@@ -10195,7 +10195,7 @@
             "type": "string"
           },
           "type": {
-            "description": "Connection type; auto (default, with no members) picks the type of every free node",
+            "description": "Connection type; auto (default) picks the type: of every free steel node with no members, of every typed node among the named members (any material) with members",
             "enum": [
               "auto",
               "base_plate",
@@ -10207,7 +10207,12 @@
               "bracing_gusset",
               "purlin_cleat",
               "stair_stringer",
-              "sphere_node"
+              "sphere_node",
+              "post_cap",
+              "beam_bracket",
+              "half_lap",
+              "mortise_tenon",
+              "dowel_seat"
             ],
             "type": "string"
           },
@@ -10281,7 +10286,7 @@
       "summary": "Plan: steel connections as real plates, bolts and welds from the catalogue, sized to the sections and angles and rebuilt when a section changes. Name members with a type, or omit members for every free node of the type (auto: all types) at a level. Connections are not checked by analysis.",
       "surface": "all",
       "text": "api.cmd.connect_members",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": true,
@@ -16392,6 +16397,210 @@
       "summary": "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.",
       "surface": "all",
       "text": "api.cmd.power_devices",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "suggest_connections",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "Level id",
+            "type": "integer"
+          },
+          "members": {
+            "description": "column:ID, beam:ID, brace:ID",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "selection": {
+            "description": "true: the selected columns, beams and braces",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.",
+      "surface": "all",
+      "text": "api.cmd.suggest_connections",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "check_connections",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "description": "Placed connections: steel_conn:ID (default: all, or those at level)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "level": {
+            "description": "Level id",
+            "type": "integer"
+          },
+          "members": {
+            "description": "column:ID, beam:ID, brace:ID",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "params": {
+            "description": "Params of the proposed connection, as connect_members takes them",
+            "type": "object"
+          },
+          "selection": {
+            "description": "true: the selected columns, beams and braces",
+            "type": "boolean"
+          },
+          "type": {
+            "description": "A proposed connection instead: its type, with members and params",
+            "enum": [
+              "base_plate",
+              "pinned",
+              "rigid_end_plate",
+              "beam_splice",
+              "column_splice",
+              "truss_gusset",
+              "bracing_gusset",
+              "purlin_cleat",
+              "stair_stringer",
+              "sphere_node",
+              "post_cap",
+              "beam_bracket",
+              "half_lap",
+              "mortise_tenon",
+              "dowel_seat"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): bolt and fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size and clashes, each with rule, severity, part and a hint to fix it. Geometry only, no force check.",
+      "surface": "all",
+      "text": "api.cmd.check_connections",
       "version": 1
     },
     {

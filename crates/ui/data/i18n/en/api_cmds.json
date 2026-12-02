@@ -76,7 +76,7 @@
   "api.cmd.rerun_recipe": "Rebuild a recipe with new parameters",
   "api.cmd.generate_project": "Plan a whole building from a brief",
   "api.cmd.revise_project": "Change a project by a patch on its spec",
-  "api.cmd.connect_members": "Plan steel connections: plates, bolts and welds",
+  "api.cmd.connect_members": "Plan connections of any material: plates, bolts, screws, dowels, welds, seats",
   "api.cmd.place_fixtures": "Plan fixtures and devices from the library",
   "api.cmd.route_mep": "Plan a routed network from a source to targets",
   "api.cmd.supply_fixtures": "Plan water and waste to every plumbing fixture",

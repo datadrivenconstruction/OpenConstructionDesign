@@ -1,6 +1,7 @@
 //! `connect_members` through the chat: a steel gazebo gets every node in one request, applied
 //! in one undo step; named members give one connection; a bad request is refused. A truss hall
-//! generated as a hangar applies with its outfit.
+//! generated as a hangar applies with its outfit. Timber and concrete members get typed
+//! proposals, connect by members alone and report a bad layout with a hint.
 
 use crate::{e2e_ai_common, e2e_common};
 
@@ -123,6 +124,93 @@ fn named_members_give_one_connection_and_bad_ones_are_refused() {
     let spec = &conns[0].1;
     assert_eq!(spec.kind.key(), "pinned");
     assert_eq!(spec.params.bolt, Some(0.016));
+}
+
+/// A glulam beam on a timber post and a precast beam seated on a concrete column.
+fn mixed() -> (Editor, i64, Vec<i64>, Vec<i64>) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l0 = add_level(&mut ed, "L0", 0.0);
+    let m = &mut ed.model;
+    let post_t = m.add_member_type("post 160", &Shape::Rect { b: 0.16, h: 0.16 }, "GL24h glulam").unwrap();
+    let glu_t = m.add_member_type("GL 120x240", &Shape::Rect { b: 0.12, h: 0.24 }, "GL24h glulam").unwrap();
+    let col_t = m.add_member_type("RC 400", &Shape::Rect { b: 0.4, h: 0.4 }, "Concrete C30/37").unwrap();
+    let rcb_t = m.add_member_type("RC 300x500", &Shape::Rect { b: 0.3, h: 0.5 }, "Concrete C30/37").unwrap();
+    let col = |t: i64, at: (f64, f64)| ColumnSpec {
+        level: l0,
+        top_level: None,
+        member_type: t,
+        structural: true,
+        at,
+        base_offset: 0.0,
+        top_offset: 3.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let cols = m.add_columns(&[col(post_t, (0.0, 0.0)), col(col_t, (8.0, 0.0)), col(post_t, (0.0, 6.0))]).unwrap();
+    let beam = |t: i64, a: (f64, f64, f64), b: (f64, f64, f64)| BeamSpec {
+        level: l0,
+        member_type: t,
+        a,
+        b,
+        bulge: 0.0,
+        yjust: Default::default(),
+        zjust: Default::default(),
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::None,
+        join_end: BeamJoin::None,
+    };
+    let beams = m
+        .add_beams(&[
+            beam(glu_t, (-2.0, 0.0, 3.126), (2.0, 0.0, 3.126)),
+            beam(rcb_t, (5.0, 0.0, 3.26), (11.0, 0.0, 3.26)),
+            beam(glu_t, (0.08, 6.0, 2.5), (3.0, 6.0, 2.5)),
+        ])
+        .unwrap();
+    (ed, l0, cols, beams)
+}
+
+#[test]
+fn timber_and_concrete_nodes_are_suggested_connected_and_checked() {
+    let (mut ed, l0, cols, beams) = mixed();
+    let post = format!("column:{}", cols[0]);
+    let glulam = format!("beam:{}", beams[0]);
+    let (mut s, p) = run(
+        &mut ed,
+        vec![
+            tool("suggest_connections", json!({"level": l0})),
+            tool(
+                "connect_members",
+                json!({"title": "Post cap", "members": [post, glulam]}),
+            ),
+            tool(
+                "connect_members",
+                json!({"title": "Seat", "type": "dowel_seat",
+                       "members": [format!("column:{}", cols[1]), format!("beam:{}", beams[1])]}),
+            ),
+            tool(
+                "check_connections",
+                json!({"type": "mortise_tenon", "members": [format!("column:{}", cols[2]), format!("beam:{}", beams[2])], "params": {"pin": 40}}),
+            ),
+        ],
+    );
+    let r = tool_results(&p);
+    assert!(r.iter().all(|x| !x.1), "{r:?}");
+    assert!(r[0].0.contains("post_cap") && r[0].0.contains("dowel_seat") && r[0].0.contains("embedded"), "{}", r[0].0);
+    assert!(r[3].0.contains("\"hint\""), "{}", r[3].0);
+    apply_and_check(&mut s, &mut ed);
+    let conns = ed.model.steel_conns().unwrap();
+    let kinds: Vec<&str> = conns.iter().map(|c| c.1.kind.key()).collect();
+    assert_eq!(kinds, ["post_cap", "dowel_seat"]);
+    for (id, _) in &conns {
+        let rep = ed.model.steel_conn_report(*id).unwrap();
+        assert!(rep.error.is_none() && rep.findings.iter().all(|f| !f.rule.is_error()), "{id}: {:?} {:?}", rep.error, rep.findings);
+    }
+    let solids = count(&ed.model, "solid");
+    ed.undo();
+    assert_eq!(count(&ed.model, "steel_conn"), 0, "one Apply is one undo step");
+    assert!(count(&ed.model, "solid") < solids, "the parts go with it");
 }
 
 /// H16 through the tool path: run_generator builds the hangar, Apply puts its outfit in the model.

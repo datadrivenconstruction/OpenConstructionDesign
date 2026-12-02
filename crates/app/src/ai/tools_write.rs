@@ -754,6 +754,49 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
                 params: params.clone(),
             })
             .collect()
+    } else if kind.is_none() {
+        // named members with no type: every typed connection among them, family by material
+        let pairs: Vec<(String, i64)> = refs
+            .iter()
+            .filter_map(|r| match r.id {
+                plan::IdOrNew::Id(id) => Some((r.cat.clone(), id)),
+                plan::IdOrNew::New(_) => None,
+            })
+            .collect();
+        if pairs.len() != refs.len() {
+            return Err("type is needed when a member is new in the plan".into());
+        }
+        let found = c.ed.model.conn_suggest(Some(&pairs), None).map_err(|e| e.to_string())?;
+        let given = ddc_geom::steel::Params::parse(&params)?;
+        // a column foot is meant only when the members do not meet each other
+        let specs: Vec<_> = found.into_iter().filter_map(|s| s.spec).collect();
+        let joined = specs.iter().any(|s| s.members.len() > 1);
+        let items: Vec<NewElem> = specs
+            .into_iter()
+            .filter(|s| !joined || s.members.len() > 1)
+            .map(|s| {
+                let mut p = s.params.clone();
+                for k in ddc_geom::steel::Params::keys() {
+                    if let Some(v) = param_of(&given, k) {
+                        let _ = p.set(k, &v);
+                    }
+                }
+                NewElem::SteelConn {
+                    level: s.level,
+                    kind: s.kind.key().to_string(),
+                    members: s
+                        .members
+                        .iter()
+                        .map(|(cat, id)| ElRef { cat: cat.clone(), id: plan::IdOrNew::Id(*id) })
+                        .collect(),
+                    params: p.text(),
+                }
+            })
+            .collect();
+        if items.is_empty() {
+            return Err("these members meet nowhere that a connection part fits, or every node already has one (suggest_connections lists the topology and reasons)".into());
+        }
+        items
     } else {
         let kind = kind.ok_or("type is needed when members are named")?;
         let (lo, hi) = kind.arity();
@@ -790,6 +833,16 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     }
     o.put("note", &json!("connections are not checked by analysis until member forces exist"));
     Ok(o.finish().into())
+}
+
+/// One parameter of `p` as text (mm for lengths), None when unset or the materials.
+fn param_of(p: &ddc_geom::steel::Params, k: &str) -> Option<String> {
+    if k == "mat" {
+        return None;
+    }
+    p.text()
+        .split(';')
+        .find_map(|kv| kv.split_once('=').filter(|x| x.0 == k).map(|x| x.1.to_string()))
 }
 
 /// The detailing sheet of a connection on existing members, built without storing it:

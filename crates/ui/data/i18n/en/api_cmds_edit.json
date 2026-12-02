@@ -26,5 +26,7 @@
   "api.cmd.elem_describe": "List every parameter of one element with kind, unit and value",
   "api.cmd.elem_set": "Set one parameter of one element",
   "api.cmd.elem_set_type": "Give one element another type or a copy of its type",
-  "api.cmd.mate_connectors": "Join two components at their connectors, moving the second"
+  "api.cmd.mate_connectors": "Join two components at their connectors, moving the second",
+  "api.cmd.suggest_connections": "Typed connections for members of any material, with the family and the reason",
+  "api.cmd.check_connections": "Spacing, edge and clash findings of connections, with fix hints"
 }
