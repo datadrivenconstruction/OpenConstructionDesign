@@ -335,7 +335,7 @@ fn fs_ground(i: VOut) -> @location(0) vec4<f32> {
 
 // face tag without the category bits and, for plain tags, without the texture layer (bits 16-23)
 fn base_tag(t: u32) -> u32 {
-    if ((t & 0xF0000000u) == 0u) { return t & 0xF000FFFFu; }
+    if ((t & 0xF0000000u) == 0u) { return t & 0xF0007FFFu; }
     // a leaf card keeps its data in the low colour bits: the colour is their middle
     if (is_card(t)) { return (t & 0xF0F8F8F8u) | 0x040404u; }
     return t & 0xF0FFFFFFu;
@@ -475,7 +475,7 @@ fn shade(i: VOut) -> vec4<f32> {
         tone = card_tone(i.tag, tx.y);
     }
     var n = normalize(i.nrm);
-    if (is_card(i.tag)) { n = normalize(i.snrm); }
+    if (is_card(i.tag) || ((i.tag & 0xF0008000u) == 0x8000u)) { n = normalize(i.snrm); }
     let to_eye = u.eye.xyz - i.world;
     if (dot(n, to_eye) < 0.0 && !is_card(i.tag)) { n = -n; }
     let l = normalize(-u.light_dir.xyz);

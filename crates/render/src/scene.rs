@@ -20,6 +20,12 @@ pub const TAG_GLASS: u32 = 8;
 pub const TAG_MULLION: u32 = 9;
 pub const TAG_PANEL: u32 = 10;
 pub const TAG_SLAB: u32 = 11;
+/// A plain face tag with this bit is shaded with its interpolated corner normals (round bodies).
+pub const TAG_SMOOTH: u32 = 0x8000;
+
+pub fn is_smooth(tag: u32) -> bool {
+    tag & 0xF000_0000 == 0 && tag & TAG_SMOOTH != 0
+}
 /// Face colour directly in the tag: `TAG_RGB | 0xRRGGBB` (network systems); with `TAG_TRANSLUCENT` —
 /// a semi-transparent shell (insulation, cladding), drawn in the glass pass.
 pub const TAG_RGB: u32 = 0x4000_0000;

@@ -37,8 +37,8 @@ impl Lod {
     pub fn segments(self) -> usize {
         match self {
             Lod::Coarse => 12,
-            Lod::Medium => 24,
-            Lod::Fine => 48,
+            Lod::Medium => 32,
+            Lod::Fine => 64,
         }
     }
 }

@@ -25,6 +25,7 @@ pub mod reveal;
 pub mod reveal_export;
 pub mod scene;
 pub mod selset;
+mod shade;
 #[cfg(feature = "gpu")]
 pub mod synth;
 pub mod texture;

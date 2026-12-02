@@ -464,3 +464,15 @@ mod shared_evaluator {
         assert_eq!(sheet("round(W, D)", false, true).unwrap().d, LENGTH);
     }
 }
+
+#[test]
+fn round_bodies_have_fine_facets_at_medium_and_stay_cheap() {
+    // a facet turns the surface by 360/n degrees: 32 segments is 11.25 degrees
+    assert!(Lod::Medium.segments() >= 32 && Lod::Fine.segments() >= 64);
+    let f = Family::parse("family Pipe
+revolve P rect(0, 0, 0.1m, 0.2m)
+").unwrap();
+    let b = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap();
+    // side and two caps: about 4 triangles per segment
+    assert!(b.mesh.triangles.len() <= 5 * Lod::Medium.segments(), "{}", b.mesh.triangles.len());
+}

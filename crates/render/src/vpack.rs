@@ -318,7 +318,7 @@ impl Welder {
     }
 
     fn tri(&mut self, t: &[Vertex]) {
-        if crate::scene::is_foliage(t[0].tag) {
+        if crate::scene::is_foliage(t[0].tag) || crate::scene::is_smooth(t[0].tag) {
             return self.smooth_tri(t);
         }
         self.room(3);

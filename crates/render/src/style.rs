@@ -102,7 +102,7 @@ pub fn base_tag(tag: u32) -> u32 {
     if tag & 0x8000_0000 != 0 {
         tag
     } else if tag & 0xF000_0000 == 0 {
-        tag & !(ALPHA_MASK | 0x00FF_0000)
+        tag & !(ALPHA_MASK | 0x00FF_0000 | crate::scene::TAG_SMOOTH)
     } else {
         tag & !ALPHA_MASK
     }

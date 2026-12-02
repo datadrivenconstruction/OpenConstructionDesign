@@ -200,7 +200,7 @@ fn lit(v: f64) -> String {
 
 /// Chord sagitta by level of detail (the medium one matches the view).
 fn sag(lod: Lod) -> f64 {
-    gsolid::VIEW_SAG * 24.0 / lod.segments() as f64
+    gsolid::VIEW_SAG * Lod::Medium.segments() as f64 / lod.segments() as f64
 }
 
 fn poly(pts: &[V2]) -> String {
