@@ -17,9 +17,6 @@ TIERS = ("fast", "generator", "heavy", "all")
 
 # crates that run whole in the generator tier and not at all in the others
 GENERATOR_CRATES = {"ddc-gen"}
-
-# crates that run whole in the heavy tier and not at all in the fast one
-HEAVY_CRATES = {"bigfile-bench"}
 # units of tools/ci_shard.py that run whole in the heavy tier and not in the fast one
 HEAVY_UNITS = {
     "ddc-app": {"lib:ai_tower", "lib:qa", "lib:layout", "app_ai_b",
@@ -64,7 +61,5 @@ def runs_crate(crate, tier):
     if tier == "all":
         return True
     if tier == "fast":
-        return crate not in GENERATOR_CRATES and crate not in HEAVY_CRATES
-    if tier == "heavy" and crate in HEAVY_CRATES:
-        return True
+        return crate not in GENERATOR_CRATES
     return (tier == "generator" and crate in GENERATOR_CRATES) or bool(filters(crate, tier))

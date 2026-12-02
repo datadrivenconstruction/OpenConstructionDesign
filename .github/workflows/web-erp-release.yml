@@ -89,5 +89,5 @@ jobs:
         with:
           name: web-release
           path: dist/web-release
-          retention-days: 3
+          retention-days: 14
           compression-level: 0
