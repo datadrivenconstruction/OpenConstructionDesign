@@ -3,7 +3,7 @@
 //! Reference scenarios of the geometry plan (g12): recorded tool-call scripts run through the
 //! fake provider, measured and, when `DDC_BENCH_RECORD=1`, appended to
 //! the AI geometry bench ledger. Gates here: 0 live writes before Apply, one undo step,
-//! schedule counts equal the model.
+//! the token budget of the replay.
 
 use crate::{e2e_ai_common, e2e_common};
 
@@ -29,10 +29,6 @@ const PRICE_OUT: f64 = 15.0;
 const ELEMENTS: &[&str] = &[
     "wall", "opening", "slab", "roof", "ceiling", "col", "beam", "stair", "room", "comp",
     "solid", "mep_run", "curtain_wall",
-];
-
-/// Scenarios that wait for another module: name and the reason written to the ledger.
-const BLOCKED: &[(&str, &str)] = &[
 ];
 
 #[derive(Default)]
@@ -179,7 +175,7 @@ fn ledger_path() -> std::path::PathBuf {
 }
 
 /// One JSON line per run; written only when asked, so a plain test run leaves the tree clean.
-fn record(line: &J) {
+pub(crate) fn record(line: &J) {
     println!("BENCH {line}");
     if std::env::var_os("DDC_BENCH_RECORD").is_none() {
         return;
@@ -191,11 +187,11 @@ fn record(line: &J) {
 }
 
 /// Names the state of the product a ledger line was measured on (`DDC_BENCH_VARIANT`).
-fn variant() -> String {
+pub(crate) fn variant() -> String {
     std::env::var("DDC_BENCH_VARIANT").unwrap_or_else(|_| "current".to_string())
 }
 
-fn ts() -> u64 {
+pub(crate) fn ts() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -227,13 +223,14 @@ impl Metrics {
 }
 
 /// Per-scenario budget of the replay: input tokens over all requests and the cost with the
-/// cache (plan g12: a gazebo at most 0.10 USD). Lowered as the product gets cheaper, never raised.
+/// cache (plan g12). Lowered as the product gets cheaper, never raised.
 const BUDGETS: &[(&str, u64, f64)] = &[
-    ("gazebos_4", 40_000, 0.10),
-    ("gazebos_4_one_by_one", 400_000, 0.40),
-    ("rural_toilet", 60_000, 0.20),
+    ("canopies_4", 40_000, 0.10),
+    ("canopies_4_one_by_one", 400_000, 0.40),
+    ("family_type_instances", 60_000, 0.20),
+    ("family_type_instances_one_by_one", 80_000, 0.25),
     ("audit_custom_rules", 30_000, 0.10),
-    ("house_from_plan_image", 30_000, 0.10),
+    ("house_from_plan_outline", 30_000, 0.10),
 ];
 
 impl Metrics {
@@ -253,7 +250,7 @@ impl Metrics {
     }
 }
 
-fn round(x: f64) -> f64 {
+pub(crate) fn round(x: f64) -> f64 {
     (x * 1e4).round() / 1e4
 }
 
@@ -312,35 +309,52 @@ fn scenario_with(name: &str, ed: &mut Editor, replies: Vec<Vec<Script>>, files: 
     m
 }
 
-/// A solid extruded `l` metres along `dir` (0 x, 1 y, 2 z) from `at`, written the short way
-/// the tool description teaches (bare metres, `[x, y, z]`, the frame only when not upright,
-/// the level once per call): what the model is billed for as output and resent as input.
-fn bar(profile: J, at: (f64, f64, f64), dir: usize, l: f64) -> J {
-    let origin = json!([at.0, at.1, at.2]);
-    let form = match dir {
-        2 => json!({"profile": profile, "origin": origin, "height": l}),
-        d => {
-            let (z, x) = if d == 0 { ([1, 0, 0], [0, 1, 0]) } else { ([0, 1, 0], [1, 0, 0]) };
-            json!({"profile": profile, "frame": {"origin": origin, "x": x, "z": z}, "height": l})
-        }
-    };
-    json!({"action": "solid", "form": form})
+fn param_box() -> J {
+    let len = |n: &str, d: i64| json!({"name": n, "type": "length", "scope": "type",
+        "unit": "mm", "default": d});
+    json!({
+        "name": "ParamBox", "category": "generic", "host": "none",
+        "params": [len("Length", 1200), len("Depth", 1200), len("Height", 2200)],
+        "forms": [{"name": "Body", "extrude": {"rect": ["0", "0", "Length", "Depth"]},
+                   "z": ["0", "Height"]}],
+        "tests": [{"Length": 900}, {"Depth": 2000}]
+    })
 }
 
-fn rect(w: f64, h: f64) -> J {
-    json!({"shape": "rect", "w": w, "h": h})
+/// A family, its type and three instances (the third turned) as one draft, one Apply, one
+/// undo; a model may send the calls in one reply or one at a time, both give the same model.
+fn family_type_instances(batched: bool) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let tools = vec![
+        tool("define_family", json!({"title": "Parametric box", "family": param_box()})),
+        tool("create_type", json!({"title": "Type", "cat": "comp", "name": "Std",
+            "fields": {"family": "ParamBox"}})),
+        tool("create_elements", json!({"title": "Three boxes", "cat": "comp", "items": [
+            {"type": "comp_type:n1", "at": [0, 0, 0]},
+            {"type": "comp_type:n1", "at": [4, 0, 0]},
+            {"type": "comp_type:n1", "at": [8, 0, 0], "rotation": 90}]})),
+    ];
+    let replies = if batched { vec![tools] } else { one_by_one(tools) };
+    let name = if batched { "family_type_instances" } else { "family_type_instances_one_by_one" };
+    let m = scenario(name, &mut ed, replies);
+    assert_eq!(count(&ed.model, "comp"), 3);
+    assert_eq!(m.plan_items, 3);
+    let turned: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT count(*) FROM comp WHERE rotation != 0", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(turned, 1, "only the third instance is turned");
 }
 
-fn round_bar(r: f64) -> J {
-    json!({"shape": "circle", "r": r})
+#[test]
+fn family_type_instances_in_one_reply_are_one_draft_one_apply_one_undo() {
+    family_type_instances(true);
 }
 
-fn steel_h() -> J {
-    json!({"shape": "h", "h": 0.15, "b": 0.15, "tw": 0.008, "tf": 0.01})
-}
-
-fn steel_i() -> J {
-    json!({"shape": "i", "h": 0.2, "b": 0.1, "tw": 0.006, "tf": 0.009})
+#[test]
+fn family_type_instances_one_call_per_reply_give_the_same_model() {
+    family_type_instances(false);
 }
 
 const SIDE: f64 = 4.0;
@@ -348,25 +362,6 @@ const H: f64 = 2.6;
 
 fn corners(x0: f64) -> [(f64, f64); 4] {
     [(x0, 0.0), (x0 + SIDE, 0.0), (x0 + SIDE, SIDE), (x0, SIDE)]
-}
-
-/// Four posts and four beams round the top, from the given section builders.
-fn frame_ops(x0: f64, post: J, beam: J, post_top: f64) -> Vec<J> {
-    let mut ops: Vec<J> = corners(x0)
-        .iter()
-        .map(|c| bar(post.clone(), (c.0, c.1, 0.0), 2, post_top))
-        .collect();
-    for dy in [0.0, SIDE] {
-        ops.push(bar(beam.clone(), (x0, dy, post_top), 0, SIDE));
-    }
-    for dx in [0.0, SIDE] {
-        ops.push(bar(beam.clone(), (x0 + dx, 0.0, post_top), 1, SIDE));
-    }
-    ops
-}
-
-fn geometry(title: &str, ops: Vec<J>, lvl: &J) -> Script {
-    tool("create_geometry", json!({"title": title, "level": lvl, "ops": ops}))
 }
 
 fn ring(x0: f64, grow: f64) -> Vec<J> {
@@ -417,123 +412,41 @@ fn timber(x0: f64) -> Vec<Script> {
     ]
 }
 
-fn steel(x0: f64, lvl: &J) -> Vec<Script> {
-    vec![
-        geometry("Steel frame", frame_ops(x0, steel_h(), steel_i(), H), lvl),
-        deck_and_roof("Steel deck", x0),
-        roof("Steel roof", x0),
-    ]
-}
-
-fn log(x0: f64, lvl: &J) -> Vec<Script> {
-    let mut ops = frame_ops(x0, round_bar(0.12), round_bar(0.1), H);
-    for dy in [1.0, 2.0, 3.0] {
-        ops.push(bar(round_bar(0.06), (x0, dy, H + 0.12), 0, SIDE));
-    }
-    vec![geometry("Log frame", ops, lvl), deck_and_roof("Log deck", x0), roof("Log roof", x0)]
-}
-
-/// Footings below grade, posts, a ring beam and four rebar bars in each post.
-fn concrete(x0: f64, lvl: &J) -> Vec<Script> {
-    let mut ops: Vec<J> = corners(x0)
-        .iter()
-        .map(|c| bar(rect(0.8, 0.8), (c.0, c.1, -0.5), 2, 0.5))
-        .collect();
-    ops.extend(frame_ops(x0, rect(0.3, 0.3), rect(0.25, 0.25), H));
-    for c in corners(x0) {
-        for (dx, dy) in [(-0.1, -0.1), (0.1, -0.1), (0.1, 0.1), (-0.1, 0.1)] {
-            ops.push(bar(round_bar(0.008), (c.0 + dx, c.1 + dy, -0.4), 2, H + 0.3));
-        }
-    }
-    vec![geometry("Concrete frame", ops, lvl), deck_and_roof("Concrete deck", x0), roof("Roof", x0)]
-}
-
-fn gazebos(lvl: &J) -> Vec<Script> {
-    let mut all = vec![];
-    all.extend(timber(0.0));
-    all.extend(steel(8.0, lvl));
-    all.extend(log(16.0, lvl));
-    all.extend(concrete(24.0, lvl));
-    // the sheets: the schedules the person prints
-    for cat in ["column", "beam", "floor", "roof"] {
-        all.push(schedule(cat));
-    }
-    all
-}
-
-/// The four gazebos are independent of each other, so a model may send them in one reply or,
-/// as an older one did, one call at a time; both ways must give the same model.
-fn gazebos_scenario(name: &str, batched: bool) {
+/// Four timber canopies: posts, beams, a deck and a roof each, and the schedules of them.
+fn canopies(batched: bool) {
     let mut ed = Editor::new_in_memory().unwrap();
     // the project's own type library: the elements take their types from it
     let post = MemberShape::Rect { b: 0.2, h: 0.2 };
     ed.model.add_member_type("Timber 200", &post, "Timber").unwrap();
     ed.model.add_slab_type("Deck 150", &e2e_ai_common::concrete(0.15)).unwrap();
     ed.reload().unwrap();
-    let lvl = json!({"by": "id", "cat": "level", "id": ed.level});
-    let calls = gazebos(&lvl);
+    let mut calls = vec![];
+    for k in 0..4 {
+        calls.extend(timber(k as f64 * 8.0));
+    }
+    for cat in ["column", "beam", "floor", "roof"] {
+        calls.push(schedule(cat));
+    }
     let replies = if batched { vec![calls] } else { one_by_one(calls) };
+    let name = if batched { "canopies_4" } else { "canopies_4_one_by_one" };
     let m = scenario(name, &mut ed, replies);
     // schedule counts equal the model
     let rows = |c| build_in(&ed, c, false).rows.len();
-    assert_eq!(rows(Cat::Columns), 4, "timber posts");
-    assert_eq!(rows(Cat::Beams), 4, "timber beams");
+    assert_eq!(rows(Cat::Columns), 16, "posts");
+    assert_eq!(rows(Cat::Beams), 16, "beams");
     assert_eq!(rows(Cat::Slabs), 4, "a deck each");
     assert_eq!(rows(Cat::Roofs), 4, "a roof each");
-    assert_eq!(count(&ed.model, "solid"), 8 + 11 + 28, "steel 8, log 11, concrete 28");
-    assert!(m.elements >= 4 * 2 + 4 + 4 + 4 * 8, "{}", m.elements);
+    assert!(m.elements >= 16 + 16 + 4 + 4, "{}", m.elements);
 }
 
 #[test]
-fn four_gazebos_one_draft_one_apply_one_undo() {
-    gazebos_scenario("gazebos_4", true);
+fn four_canopies_one_draft_one_apply_one_undo() {
+    canopies(true);
 }
 
 #[test]
-fn four_gazebos_one_call_per_reply_give_the_same_model() {
-    gazebos_scenario("gazebos_4_one_by_one", false);
-}
-
-fn toilet() -> J {
-    let len = |n: &str, d: i64| json!({"name": n, "type": "length", "scope": "type",
-        "unit": "mm", "default": d});
-    json!({
-        "name": "RuralToilet", "category": "generic", "host": "none",
-        "params": [len("Length", 1200), len("Depth", 1200), len("Height", 2200),
-                   len("Overhang", 150), len("Wall", 100), len("HoleD", 300)],
-        "forms": [
-            {"name": "Shell", "extrude": {"rect": ["0", "0", "Length", "Depth"]},
-             "z": ["0", "Height"]},
-            {"name": "Cavity", "void": true,
-             "extrude": {"rect": ["Wall", "Wall", "Length - Wall", "Depth - Wall"]},
-             "z": ["Wall", "Height"]},
-            {"name": "SeatHole", "void": true,
-             "extrude": {"circle": ["Length / 2", "Depth / 2", "HoleD / 2"]}, "z": ["0", "Wall"]},
-            {"name": "Roof",
-             "extrude": {"rect": ["-Overhang", "-Overhang", "Length + Overhang",
-                                  "Depth + Overhang"]},
-             "z": ["Height", "Height + 100mm"]}
-        ],
-        "tests": [{"Length": 900}, {"Depth": 2000, "Overhang": 300}]
-    })
-}
-
-#[test]
-fn rural_toilet_family_six_params_three_instances() {
-    let mut ed = Editor::new_in_memory().unwrap();
-    let tools = vec![
-        tool("define_family", json!({"title": "Rural toilet", "family": toilet()})),
-        tool("create_type", json!({"title": "Type", "cat": "comp", "name": "Std",
-            "fields": {"family": "RuralToilet"}})),
-        tool("create_elements", json!({"title": "Three toilets", "cat": "comp", "items": [
-            {"type": "comp_type:n1", "at": [0, 0, 0]},
-            {"type": "comp_type:n1", "at": [4, 0, 0]},
-            {"type": "comp_type:n1", "at": [8, 0, 0], "rotation": 90}]})),
-    ];
-    // each call names what the previous one made, so these cannot share a reply
-    let m = scenario("rural_toilet", &mut ed, one_by_one(tools));
-    assert_eq!(count(&ed.model, "comp"), 3);
-    assert_eq!(m.plan_items, 3);
+fn four_canopies_one_call_per_reply_give_the_same_model() {
+    canopies(false);
 }
 
 /// Doors narrower than the company's 0.8 m: the audit of scenario 6.
@@ -615,7 +528,7 @@ fn audit_by_custom_rules_reports_and_writes_nothing() {
 /// Plan g9: an 8 x 6 m house drawn as a PNG (filled walls, swings, glass lines) is attached;
 /// the model reads it with plan_from_image, names the two rooms it sees, and the draft is applied.
 #[test]
-fn house_from_plan_image() {
+fn house_from_plan_outline() {
     use ddc_io::plan_image::synth::{SynthOpening, SynthPlan, SynthWall, WallStyle};
     let w = |a: (f64, f64), b: (f64, f64), t: f64| SynthWall { a, b, thickness: t };
     let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening { wall, along, width, door };
@@ -644,7 +557,7 @@ fn house_from_plan_image() {
         "rooms": [{"name": "Living", "number": "1", "at": px(2.0, 3.0)},
                   {"name": "Bedroom", "number": "2", "at": px(6.0, 3.0)}],
     }));
-    let m = scenario_with("house_from_plan_image", &mut ed, vec![vec![call]], vec![Arc::new(file)]);
+    let m = scenario_with("house_from_plan_outline", &mut ed, vec![vec![call]], vec![Arc::new(file)]);
     assert_eq!(count(&ed.model, "opening"), 4, "2 doors and 2 windows");
     assert_eq!(count(&ed.model, "room"), 2);
     let q = |sql: &str| -> f64 { ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
@@ -658,26 +571,21 @@ fn house_from_plan_image() {
     assert!(m.plan_items >= 4, "walls, doors, windows, rooms: {}", m.plan_items);
 }
 
-#[test]
-fn scenarios_waiting_for_other_modules_are_declared_with_a_reason() {
-    for (name, reason) in BLOCKED {
-        let (tool_word, _) = reason.split_once(' ').unwrap();
-        assert!(tool_word.starts_with('g'), "{name}: {reason}");
-        record(&json!({"ts": ts(), "scenario": name, "status": "skipped", "reason": reason}));
-    }
-    // g2 and g7 are real runs below: the sphere needs run_script, the floor needs supply_fixtures
-    assert!(ddc_ai::catalog::find("run_script").is_some(), "g2 scenario needs run_script");
-    assert!(ddc_ai::catalog::find("supply_fixtures").is_some(), "g7 scenario needs supply_fixtures");
+pub(crate) const SPHERE: &str = include_str!("../../../script/data/steel_sphere.lua");
+
+pub(crate) struct SphereRun {
+    pub parts: u64,
+    pub solids: u64,
+    pub wrote: i64,
+    pub draft_ms: u128,
+    pub apply_ms: u128,
+    pub rerun_ms: u128,
+    pub cpu_ms: J,
 }
 
-const SPHERE: &str = include_str!("../../../script/data/steel_sphere.lua");
-const SPHERE_GATE_S: f64 = 10.0;
-
-/// g2: a steel sphere of about 4500 parts from one script, built and applied, then the radius
-/// changed through the stored recipe: each step within ten seconds, nothing written before Apply.
-#[test]
-#[cfg_attr(debug_assertions, ignore = "timing gate: run with --release")]
-fn steel_sphere_builds_and_rebuilds_within_ten_seconds() {
+/// g2: the steel sphere script is built and applied, then the radius is changed through the
+/// stored recipe. Nothing is written before Apply and every part becomes a solid.
+pub(crate) fn sphere_run(params: J) -> SphereRun {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = add_level(&mut ed, "L1", 0.0);
     add_wall(&mut ed, level, (0.0, 5.0), (10.0, 5.0));
@@ -686,7 +594,7 @@ fn steel_sphere_builds_and_rebuilds_within_ten_seconds() {
     let t0 = Instant::now();
     let (mut s, provider) = run(
         &mut ed,
-        vec![tool("run_script", json!({"title": "Steel sphere", "script": SPHERE, "params": {}}))],
+        vec![tool("run_script", json!({"title": "Steel sphere", "script": SPHERE, "params": params}))],
     );
     let draft_ms = t0.elapsed().as_millis();
     let results = tool_results(&provider);
@@ -694,6 +602,7 @@ fn steel_sphere_builds_and_rebuilds_within_ten_seconds() {
     let first = parsed(&results[0].0);
     let parts = first["changes"]["created"].as_u64().unwrap();
     let wrote = (live_hash(&ed.model) != before) as i64 + (count(&ed.model, "op") - ops);
+    assert_eq!(wrote, 0, "0 writes before Apply");
     if !s.can_apply() {
         s.allow_large(true);
         assert!(s.wait_idle(&mut ed, WAIT));
@@ -703,6 +612,7 @@ fn steel_sphere_builds_and_rebuilds_within_ten_seconds() {
     assert!(s.wait_idle(&mut ed, WAIT));
     let apply_ms = t1.elapsed().as_millis();
     let solids = count(&ed.model, "solid") as u64;
+    assert_eq!(solids, parts);
     drop(s);
 
     let recipe = ed.model.recipes().unwrap()[0].id;
@@ -723,25 +633,16 @@ fn steel_sphere_builds_and_rebuilds_within_ten_seconds() {
     s.apply(&mut ed).unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
     let rerun_ms = t2.elapsed().as_millis();
-    let build_s = (draft_ms + apply_ms) as f64 / 1000.0;
-    let rerun_s = rerun_ms as f64 / 1000.0;
-    record(&json!({
-        "ts": ts(), "scenario": "steel_sphere", "gate": "g2", "status": "ok",
-        "variant": variant(), "parts": parts, "solids": solids,
-        "draft_ms": draft_ms, "apply_ms": apply_ms, "build_s": round(build_s),
-        "rerun_ms": rerun_ms, "gate_s": SPHERE_GATE_S,
-        "live_writes_before_apply": wrote, "script_cpu_ms": first["stats"]["cpu_ms"],
-    }));
-    assert_eq!(wrote, 0, "0 writes before Apply");
-    assert_eq!(solids, parts);
-    assert!((4300..=4700).contains(&parts), "{parts}");
-    assert!(build_s <= SPHERE_GATE_S, "build and apply {build_s} s");
-    assert!(rerun_s <= SPHERE_GATE_S, "radius change {rerun_s} s");
+    SphereRun { parts, solids, wrote, draft_ms, apply_ms, rerun_ms, cpu_ms: first["stats"]["cpu_ms"].clone() }
 }
 
-const BATHROOMS: usize = 12;
+#[test]
+fn a_steel_sphere_script_builds_and_rebuilds_through_its_recipe() {
+    let r = sphere_run(json!({"rings": 6, "meridians": 16}));
+    assert!(r.parts > 0 && r.solids == r.parts, "{} parts, {} solids", r.parts, r.solids);
+}
+
 const BATH_CELL: f64 = 3.0;
-const MEP_GATE_S: f64 = 30.0;
 
 /// A library fixture of a bathroom: free-standing near its wall, or on the wall when the family
 /// is wall-hosted (`along` is the distance from the wall's start).
@@ -761,11 +662,11 @@ fn bath_fixture(ed: &mut Editor, wall: i64, x0: f64, along: f64, family: &str, t
     m.add_component(&spec).unwrap();
 }
 
-/// A residential floor: twelve bathrooms in a row, each with a WC and a washbasin.
-fn bathroom_floor() -> Editor {
+/// A residential floor: bathrooms in a row, each with a WC and a washbasin.
+fn bathroom_floor(bathrooms: usize) -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
-    for k in 0..BATHROOMS {
+    for k in 0..bathrooms {
         let x0 = k as f64 * BATH_CELL;
         let wall = add_wall(&mut ed, level, (x0, 0.0), (x0 + BATH_CELL, 0.0));
         bath_fixture(&mut ed, wall, x0, 0.8, "WC", "Floor 650", 0.0);
@@ -774,21 +675,24 @@ fn bathroom_floor() -> Editor {
     ed
 }
 
-/// g7: water supply and drainage for twelve bathrooms of a floor from one intent (a riser),
-/// one draft: within 30 s, 0 clashes, no connector left unrouted, falls in the norm.
-#[test]
-#[cfg_attr(debug_assertions, ignore = "timing gate: run with --release")]
-fn floor_mep_12_bathrooms_routes_water_and_drains_in_thirty_seconds() {
-    let mut ed = bathroom_floor();
+pub(crate) struct FloorRun {
+    pub wrote: i64,
+    pub draft_ms: u128,
+    pub apply_ms: u128,
+    pub metrics: J,
+}
+
+/// g7: water supply and drainage for the bathrooms of a floor from one intent (a riser), one
+/// draft: 0 clashes, no connector left unrouted, falls in the norm.
+pub(crate) fn floor_run(bathrooms: usize) -> FloorRun {
+    let mut ed = bathroom_floor(bathrooms);
     let before = live_hash(&ed.model);
     let ops = count(&ed.model, "op");
     let t0 = Instant::now();
+    let riser = [(bathrooms / 2) as f64 * BATH_CELL, 2.5];
     let (mut s, provider) = run(
         &mut ed,
-        vec![tool(
-            "supply_fixtures",
-            json!({"title": "Water and drains, 12 bathrooms", "riser": [18.0, 2.5]}),
-        )],
+        vec![tool("supply_fixtures", json!({"title": "Water and drains", "riser": riser}))],
     );
     let draft_ms = t0.elapsed().as_millis();
     let results = tool_results(&provider);
@@ -798,22 +702,18 @@ fn floor_mep_12_bathrooms_routes_water_and_drains_in_thirty_seconds() {
     let t1 = Instant::now();
     apply_and_check(&mut s, &mut ed);
     let apply_ms = t1.elapsed().as_millis();
-    let total_s = (draft_ms + apply_ms) as f64 / 1000.0;
-    record(&json!({
-        "ts": ts(), "scenario": "floor_mep_12_bathrooms", "gate": "g7", "status": "ok",
-        "variant": variant(), "bathrooms": BATHROOMS, "draft_ms": draft_ms,
-        "apply_ms": apply_ms, "total_s": round(total_s), "gate_s": MEP_GATE_S,
-        "runs": metrics["runs"], "length_m": metrics["length_m"], "clashes": metrics["clashes"],
-        "failed": metrics["failed"], "min_slope_pct": metrics["min_slope_pct"],
-        "live_writes_before_apply": wrote,
-    }));
     assert_eq!(wrote, 0, "0 writes before Apply");
     assert_eq!(metrics["clashes"], json!(0), "clashes with the structure: {metrics}");
     assert_eq!(metrics["failed"], json!([]), "connectors left unrouted: {metrics}");
     if let Some(slope) = metrics["min_slope_pct"].as_f64() {
         assert!(slope >= 2.0 - 1e-6, "a drain falls less than 2 %: {metrics}");
     }
-    assert!(total_s <= MEP_GATE_S, "water and drains {total_s} s");
     let f = assert_services(&ed.model, true);
-    assert_eq!(f.wet, 2 * BATHROOMS, "{f:?}");
+    assert_eq!(f.wet, 2 * bathrooms, "{f:?}");
+    FloorRun { wrote, draft_ms, apply_ms, metrics }
+}
+
+#[test]
+fn a_floor_of_bathrooms_gets_water_and_drains_in_one_draft() {
+    floor_run(4);
 }

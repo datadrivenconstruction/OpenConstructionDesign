@@ -9,14 +9,11 @@ mod app2_fx;
 mod e2e_ai_common;
 #[path = "../e2e_common/mod.rs"]
 mod e2e_common;
-#[path = "../../../script/tests/data/scenes.rs"]
-mod scenes;
 
 mod e2e_ai_attach;
 mod e2e_ai_categories;
 mod e2e_ai_checks;
 mod e2e_ai_g15_tank;
 mod e2e_ai_h15_add_theatre;
-mod e2e_ai_live_iconic;
 mod e2e_ai_registry;
 mod live_services;

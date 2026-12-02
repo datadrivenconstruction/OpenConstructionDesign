@@ -11,6 +11,7 @@ ddc-app project::furnish_tests::
 ddc-app e2e_ai_anygeo::
 ddc-app e2e_ai_datacenter::
 ddc-app e2e_ai_free::
+ddc-app e2e_ai_g15_tank::
 ddc-app e2e_ai_h01_tower::
 ddc-app e2e_ai_h02_hospital::
 ddc-app e2e_ai_h03_plant::
@@ -24,6 +25,7 @@ ddc-app e2e_ai_h15_add_theatre::
 ddc-app e2e_ai_h15_hospital::
 ddc-app e2e_ai_hosted::
 ddc-app e2e_ai_materials::
+ddc-app e2e_ai_plant::
 ddc-app e2e_ai_steel::a_hangar_is_generated_with_its_outfit_and_applied
 ddc-app a_hand_edited_room_is_pinned_and_a_revision_keeps_it
 ddc-app a_nine_storey_section_drafts_and_applies_within_budget
