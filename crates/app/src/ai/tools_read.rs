@@ -335,13 +335,22 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
 
 /// Lazy schema of a type table (`wall_type`, ...): what the type tools accept.
 fn type_fields(table: &str) -> J {
-    let how = "create_type adds one (cat, name, fields); replace_type retypes a target; list_types lists them";
-    match table {
-        "wall_type" => json!({"create": ["name", "fields: layers"], "edit": ["edit_wall_type: add, remove or resize a layer", "copy_types_from another project"], "how": how, "read": "get_element wall_type:N lists the layers"}),
-        "slab_type" => json!({"create": ["name", "fields: thickness and material (one layer), or layers"], "edit": ["parameters"], "how": how, "used_by": "floor, roof, ceiling"}),
-        "member_type" => json!({"create": ["name", "fields: shape such as rect 0.3 0.3 (or section), material"], "edit": ["parameters"], "how": how, "used_by": "column, beam"}),
-        _ => json!({"create": ["name", "family"], "edit": ["parameters"], "how": how, "used_by": "comp, door, window"}),
-    }
+    // the element category create_type takes for this table (a type table word is not one)
+    let cat = match table {
+        "wall_type" => "wall",
+        "slab_type" => "floor",
+        "member_type" => "column",
+        _ => "comp",
+    };
+    let how = format!("create_type with cat {cat} (name, fields), or create_elements with cat {table} and items [{{name, fields}}]; replace_type retypes a target; list_types lists them");
+    let mut j = match table {
+        "wall_type" => json!({"create": ["name", "fields: layers"], "edit": ["edit_wall_type: add, remove or resize a layer", "copy_types_from another project"], "how": &how, "read": "get_element wall_type:N lists the layers"}),
+        "slab_type" => json!({"create": ["name", "fields: thickness and material (one layer), or layers"], "edit": ["parameters"], "how": &how, "used_by": "floor, roof, ceiling"}),
+        "member_type" => json!({"create": ["name", "fields: shape such as rect 0.3 0.3 (or section), material"], "edit": ["parameters"], "how": &how, "used_by": "column, beam"}),
+        _ => json!({"create": ["name", "family"], "edit": ["parameters"], "how": &how, "used_by": "comp, door, window"}),
+    };
+    j["create_cat"] = json!(cat);
+    j
 }
 
 fn describe_category(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -1968,5 +1977,24 @@ mod sheet_tests {
             }
         }
         assert!(catalog::find("describe_category").is_some());
+    }
+}
+
+#[cfg(test)]
+mod type_help_tests {
+    use super::*;
+
+    /// What describe_category says a type table takes must be what the tools accept.
+    #[test]
+    fn type_table_help_names_words_the_create_tools_accept() {
+        for table in ["wall_type", "slab_type", "member_type", "comp_type"] {
+            let f = type_fields(table);
+            let cat = f["create_cat"].as_str().unwrap_or_else(|| panic!("{table}: no create_cat"));
+            assert!(norm_cat(cat).is_some(), "{table}: create_type would refuse cat {cat}");
+            assert_eq!(plan::type_table(table).unwrap(), table);
+            let how = f["how"].as_str().unwrap();
+            assert!(how.contains(&format!("cat {cat}")) && how.contains(&format!("cat {table}")), "{how}");
+        }
+        assert!(norm_cat("wall_type").is_none(), "a table word is not a category for create_type");
     }
 }
