@@ -14,14 +14,12 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 const ELEM_PROBES: [&str; 4] = ["params", "set_param", "set_type", "family_edit"];
 
 /// Lower it whenever a gap goes; never raise it.
-const ELEM_GAPS_CEILING: usize = 64;
+const ELEM_GAPS_CEILING: usize = 59;
 
 #[rustfmt::skip]
 const ELEM_GAPS: &[(&str, &str)] = &[
     ("roof", "family_edit"),
-    ("stair", "set_type"),
     ("stair", "family_edit"),
-    ("railing", "set_type"),
     ("railing", "family_edit"),
     ("shaft", "set_type"),
     ("shaft", "family_edit"),
@@ -38,15 +36,12 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("ceiling", "family_edit"),
     ("mesh", "set_type"),
     ("mesh", "family_edit"),
-    ("opening", "set_type"),
     ("opening", "family_edit"),
     ("slab", "family_edit"),
     ("wall", "family_edit"),
-    ("curtain_wall", "set_type"),
     ("curtain_wall", "family_edit"),
     ("mep_run", "set_type"),
     ("mep_run", "family_edit"),
-    ("comp", "family_edit"),
     ("iso_footing", "set_type"),
     ("iso_footing", "family_edit"),
     ("strip_footing", "set_type"),
@@ -199,7 +194,37 @@ fn family_edit(c: &mut Ctx, f: &Family) -> Probe {
     m.family_edit_cancel(&s).map_err(err)
 }
 
+/// Gives the shared fixture what a probe needs, so it tests the operation and not the fixture:
+/// a type for stair, railing and curtain wall, a fill for the opening, a parameterless comp.
+fn prep(probe: &str, c: &mut Ctx, f: &Family) -> Probe {
+    use ddc_geom::component::gen::{door, window, DoorKind, WindowKind};
+    let m = &mut c.ed.model;
+    match (f.table, probe) {
+        ("stair" | "railing" | "curtain_wall", "set_type") => {
+            let t = m.elem_type_add(f.table, "Probe base").map_err(err)?;
+            m.set_elem_type(f.table, c.id, Some(t)).map_err(err)
+        }
+        ("opening", "set_type" | "family_edit") => {
+            for def in [door(DoorKind::Single), window(WindowKind::Fixed)] {
+                let fam = m.load_family(&def).map_err(err)?;
+                let ctype = m.comp_types(fam).map_err(err)?[0].0;
+                if m.set_opening_component_type(c.id, ctype).is_ok() {
+                    return Ok(());
+                }
+            }
+            Err("no fill fits the opening".into())
+        }
+        ("comp", "family_edit") => {
+            let cat = ddc_geom::component::Category::Furniture;
+            c.id = m.family_capture("Probe parts", cat, &[("comp", c.id)]).map_err(err)?.1;
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
 fn run(probe: &str, c: &mut Ctx, f: &Family) -> Probe {
+    prep(probe, c, f).map_err(|e| format!("fixture: {e}"))?;
     match probe {
         "params" => params(c, f),
         "set_param" => set_param(c, f),
