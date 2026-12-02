@@ -26,6 +26,9 @@ pub(super) fn member_ref(s: &str) -> Result<(String, i64), String> {
     if !STEEL_MEMBER_KINDS.contains(&cat) {
         return Err(format!("{}: only columns, beams and braces connect", fmt::text(s)));
     }
+    if id.trim().starts_with('n') {
+        return Err(format!("{}: still only in the plan; name it in connect_members, this tool reads placed members", fmt::text(s)));
+    }
     let id = id.trim().parse::<i64>().map_err(|_| format!("bad id in {}", fmt::text(s)))?;
     Ok((cat.to_string(), id))
 }

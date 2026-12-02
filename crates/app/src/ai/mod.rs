@@ -89,6 +89,7 @@ pub mod readset;
 pub mod reqbook;
 pub mod rows;
 pub mod session;
+pub mod section_text;
 pub mod sets;
 pub mod tools_read;
 pub mod tools_write;
