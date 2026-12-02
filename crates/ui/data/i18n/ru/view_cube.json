@@ -25,6 +25,7 @@
  "view_cube.pane.menu": "Стиль отображения и раскладка",
  "view_cube.menu.style": "Стиль отображения",
  "view_cube.menu.layout": "Раскладка",
+ "view_cube.menu.detail": "Уровень детализации",
  "view_cube.menu.off": "Вернуться к одному виду",
  "view_cube.detail.template": "Как в шаблоне вида",
  "view_cube.detail.plan": "Задаётся шаблоном вида плана",

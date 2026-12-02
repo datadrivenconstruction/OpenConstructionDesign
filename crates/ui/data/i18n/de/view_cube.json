@@ -25,6 +25,7 @@
  "view_cube.pane.menu": "Darstellungsstil und Layout",
  "view_cube.menu.style": "Darstellungsstil",
  "view_cube.menu.layout": "Layout",
+ "view_cube.menu.detail": "Detailgrad",
  "view_cube.menu.off": "Zurück zu einer Ansicht",
  "view_cube.detail.template": "Wie die Ansichtsvorlage",
  "view_cube.detail.plan": "Durch die Ansichtsvorlage des Grundrisses festgelegt",

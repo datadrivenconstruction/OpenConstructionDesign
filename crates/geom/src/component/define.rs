@@ -79,6 +79,8 @@ pub struct FormDef {
     pub void: bool,
     /// Material parameter name.
     pub material: Option<String>,
+    /// Levels of detail the part shows at (`coarse`, `medium`, `fine`); empty: all of them.
+    pub detail: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -431,6 +433,9 @@ impl FormDef {
         }
         if let Some(m) = &self.material {
             s.push_str(&format!(" mat({m})"));
+        }
+        if !self.detail.is_empty() {
+            s.push_str(&format!(" show({})", self.detail.join(", ")));
         }
         s
     }

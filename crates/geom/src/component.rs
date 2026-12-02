@@ -553,6 +553,20 @@ fn connector(rest: &str) -> Result<Connector, String> {
 }
 
 impl Family {
+    /// Names of the solids drawn at each level of detail, coarse to fine.
+    pub fn parts_by_level(&self) -> [(Lod, Vec<String>); 3] {
+        [Lod::Coarse, Lod::Medium, Lod::Fine].map(|l| {
+            let names = self.solids.iter().filter(|s| !s.void && s.vis & l.bit() != 0);
+            (l, names.map(|s| s.name.clone()).collect())
+        })
+    }
+
+    /// Whether the levels of detail differ in what they draw.
+    pub fn has_levels(&self) -> bool {
+        let p = self.parts_by_level();
+        p[0].1 != p[1].1 || p[1].1 != p[2].1
+    }
+
     /// Connections for the evaluated values.
     pub fn ports(&self, r: &Resolved) -> Result<Vec<Port>, FamilyError> {
         let env = |s: &str| r.nums.get(s).copied();

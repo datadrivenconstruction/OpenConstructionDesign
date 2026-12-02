@@ -25,6 +25,7 @@
  "view_cube.pane.menu": "نمط العرض والتخطيط",
  "view_cube.menu.style": "نمط العرض",
  "view_cube.menu.layout": "التخطيط",
+ "view_cube.menu.detail": "مستوى التفصيل",
  "view_cube.menu.off": "العودة إلى عرض واحد",
  "view_cube.detail.template": "كقالب العرض",
  "view_cube.detail.plan": "يحدده قالب عرض المسقط",

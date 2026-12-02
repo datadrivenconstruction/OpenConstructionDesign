@@ -685,6 +685,11 @@ fn locked(a: &mut EditorApp, v: ViewKey, f: TemplateField) -> bool {
     closed
 }
 
+/// Set the detail of a view as one undo step.
+pub(crate) fn detail_op(v: ViewKey, d: DetailLevel) -> OpFn {
+    OpFn(Arc::new(move |m: &mut Model| m.edit_view_gfx(v, |g| g.detail = d)))
+}
+
 fn h_detail(a: &mut EditorApp) {
     let v = active_view(a);
     if locked(a, v, TemplateField::Detail) {

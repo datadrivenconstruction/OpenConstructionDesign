@@ -55,7 +55,17 @@ fn family_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let text = project_def(&c.ed.model, name)
         .ok_or_else(|| fd::Refusal::UnknownFamily(name.to_string()).wire())?;
     let mut o = Out::new(c.max_chars);
-    o.put("name", &json!(name)).put_text("text", &text);
+    o.put("name", &json!(name));
+    if let Ok(f) = ddc_geom::component::Family::parse(&text) {
+        let levels: Vec<J> = f
+            .parts_by_level()
+            .into_iter()
+            .map(|(l, parts)| json!({"level": format!("{l:?}").to_lowercase(), "parts": parts}))
+            .collect();
+        o.put("detail_levels", &json!(levels));
+        o.put("has_levels", &json!(f.has_levels()));
+    }
+    o.put_text("text", &text);
     Ok(o.finish().into())
 }
 
