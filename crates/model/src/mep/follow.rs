@@ -12,7 +12,7 @@ use ddc_geom::mep::{apply_slope, Domain, SystemKind};
 
 use super::check::min_fall;
 use super::manual::same_net;
-use super::{check_spec, nearest_on, p3, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL};
+use super::{check_edit, nearest_on, p3, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL};
 use crate::{CompHost, CompSpec, Error, Model, Target};
 
 /// One connection point: where it was, where it goes, and the network type of the thing moved.
@@ -289,10 +289,8 @@ impl Model {
     ) -> Result<f64, Error> {
         if kinds.is_none() {
             *kinds = Some(
-                self.mep_systems()?
-                    .into_iter()
-                    .map(|x| (x.id, x.kind))
-                    .collect(),
+                // a system of an unknown kind has no rule of its own and stops no edit
+                self.system_kinds()?,
             );
         }
         Ok(kinds
@@ -391,7 +389,7 @@ impl Model {
                 }
             }
             s.points = np.into_iter().map(p3).collect();
-            check_spec(&self.db, &s).map_err(|_| blocked("mep.err.follow_blocked"))?;
+            check_edit(&self.db, &s, Some(&s)).map_err(|_| blocked("mep.err.follow_blocked"))?;
             let got = s.pts();
             let last = got.len() - 1;
             for &(start, to) in &hits {
