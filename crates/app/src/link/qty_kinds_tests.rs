@@ -9,6 +9,8 @@ use ddc_geom::mesh::Mesh;
 use ddc_geom::{v2, v3};
 use ddc_io::elements_parquet::ElementRow;
 use ddc_model::{
+    BeamJoin, BeamSpec, ColumnSpec, MepDomain, MepSection, MepShape, RebarHook, RebarLayout, RebarPos, RebarSetSpec, RebarShape, RunSpec,
+    SystemKind,
     CeilingSpec, CompSpec, CurtainSpec, GridLines, LayerSpec, MemberShape, MullionSection, OpeningSpec, RaftSpec,
     RailingHost, RailingSpec, RampSpec, SlabSpec, SolidForm, SolidFrame, SolidSection, SolidSpec, StripFootingSpec,
     Swing, WallSpec,
@@ -177,6 +179,65 @@ fn quantities_of_the_kinds_the_editor_makes() {
         "door with component",
         m.add_opening_typed(w, &OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }, Swing::default(), None)
     );
+    // cable tray: a run of the tray domain
+    match m.add_mep_system("PW", SystemKind::Power) {
+        Ok(sys) => make!(
+            "cable tray",
+            m.add_mep_run(&RunSpec::new(sys, lv, MepSection::new(MepDomain::CableTray, MepShape::Rect { w: 0.3, h: 0.1 }), vec![(0.0, 16.0, 3.0), (5.0, 16.0, 3.0)]))
+        ),
+        Err(e) => failed.push(format!("cable tray: {e}")),
+    }
+    // steel frame (the gazebo of the steel connection tests) and the connections between its members
+    let chs = m.add_member_type("CHS 168x8", &MemberShape::Pipe { d: 0.1683, t: 0.008 }, "S355").unwrap();
+    let ipe = m.add_member_type("IPE 200", &MemberShape::I { h: 0.2, b: 0.1, tw: 0.0056, tf: 0.0085 }, "S355").unwrap();
+    let corners = [(100.0, 0.0), (103.0, 0.0), (103.0, 3.0), (100.0, 3.0)];
+    let cs: Vec<ColumnSpec> = corners
+        .iter()
+        .map(|&at| ColumnSpec { level: lv, top_level: None, member_type: chs, structural: true, at, base_offset: 0.0, top_offset: 3.2, rotation: 0.0, top_at: None })
+        .collect();
+    make!("steel columns", m.add_columns(&cs));
+    let beam = |t: i64, a: (f64, f64, f64), b: (f64, f64, f64)| BeamSpec {
+        level: lv,
+        member_type: t,
+        a,
+        b,
+        bulge: 0.0,
+        yjust: Default::default(),
+        zjust: Default::default(),
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::None,
+        join_end: BeamJoin::None,
+    };
+    let bs: Vec<BeamSpec> = (0..4).map(|i| beam(ipe, (corners[i].0, corners[i].1, 2.4), (corners[(i + 1) % 4].0, corners[(i + 1) % 4].1, 2.4))).collect();
+    make!("steel beams", m.add_beams(&bs));
+    match m.steel_conn_candidates(None, Some(lv)) {
+        Ok(all) if !all.is_empty() => make!("steel connections", m.add_steel_conns(&all)),
+        Ok(_) => failed.push("steel connections: no candidates".into()),
+        Err(e) => failed.push(format!("steel connections: {e}")),
+    }
+    // rebar set on a concrete beam
+    let rc = m.add_member_type("RC", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+    let rb = m.add_beam(&beam(rc, (0.0, 20.0, 3.0), (5.0, 20.0, 3.0)));
+    let rt = m.add_rebar_type("T8", 0.008, "A500", 0.032);
+    match (rb, rt) {
+        (Ok(host), Ok(rtype)) => make!(
+            "rebar set",
+            m.add_rebar_sets(&[RebarSetSpec {
+                host_kind: "beam".into(),
+                host,
+                rtype,
+                layout: RebarLayout::Long { pos: RebarPos::Bottom, count: 2, shape: RebarShape::Straight, hooks: (RebarHook::None, RebarHook::None), leg: 0.0 },
+                mark: None
+            }])
+        ),
+        _ => failed.push("rebar set: no host or type".into()),
+    }
+    // piles: the program has no such element, no table and no constructor
+    let piles: i64 = m.sql().query_row("SELECT count(*) FROM sqlite_master WHERE lower(name) LIKE '%pile%'", [], |r| r.get(0)).unwrap();
+    assert_eq!(piles, 0, "piles exist in the schema now: add them to this test");
+    let rebar_sets: i64 = m.sql().query_row("SELECT count(*) FROM rebar_set", [], |r| r.get(0)).unwrap_or(0);
     for lib in ["Table", "Wardrobe"] {
         match m.load_library_family(lib) {
             Ok(f) => match m.comp_types(f) {
@@ -192,6 +253,7 @@ fn quantities_of_the_kinds_the_editor_makes() {
     };
 
     println!("not created: {failed:?}");
+    println!("rebar sets in the model: {rebar_sets}; rows named rebar in the package: {}", rows.iter().filter(|r| r.element_type.to_lowercase().contains("rebar")).count());
     println!("{:<14} {:>4}  {:<10} {:<10} {:<10} {:<10}", "type", "n", "length", "area", "volume", "weight");
     let mut by: BTreeMap<&str, Vec<&ElementRow>> = BTreeMap::new();
     for r in &rows {
@@ -214,6 +276,7 @@ fn quantities_of_the_kinds_the_editor_makes() {
             }
         }
     }
+    assert!(failed.is_empty(), "not created: {failed:?}");
     assert!(bad.is_empty(), "{} problems, first: {:?}", bad.len(), &bad[..bad.len().min(12)]);
     let mesh = by.get("Mesh").and_then(|v| v.first()).expect("the imported body has a row");
     assert!(mesh.volume_m3.is_some_and(|v| (v - 1.0).abs() < 1e-6), "imported cube: {:?}", mesh.volume_m3);
