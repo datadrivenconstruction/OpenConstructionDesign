@@ -860,7 +860,7 @@ fn failures() -> Vec<(&'static str, &'static str, String)> {
 #[test]
 fn gaps_only_shrink() {
     assert!(
-        GAPS.len() <= GAPS_CEILING,
+        GAPS.len() == GAPS_CEILING,
         "GAPS grew: {} over {GAPS_CEILING}",
         GAPS.len()
     );
