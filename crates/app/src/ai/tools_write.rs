@@ -22,7 +22,7 @@ const LENGTH_FIELDS: [&str; 6] = ["width", "height", "sill", "length", "thicknes
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 52] = [
+pub const HANDLERS: [(&str, Handler); 53] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -44,6 +44,7 @@ pub const HANDLERS: [(&str, Handler); 52] = [
     ("edit_level", super::modify_cmds::edit_level),
     ("delete_level", super::modify_cmds::delete_level),
     ("place_rooms", super::modify_cmds::place_rooms),
+    ("author_scene", super::scene_cmd::author_scene),
     ("place_footings", super::modify_cmds::place_footings),
     ("create_terrain", super::modify_cmds::create_terrain),
     ("set_material", super::modify_cmds::set_material),

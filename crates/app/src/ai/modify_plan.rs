@@ -96,6 +96,8 @@ pub enum ToolAct {
     /// A room in every closed region of the level with no room in it.
     /// `kind`: spec word of the room kind written as the `RoomKind` property; empty for none.
     PlaceRooms { level: i64, height: f64, name: String, kind: String },
+    /// A whole described scene (`scene_cmd`): new levels, cleared levels, then its elements.
+    AuthorScene(Box<super::scene_cmd::Scene>),
     /// The default footing under every column of the level that has none.
     FootingsUnderColumns { level: i64 },
     /// A toposolid through survey points, as the terrain tool makes it.
@@ -530,6 +532,7 @@ pub fn compile_tool(
         })
     };
     let s = match a {
+        ToolAct::AuthorScene(s) => return compile_scene(cx, s, out),
         ToolAct::AddLevel { name, elevation } => {
             ToolStep::AddLevel { name: name.trim().to_string(), elevation: *elevation }
         }
@@ -624,4 +627,39 @@ pub fn compile_tool(
         }
     };
     step(cx, s, out)
+}
+
+/// An authored scene: its new levels, then what stands on a replaced level deleted, then every
+/// element through the universal create steps, all in the one item.
+fn compile_scene(
+    cx: &mut CompileCx<'_>,
+    s: &super::scene_cmd::Scene,
+    out: &mut Vec<ModelStep>,
+) -> Result<(), PlanError> {
+    let mut ids = vec![];
+    for (name, elevation) in &s.new_levels {
+        step(cx, ToolStep::AddLevel { name: name.clone(), elevation: *elevation }, out)?;
+        let id = levels(&cx.ed.model)?
+            .into_iter()
+            .find(|l| &l.1 == name)
+            .map(|l| l.0)
+            .ok_or_else(|| PlanError(format!("level {name} was not made")))?;
+        ids.push(id);
+    }
+    let mut keys = vec![];
+    for lv in &s.replace {
+        for table in ["wall", "slab", "room", "col", "beam", "roof", "comp"] {
+            let q = format!("SELECT id FROM {table} WHERE level=?1 ORDER BY id");
+            let mut st = cx.ed.model.sql().prepare(&q)?;
+            let rows = st.query_map([lv], |r| r.get::<_, i64>(0))?;
+            for id in rows {
+                keys.push((table.to_string(), id?));
+            }
+        }
+    }
+    if !keys.is_empty() {
+        super::plan::compile_delete(cx, &keys, out)?;
+    }
+    let items = super::scene_cmd::with_levels(&s.items, &ids);
+    super::plan::compile_create(cx, s.slot0, &items, out)
 }

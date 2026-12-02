@@ -2268,7 +2268,7 @@ fn add(elem: NewResolved) -> Result<ModelStep, PlanError> {
     })
 }
 
-fn compile_delete(
+pub(super) fn compile_delete(
     cx: &mut CompileCx<'_>,
     keys: &[ElKey],
     out: &mut Vec<ModelStep>,

@@ -779,6 +779,88 @@ fn place_rooms() -> Schema {
     ])
 }
 
+const AUTHOR_SCENE_HELP: &str = "Plan: a whole building or a part of it in one call, one undo step. Levels match by name: an existing one merges (mode replace clears it first), a new one needs elevation. Items name their level; default the only level given. Room outlines are wall axes; neighbours share one wall. A door or window sits on room edge i (point i to i+1), offset its centre from point i (default the middle). The whole call is checked first: every problem comes back with its path and nothing is written.";
+
+fn author_scene() -> Schema {
+    let lv = || opt(str_max(80));
+    let ring = || arr_max(arr_max(num(), 2), 64);
+    let at = || arr_max(num(), 2);
+    let opening = || {
+        opt(arr_max(
+            obj(vec![
+                ("edge", int_range(0, 63)),
+                ("offset", opt(num())),
+                ("width", opt(num())),
+                ("height", opt(num())),
+                ("sill", opt(num())),
+            ]),
+            16,
+        ))
+    };
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        (
+            "levels",
+            opt(arr_max(
+                obj(vec![
+                    ("name", str_max(80)),
+                    ("elevation", opt(num())),
+                    ("height", opt(desc("Storey height m", num()))),
+                    ("mode", opt(enum_(&["merge", "replace"]))),
+                ]),
+                16,
+            )),
+        ),
+        ("grids", opt(arr_max(obj(vec![("name", str_max(8)), ("a", at()), ("b", at())]), 64))),
+        (
+            "rooms",
+            opt(arr_max(
+                obj(vec![
+                    ("level", lv()),
+                    ("name", opt(str_max(80))),
+                    ("use", opt(desc("living, bedroom, kitchen, bath, office, corridor, ...", str_max(40)))),
+                    ("polygon", ring()),
+                    ("height", opt(num())),
+                    ("doors", opening()),
+                    ("windows", opening()),
+                ]),
+                200,
+            )),
+        ),
+        ("walls", opt(arr_max(obj(vec![("level", lv()), ("a", at()), ("b", at()), ("height", opt(num()))]), 200))),
+        ("slabs", opt(arr_max(obj(vec![("level", lv()), ("polygon", ring()), ("offset", opt(num()))]), 64))),
+        (
+            "roofs",
+            opt(arr_max(
+                obj(vec![
+                    ("level", lv()),
+                    ("polygon", ring()),
+                    ("kind", opt(enum_(&["gable", "hip", "flat"]))),
+                    ("slope", opt(desc("Degrees, default 30", num()))),
+                    ("overhang", opt(num())),
+                    ("offset", opt(num())),
+                ]),
+                16,
+            )),
+        ),
+        (
+            "structure",
+            opt(obj(vec![
+                ("columns", opt(arr_max(obj(vec![("level", lv()), ("at", at()), ("top_level", lv())]), 400))),
+                ("beams", opt(arr_max(obj(vec![("level", lv()), ("a", at()), ("b", at()), ("z", opt(num()))]), 400))),
+            ])),
+        ),
+        (
+            "families",
+            opt(arr_max(
+                obj(vec![("family", str_max(80)), ("level", lv()), ("at", at()), ("rotation", opt(num()))]),
+                400,
+            )),
+        ),
+    ])
+}
+
 fn plan_semantics() -> Schema {
     obj(vec![("title", opt(title()))])
 }
@@ -2113,6 +2195,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
+    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -2393,6 +2476,14 @@ mod tests {
     }
 
     #[test]
+    fn the_author_scene_schema_stays_small() {
+        let n = (spec("author_scene").input)().to_json().to_string().len()
+            + AUTHOR_SCENE_HELP.len();
+        // Measured 4491 (~1120 tokens). The limit only goes down.
+        assert!(n <= 4500, "{n}");
+    }
+
+    #[test]
     fn the_design_part_of_the_project_schema_stays_compact() {
         let d = design().to_json().to_string().len();
         let all = generate_project().to_json().to_string().len();
@@ -2637,6 +2728,7 @@ mod tests {
             "edit_level",
             "delete_level",
             "place_rooms",
+            "author_scene",
             "place_footings",
             "create_terrain",
             "set_material",
@@ -3050,8 +3142,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (59, 66));
-        assert_eq!(catalog().len(), 125);
+        assert_eq!((reads, catalog().len() - reads), (59, 67));
+        assert_eq!(catalog().len(), 126);
     }
 
     #[test]

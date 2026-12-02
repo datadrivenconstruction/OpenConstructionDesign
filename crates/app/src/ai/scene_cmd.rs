@@ -1,0 +1,871 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! `author_scene`: a declarative description of a building (or a part of one) checked in full
+//! first, every problem answered at once with its argument path, then written as one plan
+//! item through the universal create steps (`plan::compile_create`), so Apply is one undo step.
+//! Levels match by name: `merge` adds to an existing level, `replace` clears it first.
+//! Room outlines are wall axes; edges of neighbouring rooms on one line become one set of
+//! walls split where another wall meets them, so a shared edge is one wall.
+//! The idea follows pascalorg/editor `packages/core/src/agent-tools/author-scene.ts`,
+//! `agent-operations/author-scene-checks.ts` and `authored-scene-merge.ts`
+//! (MIT License, Copyright (c) Pascal); no code of it is ported.
+
+use super::modify_plan::{levels, ToolAct, P2};
+use super::plan::{ElRef, IdOrNew, NewElem, PlanOp};
+use super::session::{Core, Done};
+use super::tools_write::{added_of, reply, title_of, why_of};
+use ddc_ai::refusal::{self, RefusalCode};
+use ddc_ai::CallCx;
+use ddc_model::Model;
+use serde_json::{json, Map, Value as J};
+use std::collections::HashSet;
+
+/// Free wall between an opening and a wall end, metres.
+pub const END_CLEARANCE: f64 = 0.1;
+/// Storey height when nothing above a level tells it.
+pub const STOREY: f64 = 3.0;
+/// Most problems one refusal lists.
+pub const PROBLEMS_MOST: usize = 60;
+const ON_LINE: f64 = 1e-3;
+const EPS: f64 = 1e-6;
+
+/// One problem of the description: argument path and what is wrong.
+pub type Problem = (String, String);
+
+/// A whole scene, every reference resolved; a new level `k` is written as level `-1 - k`
+/// until compile creates it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scene {
+    /// New levels: name, elevation.
+    pub new_levels: Vec<(String, f64)>,
+    /// Existing levels cleared before the scene is written.
+    pub replace: Vec<i64>,
+    pub slot0: u32,
+    pub items: Vec<NewElem>,
+}
+
+/// The level id a placeholder stands for, once the new levels exist.
+pub fn placeholder(k: usize) -> i64 {
+    -1 - k as i64
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Lv {
+    Old(i64),
+    New(usize),
+}
+
+impl Lv {
+    fn id(self) -> i64 {
+        match self {
+            Lv::Old(id) => id,
+            Lv::New(k) => placeholder(k),
+        }
+    }
+}
+
+struct LevelInfo {
+    name: String,
+    lv: Lv,
+    elevation: f64,
+    height: f64,
+    replace: bool,
+}
+
+/// A door or a window on room edge `edge`.
+struct Opening {
+    path: String,
+    kind: &'static str,
+    edge: usize,
+    offset: Option<f64>,
+    width: f64,
+    height: f64,
+    sill: f64,
+}
+
+struct Room {
+    lv: Lv,
+    name: String,
+    kind: String,
+    polygon: Vec<P2>,
+    height: f64,
+    openings: Vec<Opening>,
+}
+
+/// A wall the scene asks for: from a room edge or given alone.
+struct Seg {
+    lv: Lv,
+    a: P2,
+    b: P2,
+    height: f64,
+}
+
+struct Problems(Vec<Problem>);
+
+impl Problems {
+    fn add(&mut self, path: impl Into<String>, why: impl Into<String>) {
+        self.0.push((format!("args.{}", path.into()), why.into()));
+    }
+}
+
+fn finite(v: &J) -> Option<f64> {
+    v.as_f64().filter(|x| x.is_finite())
+}
+
+fn pair(v: &J) -> Option<P2> {
+    match v.as_array()?.as_slice() {
+        [x, y] => Some((finite(x)?, finite(y)?)),
+        _ => None,
+    }
+}
+
+fn list<'a>(v: &'a J, path: &str, p: &mut Problems) -> &'a [J] {
+    match v {
+        J::Null => &[],
+        J::Array(a) => a,
+        _ => {
+            p.add(path, "needs a list");
+            &[]
+        }
+    }
+}
+
+fn number(o: &J, k: &str, path: &str, p: &mut Problems) -> Option<f64> {
+    match &o[k] {
+        J::Null => None,
+        v => {
+            let n = finite(v);
+            if n.is_none() {
+                p.add(format!("{path}.{k}"), "needs a number in metres");
+            }
+            n
+        }
+    }
+}
+
+fn sub(a: P2, b: P2) -> P2 {
+    (a.0 - b.0, a.1 - b.1)
+}
+
+fn cross(a: P2, b: P2) -> f64 {
+    a.0 * b.1 - a.1 * b.0
+}
+
+fn dot(a: P2, b: P2) -> f64 {
+    a.0 * b.0 + a.1 * b.1
+}
+
+fn dist(a: P2, b: P2) -> f64 {
+    (a.0 - b.0).hypot(a.1 - b.1)
+}
+
+fn signed_area(p: &[P2]) -> f64 {
+    let n = p.len();
+    (0..n).map(|i| cross(p[i], p[(i + 1) % n])).sum::<f64>() / 2.0
+}
+
+/// Why `p` is no closed simple outline of 3..=64 points, if it is not.
+pub fn outline_problem(p: &[P2]) -> Option<String> {
+    let n = p.len();
+    if !(3..=64).contains(&n) {
+        return Some("needs 3..=64 [x, y] points in metres".into());
+    }
+    for i in 0..n {
+        if dist(p[i], p[(i + 1) % n]) < 0.01 {
+            return Some(format!("edge {i} is shorter than 1 cm"));
+        }
+    }
+    for i in 0..n {
+        for j in i + 2..n {
+            if i == 0 && j == n - 1 {
+                continue;
+            }
+            let (a, b, c, d) = (p[i], p[(i + 1) % n], p[j], p[(j + 1) % n]);
+            let (d1, d2) = (cross(sub(b, a), sub(c, a)), cross(sub(b, a), sub(d, a)));
+            let (d3, d4) = (cross(sub(d, c), sub(a, c)), cross(sub(d, c), sub(b, c)));
+            if d1 * d2 < 0.0 && d3 * d4 < 0.0 {
+                return Some(format!("edges {i} and {j} cross"));
+            }
+        }
+    }
+    (signed_area(p).abs() < 0.5).then(|| "encloses less than 0.5 m²".into())
+}
+
+fn ring(o: &J, k: &str, path: &str, p: &mut Problems) -> Option<Vec<P2>> {
+    let pts: Option<Vec<P2>> = o[k].as_array().and_then(|a| a.iter().map(pair).collect());
+    let Some(pts) = pts else {
+        p.add(format!("{path}.{k}"), "needs [[x, y], ...] in metres");
+        return None;
+    };
+    if let Some(why) = outline_problem(&pts) {
+        p.add(format!("{path}.{k}"), why);
+        return None;
+    }
+    Some(pts)
+}
+
+/// A point inside the outline: the middle of the widest inside span on the horizontal lines
+/// half way between neighbouring vertex heights.
+pub fn inner_point(p: &[P2]) -> P2 {
+    let mut ys: Vec<f64> = p.iter().map(|q| q.1).collect();
+    ys.sort_by(f64::total_cmp);
+    ys.dedup_by(|a, b| (*a - *b).abs() < EPS);
+    let n = p.len();
+    let mut best = (f64::NEG_INFINITY, p[0]);
+    for w in ys.windows(2) {
+        let y = (w[0] + w[1]) / 2.0;
+        let mut xs: Vec<f64> = (0..n)
+            .filter_map(|i| {
+                let (a, b) = (p[i], p[(i + 1) % n]);
+                ((a.1 > y) != (b.1 > y)).then(|| a.0 + (y - a.1) / (b.1 - a.1) * (b.0 - a.0))
+            })
+            .collect();
+        xs.sort_by(f64::total_cmp);
+        for s in xs.chunks(2).filter(|c| c.len() == 2) {
+            if s[1] - s[0] > best.0 {
+                best = (s[1] - s[0], ((s[0] + s[1]) / 2.0, y));
+            }
+        }
+    }
+    best.1
+}
+
+/// One line of walls on a level: direction `u` (canonical sign) and its offset.
+struct Line {
+    lv: Lv,
+    u: P2,
+    c: f64,
+    /// Pieces along the line, `t0 < t1`: a new wall (index into the scene's walls) or an
+    /// existing wall (id, `t` of its start point).
+    pieces: Vec<(f64, f64, Piece)>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Piece {
+    New(usize),
+    Old(i64, f64),
+}
+
+fn canonical(a: P2, b: P2) -> P2 {
+    let l = dist(a, b);
+    let u = ((b.0 - a.0) / l, (b.1 - a.1) / l);
+    if u.0 < -EPS || (u.0.abs() <= EPS && u.1 < 0.0) {
+        (-u.0, -u.1)
+    } else {
+        u
+    }
+}
+
+fn on_line(u: P2, c: f64, q: P2) -> bool {
+    (cross(u, q) - c).abs() < ON_LINE
+}
+
+/// The walls of every line: scene segments united, cut where any scene wall ends on them,
+/// less what existing walls of a merged level already cover. New walls are pushed to `walls`
+/// as (level, a, b, height).
+fn lines_of(segs: &[Seg], old: &[(Lv, i64, P2, P2)], walls: &mut Vec<(Lv, P2, P2, f64)>) -> Vec<Line> {
+    let mut lines: Vec<Line> = vec![];
+    let mut members: Vec<Vec<usize>> = vec![];
+    for (i, s) in segs.iter().enumerate() {
+        let u = canonical(s.a, s.b);
+        let c = cross(u, s.a);
+        match lines.iter().position(|l| l.lv == s.lv && cross(l.u, u).abs() < 1e-6 && (l.c - c).abs() < ON_LINE) {
+            Some(k) => members[k].push(i),
+            None => {
+                lines.push(Line { lv: s.lv, u, c, pieces: vec![] });
+                members.push(vec![i]);
+            }
+        }
+    }
+    for (line, idx) in lines.iter_mut().zip(&members) {
+        let (u, c) = (line.u, line.c);
+        let t = |q: P2| dot(q, u);
+        let at = |t: f64| (u.0 * t - u.1 * c, u.1 * t + u.0 * c);
+        let mut spans: Vec<(f64, f64, f64)> = idx
+            .iter()
+            .map(|&i| {
+                let (a, b) = (t(segs[i].a), t(segs[i].b));
+                (a.min(b), a.max(b), segs[i].height)
+            })
+            .collect();
+        spans.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let mut cuts: Vec<f64> = segs
+            .iter()
+            .filter(|s| s.lv == line.lv)
+            .flat_map(|s| [s.a, s.b])
+            .filter(|q| on_line(u, c, *q))
+            .map(t)
+            .collect();
+        let covered: Vec<(f64, f64, i64, f64)> = old
+            .iter()
+            .filter(|w| w.0 == line.lv && on_line(u, c, w.2) && on_line(u, c, w.3))
+            .map(|w| (t(w.2).min(t(w.3)), t(w.2).max(t(w.3)), w.1, t(w.2)))
+            .collect();
+        cuts.extend(covered.iter().flat_map(|w| [w.0, w.1]));
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+        // united spans with the tallest height over them
+        let mut united: Vec<(f64, f64, f64)> = vec![];
+        for s in spans {
+            match united.last_mut() {
+                Some(l) if s.0 <= l.1 + 0.01 => {
+                    l.1 = l.1.max(s.1);
+                    l.2 = l.2.max(s.2);
+                }
+                _ => united.push(s),
+            }
+        }
+        for (t0, t1, h) in united {
+            let mut stops: Vec<f64> = vec![t0];
+            stops.extend(cuts.iter().copied().filter(|x| *x > t0 + 0.01 && *x < t1 - 0.01));
+            stops.push(t1);
+            for w in stops.windows(2) {
+                let mid = (w[0] + w[1]) / 2.0;
+                if let Some(o) = covered.iter().find(|o| o.0 <= mid && mid <= o.1) {
+                    line.pieces.push((o.0, o.1, Piece::Old(o.2, o.3)));
+                    continue;
+                }
+                walls.push((line.lv, at(w[0]), at(w[1]), h));
+                line.pieces.push((w[0], w[1], Piece::New(walls.len() - 1)));
+            }
+        }
+        line.pieces.sort_by(|x, y| x.0.total_cmp(&y.0));
+        line.pieces.dedup_by(|x, y| (x.0 - y.0).abs() < EPS && (x.1 - y.1).abs() < EPS);
+    }
+    lines
+}
+
+/// Room numbers taken on a level.
+fn numbers(m: &Model, level: i64) -> Vec<String> {
+    let q = "SELECT number FROM room WHERE level=?1";
+    let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
+    st.query_map([level], |r| r.get(0)).map(|r| r.flatten().collect()).unwrap_or_default()
+}
+
+fn names_of(m: &Model, sql: &str, level: i64) -> Vec<String> {
+    let Ok(mut st) = m.sql().prepare(sql) else { return vec![] };
+    st.query_map([level], |r| r.get(0)).map(|r| r.flatten().collect()).unwrap_or_default()
+}
+
+fn old_walls(m: &Model, level: i64) -> Vec<(i64, P2, P2)> {
+    let q = "SELECT id, ax, ay, bx, by FROM wall WHERE level=?1 AND COALESCE(bulge, 0)=0 ORDER BY id";
+    let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
+    st.query_map([level], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))
+        .map(|r| r.flatten().collect())
+        .unwrap_or_default()
+}
+
+/// The comp type of a family named `name` (its first type), or of a type of that name.
+fn comp_type(m: &Model, name: &str) -> Option<i64> {
+    let q = "SELECT t.id FROM comp_type t JOIN comp_family f ON f.id=t.family \
+             WHERE lower(f.name)=lower(?1) OR lower(t.name)=lower(?1) ORDER BY t.id LIMIT 1";
+    m.sql().query_row(q, [name.trim()], |r| r.get(0)).ok()
+}
+
+fn opening_list(o: &J, key: &str, kind: &'static str, path: &str, poly: Option<&[P2]>, p: &mut Problems) -> Vec<Opening> {
+    let (w0, h0, s0) = if kind == "door" { (0.9, 2.1, 0.0) } else { (1.2, 1.4, 0.9) };
+    let mut out = vec![];
+    for (i, d) in list(&o[key], &format!("{path}.{key}"), p).iter().enumerate() {
+        let path = format!("{path}.{key}[{i}]");
+        let edge = d["edge"].as_u64().map(|e| e as usize);
+        let n = poly.map_or(usize::MAX, <[P2]>::len);
+        let Some(edge) = edge.filter(|e| *e < n) else {
+            let most = if n == usize::MAX { "the outline's".to_string() } else { format!("0..={}", n - 1) };
+            p.add(format!("{path}.edge"), format!("needs a room edge index, {most}"));
+            continue;
+        };
+        let width = number(d, "width", &path, p).unwrap_or(w0);
+        let height = number(d, "height", &path, p).unwrap_or(h0);
+        let sill = number(d, "sill", &path, p).unwrap_or(s0);
+        if !(0.3..=6.0).contains(&width) {
+            p.add(format!("{path}.width"), "needs 0.3..=6 metres");
+        }
+        if !(0.3..=6.0).contains(&height) {
+            p.add(format!("{path}.height"), "needs 0.3..=6 metres");
+        }
+        if sill < 0.0 {
+            p.add(format!("{path}.sill"), "needs 0 or more metres");
+        }
+        let offset = number(d, "offset", &path, p);
+        out.push(Opening { path, kind, edge, offset, width, height, sill });
+    }
+    out
+}
+
+/// Reads and checks the whole description against the model as it stands; every problem is
+/// returned, nothing is written.
+pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
+    let m = &c.ed.model;
+    let mut p = Problems(vec![]);
+    let all = levels(m).map_err(|e| vec![("args".to_string(), e.to_string())])?;
+    // levels: existing by name, the rest new
+    let mut infos: Vec<LevelInfo> = vec![];
+    let mut new_levels: Vec<(String, f64)> = vec![];
+    for (i, l) in list(&a["levels"], "levels", &mut p).iter().enumerate() {
+        let path = format!("levels[{i}]");
+        let Some(name) = l["name"].as_str().map(str::trim).filter(|s| !s.is_empty() && s.chars().count() <= 80) else {
+            p.add(format!("{path}.name"), "needs a name of 1..=80 characters");
+            continue;
+        };
+        if infos.iter().any(|x| x.name == name) {
+            p.add(format!("{path}.name"), format!("level {name:?} is given twice"));
+            continue;
+        }
+        let replace = match l["mode"].as_str() {
+            None | Some("merge") => false,
+            Some("replace") => true,
+            Some(_) => {
+                p.add(format!("{path}.mode"), "needs merge or replace");
+                false
+            }
+        };
+        let z = number(l, "elevation", &path, &mut p);
+        let height = number(l, "height", &path, &mut p);
+        if height.is_some_and(|h| !(h > 0.0 && h <= 30.0)) {
+            p.add(format!("{path}.height"), "needs above 0 and up to 30 metres");
+        }
+        let (lv, elevation) = match all.iter().find(|x| x.1 == name) {
+            Some(x) => {
+                if z.is_some_and(|z| (z - x.2).abs() > 1e-6) {
+                    p.add(format!("{path}.elevation"), format!("level {name:?} stands at {} m; edit_level moves it", x.2));
+                }
+                (Lv::Old(x.0), x.2)
+            }
+            None => {
+                let Some(z) = z else {
+                    p.add(format!("{path}.elevation"), format!("level {name:?} is new: give its elevation in metres"));
+                    continue;
+                };
+                if replace {
+                    p.add(format!("{path}.mode"), format!("level {name:?} does not exist: replace needs an existing level"));
+                }
+                new_levels.push((name.to_string(), z));
+                (Lv::New(new_levels.len() - 1), z)
+            }
+        };
+        infos.push(LevelInfo { name: name.to_string(), lv, elevation, height: height.unwrap_or(0.0), replace });
+    }
+    // storey heights: given, else up to the next level above, else the default
+    let zs: Vec<f64> = all.iter().map(|l| l.2).chain(infos.iter().map(|l| l.elevation)).collect();
+    for l in infos.iter_mut().filter(|l| l.height <= 0.0) {
+        let next = zs.iter().copied().filter(|z| *z > l.elevation + 1e-6).fold(f64::INFINITY, f64::min);
+        l.height = if next.is_finite() { next - l.elevation } else { STOREY };
+    }
+    let default_lv = if infos.len() == 1 { Some(0) } else { None };
+    let view_level = c.view.level;
+    let level_of = |o: &J, k: &str, path: &str, p: &mut Problems| -> Option<(Lv, f64)> {
+        match o[k].as_str().map(str::trim) {
+            None if o[k].is_null() => match default_lv {
+                Some(i) => Some((infos[i].lv, infos[i].height)),
+                None => {
+                    let z = all.iter().find(|l| l.0 == view_level).map_or(0.0, |l| l.2);
+                    let next = zs.iter().copied().filter(|x| *x > z + 1e-6).fold(f64::INFINITY, f64::min);
+                    Some((Lv::Old(view_level), if next.is_finite() { next - z } else { STOREY }))
+                }
+            },
+            Some(s) => {
+                if let Some(l) = infos.iter().find(|l| l.name == s) {
+                    return Some((l.lv, l.height));
+                }
+                if let Some(l) = all.iter().find(|l| l.1 == s) {
+                    let next = zs.iter().copied().filter(|x| *x > l.2 + 1e-6).fold(f64::INFINITY, f64::min);
+                    return Some((Lv::Old(l.0), if next.is_finite() { next - l.2 } else { STOREY }));
+                }
+                p.add(format!("{path}.{k}"), format!("no level {s:?}: name one of levels or of the model"));
+                None
+            }
+            None => {
+                p.add(format!("{path}.{k}"), "needs a level name");
+                None
+            }
+        }
+    };
+    let replaced: HashSet<i64> =
+        infos.iter().filter(|l| l.replace).filter_map(|l| if let Lv::Old(id) = l.lv { Some(id) } else { None }).collect();
+    let mut items: Vec<NewElem> = vec![];
+    // grids
+    let mut grids = vec![];
+    let taken: Vec<String> = m.grids().map(|g| g.into_iter().map(|g| g.name).collect()).unwrap_or_default();
+    for (i, g) in list(&a["grids"], "grids", &mut p).iter().enumerate() {
+        let path = format!("grids[{i}]");
+        let name = g["name"].as_str().map(str::trim).unwrap_or_default().to_string();
+        if name.is_empty() || taken.contains(&name) || grids.iter().any(|x: &NewElem| matches!(x, NewElem::Grid { name: n, .. } if *n == name)) {
+            p.add(format!("{path}.name"), format!("needs a free grid name; {name:?} is empty or taken"));
+        }
+        match (pair(&g["a"]), pair(&g["b"])) {
+            (Some(a), Some(b)) if dist(a, b) > 0.1 => grids.push(NewElem::Grid { name, a, b }),
+            _ => p.add(format!("{path}.b"), "needs a and b [x, y] in metres, 0.1 m or more apart"),
+        }
+    }
+    // rooms and walls
+    let mut rooms: Vec<Room> = vec![];
+    let mut segs: Vec<Seg> = vec![];
+    for (i, r) in list(&a["rooms"], "rooms", &mut p).iter().enumerate() {
+        let path = format!("rooms[{i}]");
+        let lv = level_of(r, "level", &path, &mut p);
+        let poly = ring(r, "polygon", &path, &mut p);
+        let height = number(r, "height", &path, &mut p);
+        if height.is_some_and(|h| !(h > 0.0 && h <= 30.0)) {
+            p.add(format!("{path}.height"), "needs above 0 and up to 30 metres");
+        }
+        let kind = super::gen_import::kind_arg(r, "use").unwrap_or_else(|e| {
+            p.add(format!("{path}.use"), e.trim_start_matches("use: ").to_string());
+            String::new()
+        });
+        let name = match &r["name"] {
+            J::Null => String::new(),
+            v => match v.as_str().map(str::trim).filter(|s| !s.is_empty() && s.chars().count() <= 80) {
+                Some(s) => s.to_string(),
+                None => {
+                    p.add(format!("{path}.name"), "needs a name of 1..=80 characters");
+                    String::new()
+                }
+            },
+        };
+        let mut openings = opening_list(r, "doors", "door", &path, poly.as_deref(), &mut p);
+        openings.extend(opening_list(r, "windows", "window", &path, poly.as_deref(), &mut p));
+        let (Some((lv, storey)), Some(polygon)) = (lv, poly) else { continue };
+        if !name.is_empty() {
+            if let Lv::Old(id) = lv {
+                let held = names_of(m, "SELECT name FROM room WHERE level=?1", id);
+                if !replaced.contains(&id) && held.iter().any(|h| h.trim() == name) {
+                    p.add(format!("{path}.name"), format!("room {name:?} is on that level already: replace the level or give another name"));
+                }
+            }
+            if rooms.iter().any(|x| x.lv == lv && x.name == name) {
+                p.add(format!("{path}.name"), format!("room {name:?} is given twice on one level"));
+            }
+        }
+        let height = height.unwrap_or(storey);
+        let n = polygon.len();
+        for k in 0..n {
+            segs.push(Seg { lv, a: polygon[k], b: polygon[(k + 1) % n], height });
+        }
+        for o in &openings {
+            if o.sill + o.height > height + EPS {
+                p.add(format!("{}.height", o.path), format!("its top at {:.2} m is above the {height:.2} m walls", o.sill + o.height));
+            }
+        }
+        rooms.push(Room { lv, name, kind, polygon, height, openings });
+    }
+    for (i, w) in list(&a["walls"], "walls", &mut p).iter().enumerate() {
+        let path = format!("walls[{i}]");
+        let lv = level_of(w, "level", &path, &mut p);
+        let height = number(w, "height", &path, &mut p);
+        let ends = match (pair(&w["a"]), pair(&w["b"])) {
+            (Some(a), Some(b)) if dist(a, b) >= 0.1 => Some((a, b)),
+            _ => {
+                p.add(format!("{path}.b"), "needs a and b [x, y] in metres, 0.1 m or more apart");
+                None
+            }
+        };
+        if let (Some((lv, storey)), Some((a, b))) = (lv, ends) {
+            segs.push(Seg { lv, a, b, height: height.filter(|h| *h > 0.0).unwrap_or(storey) });
+        }
+    }
+    let mut old: Vec<(Lv, i64, P2, P2)> = vec![];
+    let used: HashSet<i64> = segs.iter().filter_map(|s| if let Lv::Old(id) = s.lv { Some(id) } else { None }).collect();
+    for id in used.iter().filter(|id| !replaced.contains(id)) {
+        old.extend(old_walls(m, *id).into_iter().map(|w| (Lv::Old(*id), w.0, w.1, w.2)));
+    }
+    let mut walls: Vec<(Lv, P2, P2, f64)> = vec![];
+    let lines = lines_of(&segs, &old, &mut walls);
+    items.extend(walls.iter().map(|w| NewElem::Wall {
+        level: w.0.id(),
+        a: w.1,
+        b: w.2,
+        bulge: 0.0,
+        base_offset: 0.0,
+        height: w.3,
+        wtype: None,
+    }));
+    // openings: each on the one wall piece that holds it whole, none overlapping
+    let mut placed: Vec<(String, f64, f64, String)> = vec![];
+    for r in &rooms {
+        let n = r.polygon.len();
+        for o in &r.openings {
+            let (s, e) = (r.polygon[o.edge], r.polygon[(o.edge + 1) % n]);
+            let len = dist(s, e);
+            let centre = o.offset.unwrap_or(len / 2.0);
+            let (lo, hi) = (END_CLEARANCE + o.width / 2.0, len - END_CLEARANCE - o.width / 2.0);
+            if centre < lo - EPS || centre > hi + EPS {
+                let why = if hi < lo {
+                    format!("a {:.2} m {} needs an edge of {:.2} m, edge {} is {len:.2} m", o.width, o.kind, o.width + 2.0 * END_CLEARANCE, o.edge)
+                } else {
+                    format!("centre {centre:.2} m is off edge {} ({len:.2} m): give {lo:.2}..={hi:.2}", o.edge)
+                };
+                p.add(format!("{}.offset", o.path), why);
+                continue;
+            }
+            let d = ((e.0 - s.0) / len, (e.1 - s.1) / len);
+            let q0 = (s.0 + d.0 * (centre - o.width / 2.0), s.1 + d.1 * (centre - o.width / 2.0));
+            let q1 = (s.0 + d.0 * (centre + o.width / 2.0), s.1 + d.1 * (centre + o.width / 2.0));
+            let line = lines.iter().find(|l| l.lv == r.lv && on_line(l.u, l.c, q0) && on_line(l.u, l.c, q1));
+            let Some(line) = line else { continue };
+            let (t0, t1) = (dot(q0, line.u).min(dot(q1, line.u)), dot(q0, line.u).max(dot(q1, line.u)));
+            let Some(piece) = line.pieces.iter().find(|pc| pc.0 <= t0 + EPS && t1 <= pc.1 + EPS) else {
+                p.add(format!("{}.offset", o.path), "it spans the joint of two walls: move it along the edge");
+                continue;
+            };
+            let (wall, host, along) = match piece.2 {
+                Piece::New(k) => (ElRef { cat: "wall".into(), id: IdOrNew::New(slot0 + k as u32) }, format!("n{k}"), t0 - piece.0),
+                Piece::Old(id, ta) => (ElRef { cat: "wall".into(), id: IdOrNew::Id(id) }, format!("{id}"), (t0 - ta).abs().min((t1 - ta).abs())),
+            };
+            if along < END_CLEARANCE - EPS || along + o.width > (piece.1 - piece.0) - END_CLEARANCE + EPS {
+                p.add(format!("{}.offset", o.path), "it is too close to the end of its wall");
+                continue;
+            }
+            if let Some(other) = placed.iter().find(|x| x.0 == host && along < x.2 - EPS && x.1 < along + o.width - EPS) {
+                p.add(format!("{}.offset", o.path), format!("it overlaps {} on the same wall", other.3));
+                continue;
+            }
+            placed.push((host, along, along + o.width, o.path.clone()));
+            items.push(NewElem::Opening { wall, along, width: o.width, height: o.height, sill: o.sill, kind: o.kind.to_string() });
+        }
+    }
+    // floors
+    for (i, s) in list(&a["slabs"], "slabs", &mut p).iter().enumerate() {
+        let path = format!("slabs[{i}]");
+        let lv = level_of(s, "level", &path, &mut p);
+        let outer = ring(s, "polygon", &path, &mut p);
+        let offset = number(s, "offset", &path, &mut p).unwrap_or(0.0);
+        if let (Some((lv, _)), Some(outer)) = (lv, outer) {
+            items.push(NewElem::Slab { level: lv.id(), stype: None, offset, outer, holes: vec![] });
+        }
+    }
+    // rooms, numbered on from what each level holds
+    let mut taken_numbers: Vec<(Lv, Vec<String>)> = vec![];
+    let base = crate::tr("tool.room.name", &[]);
+    for r in &rooms {
+        let k = match taken_numbers.iter().position(|t| t.0 == r.lv) {
+            Some(k) => k,
+            None => {
+                let held = match r.lv {
+                    Lv::Old(id) if !replaced.contains(&id) => numbers(m, id),
+                    _ => vec![],
+                };
+                taken_numbers.push((r.lv, held));
+                taken_numbers.len() - 1
+            }
+        };
+        let used = &mut taken_numbers[k].1;
+        let mut n = 1;
+        while used.iter().any(|u| u.trim() == n.to_string()) {
+            n += 1;
+        }
+        used.push(n.to_string());
+        let name = if r.name.is_empty() { format!("{base} {n}") } else { r.name.clone() };
+        items.push(NewElem::Room {
+            level: r.lv.id(),
+            name,
+            number: n.to_string(),
+            point: inner_point(&r.polygon),
+            height: r.height,
+            kind: r.kind.clone(),
+        });
+    }
+    // roofs
+    for (i, r) in list(&a["roofs"], "roofs", &mut p).iter().enumerate() {
+        let path = format!("roofs[{i}]");
+        let lv = level_of(r, "level", &path, &mut p);
+        let outer = ring(r, "polygon", &path, &mut p);
+        let slope = number(r, "slope", &path, &mut p).unwrap_or(30.0);
+        if !(1.0..=75.0).contains(&slope) {
+            p.add(format!("{path}.slope"), "needs 1..=75 degrees");
+        }
+        let overhang = number(r, "overhang", &path, &mut p).unwrap_or(0.0);
+        if !(0.0..=3.0).contains(&overhang) {
+            p.add(format!("{path}.overhang"), "needs 0..=3 metres");
+        }
+        let offset = number(r, "offset", &path, &mut p).unwrap_or(0.0);
+        let (Some((lv, _)), Some(ring)) = (lv, outer) else { continue };
+        let (slope, edges) = match r["kind"].as_str().unwrap_or("gable") {
+            "flat" => (None, vec![]),
+            "hip" => (Some(slope), vec![]),
+            "gable" if ring.len() == 4 => {
+                let long = |i: usize| dist(ring[i], ring[(i + 1) % 4]);
+                let first = if long(0) + long(2) >= long(1) + long(3) { 0 } else { 1 };
+                (Some(slope), (0..4).map(|e| (e % 2 == first).then_some(slope)).collect())
+            }
+            "gable" => {
+                p.add(format!("{path}.kind"), "a gable roof needs a 4-point outline; use hip or flat");
+                continue;
+            }
+            _ => {
+                p.add(format!("{path}.kind"), "needs flat, gable or hip");
+                continue;
+            }
+        };
+        items.push(NewElem::Roof { level: lv.id(), stype: None, offset, overhang, ring, slope, edges, vault: None, eave: None });
+    }
+    // structure
+    let st = &a["structure"];
+    for (i, col) in list(&st["columns"], "structure.columns", &mut p).iter().enumerate() {
+        let path = format!("structure.columns[{i}]");
+        let lv = level_of(col, "level", &path, &mut p);
+        let at = pair(&col["at"]);
+        if at.is_none() {
+            p.add(format!("{path}.at"), "needs [x, y] in metres");
+        }
+        let top = if col["top_level"].is_null() { None } else { level_of(col, "top_level", &path, &mut p).map(|t| t.0) };
+        if let (Some((lv, storey)), Some(at)) = (lv, at) {
+            items.push(NewElem::Column {
+                level: lv.id(),
+                top_level: top.map(Lv::id),
+                mtype: None,
+                at,
+                base_offset: 0.0,
+                top_offset: if top.is_some() { 0.0 } else { storey },
+                rotation: 0.0,
+                structural: true,
+                top_at: None,
+            });
+        }
+    }
+    for (i, b) in list(&st["beams"], "structure.beams", &mut p).iter().enumerate() {
+        let path = format!("structure.beams[{i}]");
+        let lv = level_of(b, "level", &path, &mut p);
+        let z = number(b, "z", &path, &mut p);
+        let ends = match (pair(&b["a"]), pair(&b["b"])) {
+            (Some(a), Some(b)) if dist(a, b) >= 0.1 => Some((a, b)),
+            _ => {
+                p.add(format!("{path}.b"), "needs a and b [x, y] in metres, 0.1 m or more apart");
+                None
+            }
+        };
+        if let (Some((lv, storey)), Some((a, b))) = (lv, ends) {
+            let z = z.unwrap_or(storey);
+            items.push(NewElem::Beam { level: lv.id(), mtype: None, a: (a.0, a.1, z), b: (b.0, b.1, z) });
+        }
+    }
+    // family instances
+    for (i, f) in list(&a["families"], "families", &mut p).iter().enumerate() {
+        let path = format!("families[{i}]");
+        let lv = level_of(f, "level", &path, &mut p);
+        let fam = f["family"].as_str().unwrap_or_default();
+        let ctype = comp_type(m, fam);
+        if ctype.is_none() {
+            p.add(format!("{path}.family"), format!("no family or type {fam:?} in the project: find_families lists them"));
+        }
+        let at = pair(&f["at"]);
+        if at.is_none() {
+            p.add(format!("{path}.at"), "needs [x, y] in metres");
+        }
+        let rotation = number(f, "rotation", &path, &mut p).unwrap_or(0.0);
+        if let (Some((lv, _)), Some(t), Some(at)) = (lv, ctype, at) {
+            items.push(NewElem::Comp {
+                level: lv.id(),
+                ctype: ElRef { cat: "comp_type".into(), id: IdOrNew::Id(t) },
+                at: (at.0, at.1, 0.0),
+                rotation: rotation.to_radians(),
+                host: None,
+                scale: 1.0,
+                min_clear: 0.0,
+            });
+        }
+    }
+    items.extend(grids);
+    if p.0.is_empty() && items.is_empty() && new_levels.is_empty() && replaced.is_empty() {
+        p.add("rooms", "the scene is empty: give rooms, walls, slabs, roofs, structure, families, grids or levels");
+    }
+    if !p.0.is_empty() {
+        return Err(p.0);
+    }
+    let mut replace: Vec<i64> = replaced.into_iter().collect();
+    replace.sort_unstable();
+    Ok(Scene { new_levels, replace, slot0, items })
+}
+
+/// The refusal of a description with problems: every one, with its path.
+pub fn refusal_of(problems: &[Problem]) -> refusal::Refusal {
+    let mut lines: Vec<String> = problems.iter().take(PROBLEMS_MOST).map(|(f, w)| format!("{f}: {w}")).collect();
+    if problems.len() > PROBLEMS_MOST {
+        lines.push(format!("{} more", problems.len() - PROBLEMS_MOST));
+    }
+    refusal::of(RefusalCode::InvalidArgs)
+        .arg("path", problems.first().map_or("args".to_string(), |p| p.0.clone()))
+        .arg("n", problems.len().to_string())
+        .detail(format!("{} problem(s), nothing was written: {}", problems.len(), lines.join("; ")))
+}
+
+fn cat_table(e: &NewElem) -> &'static str {
+    match e {
+        NewElem::Wall { .. } => "wall",
+        NewElem::Opening { .. } => "opening",
+        NewElem::Slab { .. } => "slab",
+        NewElem::Room { .. } => "room",
+        NewElem::Column { .. } => "col",
+        NewElem::Beam { .. } => "beam",
+        NewElem::Roof { .. } => "roof",
+        NewElem::Comp { .. } => "comp",
+        NewElem::Grid { .. } => "grid",
+        _ => "",
+    }
+}
+
+/// What each item asked, as the achieved check reads it back.
+fn asked(e: &NewElem) -> J {
+    match e {
+        NewElem::Wall { height, .. } => json!({ "height": height }),
+        NewElem::Opening { width, height, sill, .. } => json!({ "width": width, "height": height, "sill": sill }),
+        NewElem::Room { name, number, .. } => json!({ "name": name, "number": number }),
+        _ => json!({}),
+    }
+}
+
+pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    // a dry read first: the slot numbers are only reserved once the scene is sound
+    let probe = scene_of(c, a, c.plan.next_slot + 1).map_err(|p| refusal::wire(&refusal_of(&p)))?;
+    let item = c.next_item_id();
+    let slot0 = c.plan.reserve_slots(probe.items.len() as u32, item);
+    let scene = scene_of(c, a, slot0).map_err(|p| refusal::wire(&refusal_of(&p)))?;
+    let mut created: Vec<String> = (0..scene.new_levels.len()).map(|k| format!("level:new{}", k + 1)).collect();
+    created.extend(scene.items.iter().enumerate().map(|(i, e)| format!("{}:n{}", e.cat(), slot0 + i as u32)));
+    let items = scene.items.clone();
+    let r = c.add_item(title_of(a), why_of(a), PlanOp::Tool(ToolAct::AuthorScene(Box::new(scene))), cx.actor)?;
+    let mut done = reply(c, &added_of(r, created));
+    // achieved: every element the scene asked for is in the model with its asked values
+    let rows: Vec<Option<Map<String, J>>> = items
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            let id = c.plan.slots.get(&(slot0 + i as u32)).copied()?;
+            super::achieved::read_row(&c.ed.model, cat_table(e), id)
+        })
+        .collect();
+    let want: Vec<J> = items.iter().map(asked).collect();
+    if let Some(r) = super::achieved::check_items(&want, &rows) {
+        done.reply.text = super::achieved::flag(&done.reply.text, &r);
+    }
+    Ok(done)
+}
+
+/// The items with every new-level placeholder replaced by the level made for it.
+pub fn with_levels(items: &[NewElem], ids: &[i64]) -> Vec<NewElem> {
+    let fix = |l: &mut i64| {
+        if *l < 0 {
+            if let Some(id) = ids.get((-1 - *l) as usize) {
+                *l = *id;
+            }
+        }
+    };
+    let mut out = items.to_vec();
+    for e in &mut out {
+        match e {
+            NewElem::Wall { level, .. }
+            | NewElem::Slab { level, .. }
+            | NewElem::Room { level, .. }
+            | NewElem::Beam { level, .. }
+            | NewElem::Roof { level, .. }
+            | NewElem::Comp { level, .. } => fix(level),
+            NewElem::Column { level, top_level, .. } => {
+                fix(level);
+                if let Some(t) = top_level {
+                    fix(t);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
