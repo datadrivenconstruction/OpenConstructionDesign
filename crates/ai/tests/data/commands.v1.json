@@ -16012,15 +16012,17 @@
             "type": "object"
           },
           "systems": {
-            "description": "Systems to add: sprinkler (heads by coverage, branches, mains, risers), furnish (furniture and fittings by room kind)",
+            "description": "Systems to add: sprinkler (heads by coverage, branches, mains, risers), furnish (furniture and fittings by room kind), water (cold, hot and drain to the wet fixtures), electrical (boards, lighting and sockets)",
             "items": {
               "enum": [
                 "sprinkler",
-                "furnish"
+                "furnish",
+                "water",
+                "electrical"
               ],
               "type": "string"
             },
-            "maxItems": 2,
+            "maxItems": 4,
             "type": "array"
           },
           "title": {

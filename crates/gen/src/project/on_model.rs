@@ -10,7 +10,7 @@ use super::{assembly, rules, svc, GProject, ProjectSpec};
 use std::collections::HashSet;
 
 /// The systems a model's semantics take, in the order they run.
-pub const SYSTEMS: [&str; 2] = ["furnish", "sprinkler"];
+pub const SYSTEMS: [&str; 4] = ["furnish", "water", "electrical", "sprinkler"];
 
 /// Runs the named systems on `p` in [`SYSTEMS`] order; an unknown name is refused before any
 /// runs. Fixtures are appended after those `p` already has.
@@ -30,6 +30,13 @@ pub fn add_services(spec: &ProjectSpec, p: &mut GProject, systems: &[String]) ->
         rules::scoped(&spec.rules, || {
             if on("furnish") {
                 fit_all(spec, p)?;
+            }
+            // rooms of any orthogonal outline are served through their working rectangle
+            if on("water") {
+                super::water::plumb(spec, p);
+            }
+            if on("electrical") {
+                super::elec::wire(spec, p);
             }
             if on("sprinkler") {
                 if p.storeys[0].layout.slab.len() < 3 {
@@ -71,4 +78,23 @@ fn fit_all(spec: &ProjectSpec, p: &mut GProject) -> Result<(), String> {
         }));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::project::{build_project, parse_spec, SvcSys};
+
+    /// Water and power laid on a model that came without them: its wet fixtures get supply and
+    /// drain, its rooms get power.
+    #[test]
+    fn water_and_power_are_added_to_a_model_without_them() {
+        let spec = parse_spec(&serde_json::json!({"typology": "house", "floors": 2, "services": false})).unwrap();
+        let mut p = build_project(&spec).unwrap();
+        assert!(p.services.links.is_empty());
+        super::add_services(&spec, &mut p, &["water".into(), "electrical".into()]).unwrap();
+        let has = |sys: SvcSys| p.services.links.iter().any(|l| l.sys == sys);
+        assert!(has(SvcSys::Cold) && has(SvcSys::Sanitary), "water on the model");
+        assert!(has(SvcSys::Power), "power on the model");
+        assert!(super::add_services(&spec, &mut p, &["hvac".into()]).is_err());
+    }
 }
