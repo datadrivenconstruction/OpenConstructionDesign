@@ -5,6 +5,7 @@
 pub mod attach;
 pub mod bcf;
 pub mod bridge;
+pub mod cobie;
 pub mod compimport;
 pub mod drawing_model;
 pub mod dwg;

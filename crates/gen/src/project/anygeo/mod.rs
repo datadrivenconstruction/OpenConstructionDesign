@@ -13,7 +13,7 @@ mod fitout;
 pub(crate) mod grid;
 mod roof;
 pub(crate) mod shape;
-mod usable;
+pub(super) mod usable;
 pub(crate) mod vault;
 
 pub use curves::{curve_walls, GCurve};

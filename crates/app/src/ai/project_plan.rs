@@ -932,6 +932,7 @@ fn delete_gone(
         .filter(|(rel, r)| !asked.contains(rel) && r.table != "mep_run")
         .map(|(rel, r)| (*rel, r.clone()))
         .collect();
+    rails_off_gone_stairs(cx, sy, asked, &mut gone)?;
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
     gone.sort_by_key(|g| order(&g.1.table));
     for (rel, r) in gone {
@@ -943,6 +944,38 @@ fn delete_gone(
                 sy.recs.insert(rel, r);
             }
             Some(_) => delete(cx, out, &r)?,
+        }
+    }
+    Ok(())
+}
+
+/// A railing slot still asked for whose stored railing stands on a stair that goes: the slot may
+/// run elsewhere now, and its update comes after the deletes, so the railing goes first and the
+/// slot is made again. One changed by hand stays where it is.
+fn rails_off_gone_stairs(
+    cx: &CompileCx<'_>,
+    sy: &mut Sync,
+    asked: &BTreeSet<u32>,
+    gone: &mut Vec<(u32, Rec)>,
+) -> Result<(), PlanError> {
+    let stairs: BTreeSet<i64> = gone.iter().filter(|g| g.1.table == "stair").map(|g| g.1.id).collect();
+    if stairs.is_empty() {
+        return Ok(());
+    }
+    let m = &cx.ed.model;
+    let mut moved = vec![];
+    for (rel, r) in sy.prev.recs.iter().filter(|(rel, r)| r.table == "railing" && asked.contains(rel)) {
+        let on: Option<i64> = m
+            .sql()
+            .query_row("SELECT stair FROM railing WHERE id=?1", [r.id], |x| x.get(0))
+            .unwrap_or(None);
+        if on.is_some_and(|s| stairs.contains(&s)) && row_hash(m, &r.table, r.id)? == Some(r.row) {
+            moved.push(*rel);
+        }
+    }
+    for rel in moved {
+        if let Some(r) = sy.prev.recs.remove(&rel) {
+            gone.push((rel, r));
         }
     }
     Ok(())
