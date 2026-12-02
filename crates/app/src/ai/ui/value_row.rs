@@ -236,16 +236,25 @@ fn one(
     let mut err = ui.data(|d| d.get_temp::<String>(err_id));
     let label = label_text(cat, e, many);
     let mut out = None;
+    // a name that does not fit beside its value goes above it, whole
+    let lead = th.d().control_sm + 2.0 * space::SM;
+    let room = ui.available_width() - lead - space::SM - ddc_ui::theme::layout::PROP_VALUE;
+    let (font, ink) = (th.font(Role::Caption), th.c("text.secondary"));
+    let w = ui.fonts(|f| f.layout_no_wrap(label.clone(), font.clone(), ink).size().x);
+    let name = || egui::Label::new(RichText::new(&label).font(font.clone()).color(ink));
+    let above = (w > room).then(|| {
+        ui.horizontal_top(|ui| {
+            ui.add_space(lead);
+            ui.vertical(|ui| ui.add(name().wrap())).inner
+        })
+        .inner
+    });
     indented(ui, cx, |ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
-        let l = ui.add(
-            egui::Label::new(
-                RichText::new(&label)
-                    .font(th.font(Role::Caption))
-                    .color(th.c("text.secondary")),
-            )
-            .truncate(),
-        );
+        let l = match above {
+            Some(l) => l,
+            None => ui.add(name().truncate()),
+        };
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let tip = cat.t("ai.value.tip");
             let o = TextField::new(&mut text)
