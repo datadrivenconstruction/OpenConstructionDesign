@@ -562,8 +562,8 @@ host floor
 param Body length type 200mm
 param PipeD length type 50mm
 type \"DN50\" PipeD=50mm
-extrude Housing rect(-Body / 2, -Body / 2, Body / 2, Body / 2) z(0, Body) mat(steel)
-extrude Stem rect(-10mm, -10mm, 10mm, 10mm) z(Body, Body + 150mm) mat(steel)
+extrude Housing rect(-Body / 2, -Body / 2, Body / 2, Body / 2) z(0, Body) mat(\"Steel\")
+extrude Stem rect(-10mm, -10mm, 10mm, 10mm) z(Body, Body + 150mm) mat(\"Steel\")
 symbol rect(-Body / 2, -Body / 2, Body / 2, Body / 2)
 connector In pipe cold_water at(-Body / 2, 0, 100mm) dir(-1, 0, 0) size(PipeD)
 connector Out pipe cold_water at(Body / 2, 0, 100mm) dir(1, 0, 0) size(PipeD)

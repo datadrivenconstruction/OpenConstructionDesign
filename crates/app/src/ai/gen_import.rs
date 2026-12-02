@@ -289,12 +289,12 @@ fn kind_of_fixtures(fams: &[&str]) -> Option<RoomKind> {
 
 /// Reads the plan semantics of every level of the model.
 pub fn import(m: &Model) -> Result<Imported, String> {
-    import_except(m, &BTreeSet::new())
+    import_except(m, &BTreeSet::new(), &BTreeSet::new())
 }
 
-/// [`import`] as if the components in `skip` were not there: what an earlier run of the
+/// [`import`] as if the components in `skip` and the openings in `voids` were not there: what an earlier run of the
 /// stages placed is not read back as the building's own.
-pub fn import_except(m: &Model, skip: &BTreeSet<i64>) -> Result<Imported, String> {
+pub fn import_except(m: &Model, skip: &BTreeSet<i64>, voids: &BTreeSet<i64>) -> Result<Imported, String> {
     let levels: Vec<(i64, String, f64)> = query(
         m,
         "SELECT id, name, elevation FROM level ORDER BY elevation, id",
@@ -626,14 +626,17 @@ pub fn import_except(m: &Model, skip: &BTreeSet<i64>) -> Result<Imported, String
         }
         let index: BTreeMap<i64, usize> =
             walls.iter().enumerate().map(|(i, w)| (w.id, i)).collect();
-        let ops: Vec<(i64, f64, f64, f64, f64, String)> = query(
+        let ops: Vec<(i64, f64, f64, f64, f64, String, i64)> = query(
             m,
-            "SELECT o.wall, o.along, o.width, o.sill, o.height, o.kind FROM opening o JOIN wall w ON w.id=o.wall \
+            "SELECT o.wall, o.along, o.width, o.sill, o.height, o.kind, o.id FROM opening o JOIN wall w ON w.id=o.wall \
              WHERE w.level=?1 ORDER BY o.id",
             [level],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
         )?;
-        for (wall, along, width, sill, h, kind) in ops {
+        for (wall, along, width, sill, h, kind, id) in ops {
+            if voids.contains(&id) {
+                continue;
+            }
             let Some(&wall) = index.get(&wall) else {
                 continue;
             };

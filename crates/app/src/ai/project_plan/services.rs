@@ -44,8 +44,14 @@ pub fn systems_of(input: &J) -> Result<Vec<String>, String> {
 /// (storeys, then basements) and how many fixtures each storey had before the stages.
 pub fn staged(m: &Model, input: &J, skip: &BTreeSet<i64>) -> Result<(GProject, Vec<i64>, Vec<usize>), String> {
     let systems = systems_of(input)?;
-    let mut i = gen_import::import_except(m, skip)?;
+    let cuts = Cuts::of(&load(m, SERVICES_ID).map_err(|e| e.0)?.head);
+    let mut i = gen_import::import_except(m, skip, &cuts.voids)?;
     let p = &mut i.project;
+    // the holes cut for these services' own runs are not holes of the building
+    for (s, level) in p.storeys.iter_mut().chain(p.basements.iter_mut()).zip(&i.levels) {
+        let own: Vec<_> = cuts.holes.iter().filter(|h| h.0 == *level).collect();
+        s.layout.slab_holes.retain(|r| !own.iter().any(|h| near_ring(r, (h.1, h.2))));
+    }
     let mut brief = json!({
         "typology": i.typology,
         "floors": p.storeys.len().max(1),
@@ -81,6 +87,7 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &ServicesOp, out: &mut Vec<ModelStep>
     let prev = load(&cx.ed.model, &op.pid)?;
     let own: BTreeSet<i64> = prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
     let (p, levels, had) = staged(&cx.ed.model, &op.input, &own).map_err(PlanError)?;
+    let prev_head = prev.head.clone();
     let mut sy = Sync {
         slot0: op.slot0,
         prev,
@@ -158,12 +165,107 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &ServicesOp, out: &mut Vec<ModelStep>
         sync_group(cx, out, &mut sy, g)?;
     }
     sync_services(cx, out, &mut sy, &p, &levels)?;
+    let mut cuts = Cuts::of(&prev_head);
+    cut_openings(cx, out, &sy, &mut cuts)?;
     for rel in sy.fresh.clone() {
         if let Some(r) = sy.recs.get_mut(&rel) {
             r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
         }
     }
-    let head = json!({"input": op.input});
-    push(cx, out, ModelStep::Props(recipe_props(&sy, &op.pid, &head)))?;
+    let head = json!({"input": op.input, "voids": cuts.voids, "holes": cuts.holes});
+    let mut props = recipe_props(&sy, &op.pid, &head);
+    // an equal head written again takes a new row id, so it would read as a change
+    if prev_head == head {
+        props.remove(0);
+    }
+    if !props.is_empty() {
+        push(cx, out, ModelStep::Props(props))?;
+    }
     Ok(())
+}
+
+/// Clearance around a run in the opening cut for it, m: the one the clash check's fix uses.
+const OPENING_GAP: f64 = 0.05;
+
+/// Voids in walls and holes in slabs where the runs of these services cross them. A crossing
+/// already open is no clash, so a later run cuts nothing again.
+fn cut_openings(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &Sync, cuts: &mut Cuts) -> Result<(), PlanError> {
+    use ddc_model::{ClashItem, ClashParams, ClashSide, ClashStatus};
+    let own: BTreeSet<i64> = sy.recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
+    let p = ClashParams {
+        a: ClashSide::cats(&["duct", "pipe", "tray", "conduit"]),
+        b: ClashSide::cats(&["wall", "slab"]),
+        ..ClashParams::default()
+    };
+    if own.is_empty() {
+        return Ok(());
+    }
+    cx.ed.model.settle_derived()?;
+    for h in cx.ed.model.clash_find(&p)? {
+        if !own.contains(&h.a.1) {
+            continue;
+        }
+        let item = ClashItem {
+            test: p.test_key(),
+            a: h.a.clone(),
+            b: h.b.clone(),
+            status: ClashStatus::New,
+            comment: String::new(),
+            volume: h.volume,
+            lo: h.lo,
+            hi: h.hi,
+            level: h.level,
+            present: true,
+            first_run: 0,
+            last_run: 0,
+        };
+        // a crossing without room for a sleeve stays a finding of the clash check
+        if let Ok(fix) = cx.ed.model.clash_fix_sleeve(&item, OPENING_GAP) {
+            let top = |cx: &CompileCx<'_>| {
+                cx.ed.model.sql().query_row("SELECT COALESCE(MAX(id), 0) FROM opening", [], |r| r.get::<_, i64>(0))
+            };
+            let was = top(cx)?;
+            if let ddc_model::ClashFix::SlabHole { slab, holes, .. } = &fix {
+                let level = cx.ed.model.sql().query_row("SELECT level FROM slab WHERE id=?1", [slab], |r| r.get(0))?;
+                // the new ring is the last one
+                if let Some(r) = holes.last() {
+                    let n = r.len().max(1) as f64;
+                    let sum = r.iter().fold((0.0, 0.0), |a, q| (a.0 + q.0, a.1 + q.1));
+                    cuts.holes.push((level, mm(sum.0 / n), mm(sum.1 / n)));
+                }
+            }
+            push(cx, out, ModelStep::ClashFix(fix))?;
+            cuts.voids.extend(was + 1..=top(cx)?);
+        }
+    }
+    cx.ed.model.hold_derived();
+    Ok(())
+}
+
+/// What the services cut for their runs: wall openings by id, slab holes by level and centre in
+/// whole mm, which a stored record gives back exactly.
+#[derive(Default)]
+struct Cuts {
+    voids: BTreeSet<i64>,
+    holes: Vec<(i64, i64, i64)>,
+}
+
+impl Cuts {
+    fn of(head: &J) -> Cuts {
+        Cuts {
+            voids: serde_json::from_value(head["voids"].clone()).unwrap_or_default(),
+            holes: serde_json::from_value(head["holes"].clone()).unwrap_or_default(),
+        }
+    }
+}
+
+/// Whether `r` is the ring with centre `c`.
+fn near_ring(r: &[(f64, f64)], c: (i64, i64)) -> bool {
+    let n = r.len().max(1) as f64;
+    let sum = r.iter().fold((0.0, 0.0), |a, q| (a.0 + q.0, a.1 + q.1));
+    (mm(sum.0 / n) - c.0).abs() <= 1 && (mm(sum.1 / n) - c.1).abs() <= 1
+}
+
+fn mm(v: f64) -> i64 {
+    (v * 1000.0).round() as i64
 }
