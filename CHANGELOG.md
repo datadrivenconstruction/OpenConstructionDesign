@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.6.0 (2026-12-03)
+
+### AI
+- AI plans of any size apply in parts on a worker thread with visible progress; the receipt offers Roll back and keeps pins.
+- A plan card can be edited in place; a rejected card stays rejected and a failed Apply that was taken back can be tried again.
+- A 3D snapshot marks elements by the numbers of the scene it draws; plan and section pictures leave out the view tabs.
+- Plans without a type for a column, beam, floor, ceiling or roof get the standard one; a roof on a raised level has absolute heights.
+- Any pinnable element kind, levels included, can be locked; an assistant edit of a locked storey is refused whole.
+- AI families from a phrase arrive as a draft in the model; drawing sets answer "unchanged" when nothing changed.
+- Limit and refusal messages are plain: they name the limit, its value and where to change it.
+- The offline generator is off by default and hidden from the assistant.
+
+### Editing
+- One element API for every kind of element.
+- Families: parameter and Types sections, Show-if conditions, reference planes, dimensions to parameters and Make family from the selection.
+- Doors and windows are typed components with a type picker in the ribbon and properties.
+- 3D editing: points at the element height, a free mirror axis and section box faces from the keyboard; blended x-ray and a calmer far grid.
+- Detail lines take typed lengths and angles; scaling a wall scales its profile; projects open on the ground level.
+- Lua scripts report plain errors with file and line, read the model with `model.levels()` and `model.elements{...}`, and build end plate, fin plate and gusset connections.
+- IFC: GlobalIds survive IFC to ddc to IFC, columns and beams carry their material, and import lists every class it could not map.
+- xlsx reports add a Meshes sheet, solid and mesh rows and the wall exterior/interior flag.
+- Settings are kept between launches on every system; long toasts and paths are cut with the full text on hover.
+- Command line: `ddc open` exports PDF and GLB and adds a plan sheet per level; `ddc info` reports units, extent and categories; JSON and script inputs accept UTF-8 BOM and UTF-16.
+
+### Services
+- Mechanical, plumbing and fire services route round obstacles; risers that are blocked move to the nearest free spot and say so.
+- Split-level buildings, hospital, data centre, plant and station designs check their routes, feeders and capacities more carefully.
+- Rooms of any orthogonal shape take boards and stacks at the nearest free place.
+- Country norms can come from the brief, and a budget verdict is part of the report.
+
+### CI
+- A fast required gate, with the heavy and generator tests reported apart, and a full run every three hours.
+- After a green scheduled run on main a preview release is made, only inside 16:25-07:35 Berlin time.
+
 ## 1.4.1 (2026-11-29)
 
 ### Interface

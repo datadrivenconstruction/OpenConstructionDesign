@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Tests of tools/preview_tag.py: python tools/test_preview_tag.py"""
+import re
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import preview_tag as p
@@ -62,6 +64,14 @@ class PreviewTag(unittest.TestCase):
     def test_decide_makes_inside_window_boundaries(self):
         self.assertEqual(p.decide("1.5.0", [], [], at(16, 25))[1], "")
         self.assertEqual(p.decide("1.5.0", [], [], at(7, 35))[1], "")
+
+    def test_ci_preview_base_is_above_the_workspace_version(self):
+        root = Path(__file__).resolve().parent.parent
+        ci = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        cargo = (root / "Cargo.toml").read_text(encoding="utf-8")
+        base = re.search(r'PREVIEW_BASE: "(\d+)\.(\d+)\.(\d+)"', ci).groups()
+        ws = re.search(r'\[workspace\.package\]\s+version = "(\d+)\.(\d+)\.(\d+)', cargo).groups()
+        self.assertGreater(tuple(map(int, base)), tuple(map(int, ws)))
 
 
 if __name__ == "__main__":
