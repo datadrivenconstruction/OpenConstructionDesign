@@ -560,6 +560,16 @@ pub struct JointReport {
     pub findings: Vec<(u32, RivetFinding)>,
     /// Distinct gusset plates after rounding to 10 mm: the instancing prototypes.
     pub plate_protos: usize,
+    /// Rivets of all joints with member stitching, as [`fasteners`] expands them.
+    pub rivets: usize,
+}
+
+/// The frame's joints and rivets with their findings: the one set of numbers the metrics, the
+/// model's frame properties, schedules and `why` all read.
+pub fn joint_report(f: &Frame) -> JointReport {
+    let (js, mut rep) = joints(f, 0.0);
+    rep.rivets = fasteners(f, &js, true).iter().map(|s| s.items.len()).sum();
+    rep
 }
 
 /// Fastener demand from the section area: allowable member force over one rivet in double

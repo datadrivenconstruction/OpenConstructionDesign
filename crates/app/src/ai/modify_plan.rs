@@ -118,6 +118,8 @@ pub enum ToolAct {
         texture: Option<(String, Option<f64>)>,
         surface: ddc_model::MaterialSurface,
     },
+    /// Citation of value `name` on row (`table`, `id`); `None` clears it.
+    SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
     /// One parameter of one element through the element API (`elem::api`).
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     /// Another type for one element, or with `new_name` a copy of its type for it alone.
@@ -175,6 +177,7 @@ pub enum ToolStep {
         texture: Option<ddc_model::MaterialTexture>,
         surface: ddc_model::MaterialSurface,
     },
+    SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
 }
@@ -356,6 +359,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.edit_mass_form(*mass, |b| edit.form(b))?;
             Ok(vec![])
         }
+        ToolStep::SetValueSource { table, id, name, src } => {
+            m.set_value_source(table, *id, name, src.as_ref())?;
+            Ok(vec![])
+        }
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -392,6 +399,57 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![])
         }
     }
+}
+
+/// A citation step: the row must exist (its table is a model table) and the citation be valid;
+/// the same citation again is no effect.
+fn source_step(
+    m: &Model,
+    table: &str,
+    id: i64,
+    name: &str,
+    src: Option<&ddc_model::value_source::Source>,
+) -> Result<ToolStep, PlanError> {
+    let wire = |c: ErrorCode, s: String| PlanError(CmdError::wire(c, s));
+    let table = match table {
+        "door" | "window" => "opening",
+        t => t,
+    };
+    let known: bool = m
+        .sql()
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
+            [table],
+            |r| r.get::<_, i64>(0),
+        )?
+        > 0;
+    let exists = known
+        && m.sql()
+            .query_row(&format!("SELECT count(*) FROM \"{table}\" WHERE id=?1"), [id], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap_or(0)
+            > 0;
+    if !exists {
+        return Err(wire(ErrorCode::NotFound, format!("no element {table}:{id}")));
+    }
+    if let Some(s) = src {
+        s.check().map_err(|e| wire(ErrorCode::InvalidArgs, e))?;
+        if let Some(a) = s.attachment {
+            if m.attachment(a)?.is_none() {
+                return Err(wire(ErrorCode::NotFound, format!("no attachment {a}")));
+            }
+        }
+    }
+    if m.value_source(table, id, name)?.as_ref() == src {
+        return Err(wire(ErrorCode::NoEffect, format!("{table}:{id} {name} already has that source")));
+    }
+    Ok(ToolStep::SetValueSource {
+        table: table.to_string(),
+        id,
+        name: name.trim().to_string(),
+        src: src.cloned(),
+    })
 }
 
 /// The material row a `SetMaterial` act writes: the current row (or a new one with class
@@ -701,6 +759,9 @@ pub fn compile_tool(
                 cx.declared.insert((t.to_string(), *id));
             }
             ToolStep::PasteLevels { items, levels: ids }
+        }
+        ToolAct::SetValueSource { table, id, name, src } => {
+            source_step(&cx.ed.model, table, *id, name, src.as_ref())?
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?

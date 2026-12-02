@@ -84,6 +84,9 @@ const INERT: &[&str] = &[
     "shell_elem",
     // who set a value and when: provenance, no geometry
     "value_src",
+    // citations of values and attached documents: no geometry
+    "value_source",
+    "attachment",
     // design depth of elements and the project setting: no geometry
     "elem_depth",
     "depth_cfg",

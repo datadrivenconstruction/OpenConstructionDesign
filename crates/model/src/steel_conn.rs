@@ -690,6 +690,16 @@ pub(crate) fn candidates(
     kind: Option<ConnKind>,
     level: Option<i64>,
 ) -> Vec<SteelConnSpec> {
+    candidates_report(members, kind, level, &mut vec![])
+}
+
+/// [`candidates`], with the brace ends no candidate takes appended to `skips`.
+fn candidates_report(
+    members: &[Built],
+    kind: Option<ConnKind>,
+    level: Option<i64>,
+    skips: &mut Vec<ConnSkip>,
+) -> Vec<SteelConnSpec> {
     let want = |k: ConnKind| kind.is_none_or(|x| x == k);
     let at_level = |l: i64| level.is_none_or(|x| x == l);
     let cols: Vec<&Built> = members.iter().filter(|b| b.kind == "column").collect();
@@ -811,7 +821,7 @@ pub(crate) fn candidates(
             }
         }
     }
-    out.extend(brace_nodes(members, kind, level, &mut vec![]));
+    out.extend(brace_nodes(members, kind, level, skips));
     out
 }
 
@@ -823,6 +833,8 @@ pub struct ConnSkip {
     /// The member the connection would sit on, when there is one.
     pub host: Option<(String, i64)>,
     pub reason: String,
+    /// The node in world coordinates.
+    pub at: [f64; 3],
 }
 
 /// Gusset plates where braces end: on a column or beam through the node (bracing gusset), or,
@@ -880,7 +892,7 @@ fn brace_nodes(
         if level.is_some_and(|l| l != host.level) {
             continue;
         }
-        let skip = |b: &Built, why: String| ConnSkip { member: reff(b), host: Some(reff(host)), reason: why };
+        let skip = |b: &Built, why: String| ConnSkip { member: reff(b), host: Some(reff(host)), reason: why, at: [node.x, node.y, node.z] };
         let Some((a, t)) = ends(&host.m) else {
             skips.extend(here.iter().filter(|e| e.0.id != host.id || e.0.kind != host.kind).map(|e| skip(e.0, "the host has no axis".into())));
             continue;
@@ -996,6 +1008,11 @@ impl Model {
     /// what the first did. Specs that would be refused (no build on these members, a member set
     /// joined already or twice) are left out, not fatal; one undo step.
     pub(crate) fn connect_members_of(&mut self, ours: &HashSet<(&str, i64)>) -> Result<Vec<i64>, Error> {
+        Ok(self.connect_members_report(ours)?.0)
+    }
+
+    /// [`Self::connect_members_of`] with the nodes it left out, each with its coordinate and reason.
+    pub(crate) fn connect_members_report(&mut self, ours: &HashSet<(&str, i64)>) -> Result<(Vec<i64>, Vec<ConnSkip>), Error> {
         let pick = crate::perf::span("conn.pick");
         let built = conn_members(&self.db)?;
         let mut lo = [f64::MAX; 3];
@@ -1024,14 +1041,32 @@ impl Model {
         let idx = index(&near);
         let have = have(&self.db, None)?;
         let mut seen = HashSet::new();
-        let specs: Vec<SteelConnSpec> = candidates(&near, None, None)
-            .into_iter()
-            .filter(|s| s.members.iter().all(|(c, i)| ours.contains(&(c.as_str(), *i))))
-            .filter(|s| spec_check_on(&self.db, &idx, &have, s).is_ok() && sound(&idx, s))
-            .filter(|s| seen.insert(sorted(&s.members)))
-            .collect();
+        let mut skips = vec![];
+        let mut specs: Vec<SteelConnSpec> = vec![];
+        let cands = candidates_report(&near, None, None, &mut skips);
+        skips.retain(|s| ours.contains(&(s.member.0.as_str(), s.member.1)));
+        for s in cands {
+            let mine = s.members.iter().filter(|(c, i)| ours.contains(&(c.as_str(), *i))).count();
+            if mine == 0 {
+                continue;
+            }
+            let why = if mine < s.members.len() {
+                Some("the node is shared with a member outside the frame".to_string())
+            } else if let Err(e) = spec_check_on(&self.db, &idx, &have, &s) {
+                Some(e.to_string().trim_start_matches("invalid: ").trim_start_matches("steel_conn: ").to_string())
+            } else if !sound(&idx, &s) {
+                Some(format!("its {} fails a blocking rule check", s.kind.key()))
+            } else {
+                None
+            };
+            match why {
+                Some(reason) => skips.push(spec_skip(&idx, &s, reason)),
+                None if seen.insert(sorted(&s.members)) => specs.push(s),
+                None => {}
+            }
+        }
         drop(pick);
-        self.insert_conns(&specs)
+        Ok((self.insert_conns(&specs)?, skips))
     }
 
     /// Writes checked specs as one edit (one undo step).
@@ -1162,6 +1197,25 @@ impl Model {
         brace_nodes(&built, None, None, &mut skips);
         Ok(skips)
     }
+}
+
+/// A candidate left out: the member ends of the spec that lie closest together mark the node.
+fn spec_skip(idx: &HashMap<(&'static str, i64), &Member>, s: &SteelConnSpec, reason: String) -> ConnSkip {
+    let ends_of = |(k, id): &(String, i64)| {
+        let key = STEEL_MEMBER_KINDS.iter().find(|x| **x == k.as_str())?;
+        idx.get(&(*key, *id)).and_then(|m| ends(m))
+    };
+    let first = ends_of(&s.members[0]).map(|(a, t)| [a, t]).unwrap_or_default();
+    let others: Vec<V3> = s.members[1..].iter().filter_map(ends_of).flat_map(|(a, t)| [a, t]).collect();
+    let p = if others.is_empty() {
+        first.first().copied().unwrap_or_default()
+    } else {
+        first.iter().copied().min_by(|x, y| {
+            let d = |p: &V3| others.iter().map(|o| (*o - *p).len()).fold(f64::MAX, f64::min);
+            d(x).total_cmp(&d(y))
+        }).unwrap_or_default()
+    };
+    ConnSkip { member: s.members[0].clone(), host: s.members.get(1).cloned(), reason, at: [p.x, p.y, p.z] }
 }
 
 fn sorted(m: &[(String, i64)]) -> Vec<(String, i64)> {

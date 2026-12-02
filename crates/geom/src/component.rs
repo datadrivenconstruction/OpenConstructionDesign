@@ -54,6 +54,7 @@ pub mod kernel;
 pub mod meshbody;
 pub mod plant;
 pub mod rig;
+pub mod source;
 #[cfg(test)]
 mod tests;
 pub mod thumb;
@@ -315,7 +316,7 @@ pub(crate) const SOLID_HEADS: &[&str] =
 pub(crate) const HEADS: &[&str] = &[
     "family", "category", "host", "ifc", "param", "ref", "type", "symbol", "limit", "ddcf",
     "version", "uid", "kind", "status", "connector", "extrude", "revolve", "sweep", "blend", "mesh",
-    "feature", "plant",
+    "feature", "plant", "source",
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -430,6 +431,8 @@ pub struct Family {
     pub ext: ext::Ext,
     /// Allowed ranges of numeric parameters (`limit <param> <min|_> <max|_>`).
     pub limits: Vec<Limit>,
+    /// Where values come from (`source <param> ...`); empty: a family without sources.
+    pub sources: Vec<source::ParamSource>,
     /// `status draft`: defined by a program, not yet promoted by a person.
     pub draft: bool,
     /// Format header: `ddcf`, `version`, `uid` (see `ddcf`).
@@ -785,6 +788,32 @@ fn check_kind(kind: Kind, v: Q) -> Result<f64, String> {
 }
 
 impl Family {
+    /// Source of `param` for type `ty`: the type's own, else the family-wide one.
+    pub fn source_of(&self, param: &str, ty: Option<&str>) -> Option<&source::Source> {
+        let hit = |t: Option<&str>| {
+            self.sources
+                .iter()
+                .find(|s| s.param == param && s.ty.as_deref() == t)
+                .map(|s| &s.src)
+        };
+        ty.and_then(|t| hit(Some(t))).or_else(|| hit(None))
+    }
+
+    /// Dimension parameters (length, not a formula) without a source for every type: what the
+    /// precise mode refuses.
+    pub fn unsourced_dimensions(&self) -> Vec<String> {
+        self.params
+            .iter()
+            .filter(|p| p.kind == Kind::Length && p.formula.is_none())
+            .filter(|p| {
+                self.source_of(&p.name, None).is_none()
+                    && (self.types.is_empty()
+                        || self.types.iter().any(|t| self.source_of(&p.name, Some(&t.name)).is_none()))
+            })
+            .map(|p| p.name.clone())
+            .collect()
+    }
+
     pub fn parse(text: &str) -> Result<Family, FamilyError> {
         let (body, nested) = ext::split_nested(text)?;
         let text = body.as_str();
@@ -801,6 +830,7 @@ impl Family {
             connectors: vec![],
             ext: ext::Ext::default(),
             limits: vec![],
+            sources: vec![],
             draft: false,
             meta: ddcf::Meta::default(),
             order: vec![],
@@ -820,6 +850,7 @@ impl Family {
         }
         let mut raw_types: Vec<(usize, String, String)> = vec![];
         let mut raw_limits: Vec<(usize, String, String, String)> = vec![];
+        let mut raw_sources: Vec<(usize, source::ParamSource)> = vec![];
         let mut ifc = None;
         // lines with an unclosed parenthesis continue onto the following ones
         let mut stmts: Vec<(usize, String)> = vec![];
@@ -954,6 +985,7 @@ impl Family {
                     }
                     raw_limits.push((ln, w[0].into(), w[1].into(), w[2].into()));
                 }
+                "source" => raw_sources.push((ln, source::parse(rest).map_err(pe)?)),
                 "ddcf" | "version" | "uid" | "kind" => {
                     ddcf::header(&mut f.meta, si, head, rest).map_err(pe)?
                 }
@@ -1000,6 +1032,21 @@ impl Family {
                 .limit(&name, &lo, &hi)
                 .map_err(|msg| FamilyError::Parse { line: ln, msg })?;
             f.limits.push(l);
+        }
+        for (ln, s) in raw_sources {
+            let pe = |msg: String| FamilyError::Parse { line: ln, msg };
+            if !f.params.iter().any(|p| p.name == s.param) {
+                return Err(pe(format!("source of unknown parameter '{}'", s.param)));
+            }
+            if let Some(t) = &s.ty {
+                if !f.types.iter().any(|x| &x.name == t) {
+                    return Err(pe(format!("source of unknown type '{t}'")));
+                }
+            }
+            if f.sources.iter().any(|x| x.param == s.param && x.ty == s.ty) {
+                return Err(pe(format!("duplicate source {}", s.param)));
+            }
+            f.sources.push(s);
         }
         f.order = f.dependency_order()?;
         f.check_names()?;
