@@ -5,6 +5,7 @@
 
 pub mod catalog;
 pub mod convo;
+pub mod direct;
 pub mod egress;
 pub mod fake;
 pub mod gateway;

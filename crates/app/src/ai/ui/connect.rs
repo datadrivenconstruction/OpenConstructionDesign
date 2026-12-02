@@ -184,12 +184,14 @@ pub enum Preset {
     /// A model gateway speaking chat completions: one key, many models; address filled, models and prices
     /// come from its model list.
     Gateway,
+    /// The model maker's own endpoint for Claude: its key, models and prices filled in.
+    Claude,
     /// Every field by hand, the advanced section open.
     Custom,
 }
 
 impl Preset {
-    pub const ALL: [Preset; 4] = [Preset::Local, Preset::Gateway, Preset::Hosted, Preset::Custom];
+    pub const ALL: [Preset; 5] = [Preset::Local, Preset::Claude, Preset::Gateway, Preset::Hosted, Preset::Custom];
 
     /// Menu title key; the subtitle key is this plus `_sub`.
     pub const fn key(self) -> &'static str {
@@ -197,6 +199,7 @@ impl Preset {
             Preset::Local => "ai.settings.preset.local",
             Preset::Hosted => "ai.settings.preset.cloud",
             Preset::Gateway => "ai.settings.preset.gateway",
+            Preset::Claude => "ai.settings.preset.claude",
             Preset::Custom => "ai.settings.preset.custom",
         }
     }
@@ -220,6 +223,7 @@ pub fn preset_profile(preset: Preset, id: String, name: String) -> Profile {
             p.protocol = Protocol::ChatCompletions;
             p.tool_calling = ToolCalling::Native;
         }
+        Preset::Claude => ddc_ai::direct::apply(&mut p, ""),
         Preset::Custom => {}
     }
     p
@@ -749,6 +753,17 @@ mod tests {
         assert!(!is_local(&p));
         assert_eq!(missing(&p, false), vec!["ai.settings.need_model", "ai.settings.need_key"]);
         assert!(Preset::ALL.contains(&Preset::Gateway));
+    }
+
+    #[test]
+    fn claude_preset_is_ready_once_a_key_is_given() {
+        let p = preset_profile(Preset::Claude, "a".into(), "n".into());
+        assert_eq!(p.base_url, ddc_ai::direct::URL);
+        assert_eq!(p.protocol, Protocol::ContentBlocks);
+        assert_eq!(p.auth, AuthKind::Header { name: "x-api-key".into() });
+        assert_eq!(p.model, "claude-sonnet-5-5");
+        assert_eq!(missing(&p, false), vec!["ai.settings.need_key"]);
+        assert!(missing(&p, true).is_empty());
     }
 
     #[test]
