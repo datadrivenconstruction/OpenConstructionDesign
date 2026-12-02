@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Adaugă sprinklere și mobilier în modelul deschis după regulile generatorului",
  "api.cmd.compare_variants": "Construiește și compară variante distincte ale proiectului",
  "api.cmd.conflicts": "Găsește conflictul dintre temă și corecțiile de reguli care îl rezolvă",
  "api.cmd.explain": "Explică un element sau scorul prin regulile din spatele lor",

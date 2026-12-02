@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Üreteç kurallarına göre açık modele sprinkler ve mobilya ekle",
  "api.cmd.compare_variants": "Bir projenin farklı varyantlarını oluştur ve karşılaştır",
  "api.cmd.conflicts": "Bir görevin çelişkisini ve bunu çözen kural düzeltmelerini bul",
  "api.cmd.explain": "Bir elemanı veya puanı arkasındaki kurallarla açıkla",

@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "按生成器规则向打开的模型添加喷淋头和家具",
  "api.cmd.compare_variants": "构建并比较项目的不同方案",
  "api.cmd.conflicts": "查找任务书的冲突及解决冲突的规则修正",
  "api.cmd.explain": "按背后的规则解释某个构件或评分",

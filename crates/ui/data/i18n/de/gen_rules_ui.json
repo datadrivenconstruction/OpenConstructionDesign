@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Sprinkler und Möblierung nach den Generatorregeln in das offene Modell einfügen",
  "api.cmd.compare_variants": "Verschiedene Varianten eines Projekts erstellen und vergleichen",
  "api.cmd.conflicts": "Konflikt zwischen Vorgabe und den Regelkorrekturen finden, die ihn lösen",
  "api.cmd.explain": "Ein Element oder die Bewertung anhand der dahinterstehenden Regeln erklären",

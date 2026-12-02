@@ -9,5 +9,7 @@
  "ai.settings.unit_price": "per 1M tokens",
  "ai.settings.limits_hint": "0 means no limit. A value that is refused leaves the previous limit in place.",
  "ai.settings.play_build": "Play the build after Apply",
- "ai.settings.play_build_hint": "Shows the new elements being built, with the camera following. Off by default."
+ "ai.settings.play_build_hint": "Shows the new elements being built, with the camera following. Off by default.",
+ "ai.settings.web": "AI may access the internet",
+ "ai.settings.web_hint": "Lets the assistant read web pages and PDFs by address to cite a source. Only the address is sent, no cookies. Until you answer, it asks."
 }

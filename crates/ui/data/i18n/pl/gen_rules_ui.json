@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Dodaj tryskacze i meble do otwartego modelu według reguł generatora",
  "api.cmd.compare_variants": "Zbuduj i porównaj różne warianty projektu",
  "api.cmd.conflicts": "Znajdź konflikt założeń i poprawki reguł, które go rozwiązują",
  "api.cmd.explain": "Wyjaśnij element lub ocenę regułami, na których się opierają",

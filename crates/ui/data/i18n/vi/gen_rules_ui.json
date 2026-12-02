@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Thêm đầu phun chữa cháy và nội thất vào mô hình đang mở theo quy tắc của bộ sinh",
  "api.cmd.compare_variants": "Xây dựng và so sánh các phương án khác nhau của dự án",
  "api.cmd.conflicts": "Tìm xung đột của yêu cầu và các chỉnh sửa quy tắc để giải quyết nó",
  "api.cmd.explain": "Giải thích một phần tử hoặc điểm số bằng các quy tắc đứng sau",

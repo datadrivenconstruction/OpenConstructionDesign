@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "생성기 규칙에 따라 열린 모델에 스프링클러와 가구 추가",
  "api.cmd.compare_variants": "프로젝트의 서로 다른 변형을 만들고 비교하기",
  "api.cmd.conflicts": "과제의 충돌과 이를 해결하는 규칙 수정안 찾기",
  "api.cmd.explain": "요소 또는 점수를 그 뒤의 규칙으로 설명하기",

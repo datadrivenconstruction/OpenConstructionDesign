@@ -104,7 +104,7 @@ fn a_generated_project_reads_back_as_it_was_built() {
     assert_eq!(j["floors"], json!(want.storeys.len()), "{j}");
 }
 
-fn hand_office() -> ddc_model::Model {
+pub(crate) fn hand_office() -> ddc_model::Model {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/s1_hand_office.zip");
     let file = std::fs::File::open(path).unwrap();
     let mut z = zip::ZipArchive::new(file).unwrap();

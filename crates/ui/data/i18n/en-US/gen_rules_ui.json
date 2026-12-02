@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Add sprinklers and furniture to the open model by the generator rules",
  "api.cmd.compare_variants": "Build and compare distinct variants of a project",
  "api.cmd.conflicts": "Find the conflict of a brief and the rule fixes that resolve it",
  "api.cmd.explain": "Explain an element or the score by the rules behind it",

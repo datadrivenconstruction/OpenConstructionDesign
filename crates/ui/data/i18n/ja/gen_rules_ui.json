@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "ジェネレーターの規則で開いているモデルにスプリンクラーと家具を追加",
  "api.cmd.compare_variants": "プロジェクトの異なる案を作成して比較",
  "api.cmd.conflicts": "ブリーフの矛盾と、それを解決する規則の修正を見つける",
  "api.cmd.explain": "要素または評価の根拠となる規則を説明",

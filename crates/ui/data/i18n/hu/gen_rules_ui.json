@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Sprinklerek és bútorok hozzáadása a nyitott modellhez a generátor szabályai szerint",
  "api.cmd.compare_variants": "Projekt különböző változatainak megépítése és összehasonlítása",
  "api.cmd.conflicts": "A feladat ütközésének és a feloldó szabályjavításoknak megkeresése",
  "api.cmd.explain": "Elem vagy pontszám magyarázata a mögötte álló szabályokkal",

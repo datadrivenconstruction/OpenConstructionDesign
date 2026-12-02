@@ -226,7 +226,7 @@ limits! {
     ERROR_CLIP = "error_clip", 1000, Chars, G, "an error message stays readable",
         tools: [], doc: "", src: ["app/src/ai/fmt.rs::ERROR_MAX"];
     ATTACH_READ_PAGES = "attach_read_pages", 10, Count, G, "one reply stays small enough to read",
-        tools: ["attachments_read"], doc: "at most {n} pages per call; ask for the next", src: ["app/src/ai/attach.rs::MAX_READ_PAGES"];
+        tools: ["attachments_read", "read_pdf"], doc: "at most {n} pages per call; ask for the next", src: ["app/src/ai/attach.rs::MAX_READ_PAGES"];
     ATTACH_READ_ROWS = "attach_read_rows", 500, Count, G, "one reply stays small enough to read",
         tools: ["attachments_read"], doc: "at most {n} sheet rows per call; ask for the next", src: ["app/src/ai/attach.rs::MAX_READ_ROWS"];
     CARD_CHARS = "card_chars", 400, Chars, G, "an element card is a summary",

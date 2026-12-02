@@ -53,6 +53,7 @@ fn water_key(s: SvcSys) -> (&'static str, u8) {
         SvcSys::Sanitary => ("sanitary", 0),
         SvcSys::Cold => ("cold", 2),
         SvcSys::Hot => ("hot", 2),
+        SvcSys::Heat => ("heating", 2),
         SvcSys::Fire => ("sprinkler", 5),
         SvcSys::Power => ("power", 3),
     }

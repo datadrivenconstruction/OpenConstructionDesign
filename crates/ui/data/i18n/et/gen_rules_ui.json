@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Lisa avatud mudelisse sprinklerid ja mööbel generaatori reeglite järgi",
  "api.cmd.compare_variants": "Koosta ja võrdle projekti erinevaid variante",
  "api.cmd.conflicts": "Leia lähtetingimuste konflikt ja reeglite parandused, mis selle lahendavad",
  "api.cmd.explain": "Selgita elementi või hinnet selle taga olevate reeglite järgi",

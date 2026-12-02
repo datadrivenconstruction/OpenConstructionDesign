@@ -302,6 +302,7 @@ fn lib_type(fam: &str, ty: &str) -> Option<&'static LibType> {
                 Some(K::HotWater) => (SvcSys::Hot, num("FlowHot")),
                 Some(K::Sanitary) => (SvcSys::Sanitary, num("FlowWaste")),
                 Some(K::Power) => (SvcSys::Power, num("Power")),
+                Some(K::Heating) => (SvcSys::Heat, num("Flow")),
                 Some(K::Sprinkler) => (SvcSys::Fire, num("Flow")),
                 _ => continue,
             };
@@ -435,6 +436,10 @@ pub(crate) struct Side {
     pub half: f64,
     pub ext: bool,
     pub gaps: Vec<Gap>,
+    /// The side runs along the plan axes; `horiz` and `line` then name its wall's axis line.
+    pub axis: bool,
+    /// The wall behind the side.
+    pub wall: Option<usize>,
 }
 
 impl Side {
@@ -490,62 +495,127 @@ impl Room {
     }
 }
 
-/// A room outline's working rectangle on the wall axes: the outline itself when it is a
-/// rectangle, else the largest axis-aligned rectangle inscribed in an orthogonal outline.
-fn working_rect(poly: &[(f64, f64)]) -> Option<R> {
+/// A room's working rectangle on the wall axes: corner, unit axis `u` (across is its
+/// perpendicular), and sides along and across.
+#[derive(Clone, Copy, Debug)]
+struct Work {
+    o: (f64, f64),
+    u: (f64, f64),
+    w: f64,
+    h: f64,
+}
+
+/// A room outline's working rectangle: the outline itself when it is an axis-aligned
+/// rectangle, else the largest rectangle inscribed in it in the room's own principal frame
+/// (the axes when every edge is orthogonal, else the direction of its longest edge).
+fn working_rect(poly: &[(f64, f64)]) -> Option<Work> {
     let r = bbox(poly);
     let a = (r[2] - r[0]) * (r[3] - r[1]);
     if poly.len() == 4 && (super::massing::ring_area(poly) - a).abs() <= 1e-3 {
-        return Some(r);
+        return Some(Work { o: (r[0], r[1]), u: (1.0, 0.0), w: r[2] - r[0], h: r[3] - r[1] });
     }
     let n = poly.len();
-    let ortho = n >= 4
-        && (0..n).all(|i| {
-            let (p, q) = (poly[i], poly[(i + 1) % n]);
-            (p.0 - q.0).abs() < EPS || (p.1 - q.1).abs() < EPS
-        });
-    if !ortho {
+    if n < 3 {
         return None;
     }
-    let u = super::anygeo::usable::usable_rect(poly, (1.0, 0.0), 0.0)?;
-    (u.w > 0.6 && u.h > 0.6).then_some([u.lo.0, u.lo.1, u.lo.0 + u.w, u.lo.1 + u.h])
+    let ortho = (0..n).all(|i| {
+        let (p, q) = (poly[i], poly[(i + 1) % n]);
+        (p.0 - q.0).abs() < EPS || (p.1 - q.1).abs() < EPS
+    });
+    let u = if ortho {
+        (1.0, 0.0)
+    } else {
+        let (p, q) = (0..n)
+            .map(|i| (poly[i], poly[(i + 1) % n]))
+            .max_by(|x, y| (x.1 .0 - x.0 .0).hypot(x.1 .1 - x.0 .1).total_cmp(&(y.1 .0 - y.0 .0).hypot(y.1 .1 - y.0 .1)))?;
+        let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+        let l = dx.hypot(dy);
+        let (x, y) = (dx / l, dy / l);
+        if x < -1e-9 || (x.abs() < 1e-9 && y < 0.0) { (-x, -y) } else { (x, y) }
+    };
+    let min = if ortho { 0.0 } else { 0.3 };
+    let usable = super::anygeo::usable::usable_rect(poly, u, min)?;
+    if !(usable.w > 0.6 && usable.h > 0.6) {
+        return None;
+    }
+    let v = (-u.1, u.0);
+    let o = (u.0 * usable.lo.0 + v.0 * usable.lo.1, u.1 * usable.lo.0 + v.1 * usable.lo.1);
+    Some(Work { o, u, w: usable.w, h: usable.h })
 }
 
-/// Rooms of a storey with their working rectangle, its sides and openings; orthogonal
-/// non-rectangular outlines are served through their largest inscribed rectangle.
+/// The wall whose axis lies on the line through `o` along `t` and covers `at`.
+pub(crate) fn wall_on(l: &GLayout, o: (f64, f64), t: (f64, f64), at: (f64, f64)) -> Option<usize> {
+    l.walls.iter().position(|w| {
+        let (dx, dy) = (w.b.0 - w.a.0, w.b.1 - w.a.1);
+        let len = dx.hypot(dy);
+        if len < EPS || w.bulge != 0.0 {
+            return false;
+        }
+        let d = (dx / len, dy / len);
+        let off = |p: (f64, f64)| (p.0 - o.0) * t.1 - (p.1 - o.1) * t.0;
+        let s = (at.0 - w.a.0) * d.0 + (at.1 - w.a.1) * d.1;
+        (d.0 * t.1 - d.1 * t.0).abs() < 1e-6 && off(w.a).abs() < EPS && off(w.b).abs() < EPS && s > -EPS && s < len + EPS
+    })
+}
+
+/// Rooms of a storey with their working rectangle, its sides and openings; a room that is not
+/// a rectangle is served through its largest inscribed rectangle, turned to the room's own
+/// frame when its walls are angled.
 pub(crate) fn rooms(st: &super::PStorey) -> Vec<Room> {
     let l = &st.layout;
     let mut out = vec![];
     for (i, (pr, gr)) in st.rooms.iter().zip(&l.rooms).enumerate() {
-        let Some(r) = working_rect(&gr.polygon) else { continue };
-        let half = |horiz: bool, line: f64, a: f64, b: f64| {
-            let mid = (a + b) / 2.0;
-            wall_at(l, horiz, line, mid, mid)
-                .map(|k| (l.walls[k].role.thickness() / 2.0, l.walls[k].role == crate::WallRole::Exterior))
-                .unwrap_or((0.0, false))
-        };
-        let (ts, es) = half(true, r[1], r[0], r[2]);
-        let (te, ee) = half(false, r[2], r[1], r[3]);
-        let (tn, en) = half(true, r[3], r[0], r[2]);
-        let (tw, ew) = half(false, r[0], r[1], r[3]);
-        let c = [r[0] + tw, r[1] + ts, r[2] - te, r[3] - tn];
-        let (w, d) = (c[2] - c[0], c[3] - c[1]);
-        let side = |o, t, len, horiz, line, half, ext| Side {
-            o,
-            t,
-            len,
-            horiz,
-            line,
-            half,
-            ext,
-            gaps: vec![],
-        };
-        let mut sides = [
-            side((c[0], c[1]), (1.0, 0.0), w, true, r[1], ts, es),
-            side((c[2], c[1]), (0.0, 1.0), d, false, r[2], te, ee),
-            side((c[2], c[3]), (-1.0, 0.0), w, true, r[3], tn, en),
-            side((c[0], c[3]), (0.0, -1.0), d, false, r[0], tw, ew),
+        let Some(wk) = working_rect(&gr.polygon) else { continue };
+        let (u, v) = (wk.u, (-wk.u.1, wk.u.0));
+        let axis = wk.u.1.abs() < 1e-9 && wk.u.0 > 0.0;
+        let at = |a: f64, b: f64| (wk.o.0 + u.0 * a + v.0 * b, wk.o.1 + u.1 * a + v.1 * b);
+        let corners = [at(0.0, 0.0), at(wk.w, 0.0), at(wk.w, wk.h), at(0.0, wk.h)];
+        // side k of the rectangle on the wall axes: its line, along and into the room
+        let dirs = [u, v, (-u.0, -u.1), (-v.0, -v.1)];
+        let len_of = [wk.w, wk.h, wk.w, wk.h];
+        let behind: Vec<(f64, bool, Option<usize>)> = (0..4)
+            .map(|k| {
+                let mid = (
+                    corners[k].0 + dirs[k].0 * len_of[k] / 2.0,
+                    corners[k].1 + dirs[k].1 * len_of[k] / 2.0,
+                );
+                match wall_on(l, corners[k], dirs[k], mid) {
+                    Some(j) => (l.walls[j].role.thickness() / 2.0, l.walls[j].role == crate::WallRole::Exterior, Some(j)),
+                    None => (0.0, false, None),
+                }
+            })
+            .collect();
+        let (hb, hr, ht, hl) = (behind[0].0, behind[1].0, behind[2].0, behind[3].0);
+        let (cw, cd) = (wk.w - hl - hr, wk.h - hb - ht);
+        let c0 = at(hl, hb);
+        let cs = [
+            c0,
+            (c0.0 + u.0 * cw, c0.1 + u.1 * cw),
+            (c0.0 + u.0 * cw + v.0 * cd, c0.1 + u.1 * cw + v.1 * cd),
+            (c0.0 + v.0 * cd, c0.1 + v.1 * cd),
         ];
+        let bb = |p: &[(f64, f64)]| bbox(p);
+        let (r, c) = (bb(&corners), bb(&cs));
+        let side = |k: usize| Side {
+            o: cs[k],
+            t: dirs[k],
+            len: if k % 2 == 0 { cw } else { cd },
+            horiz: dirs[k].1.abs() < 1e-9,
+            // axis sides keep the wall axis line; others the signed offset of their line
+            line: if !axis {
+                corners[k].0 * dirs[k].1 - corners[k].1 * dirs[k].0
+            } else if dirs[k].1.abs() < 1e-9 {
+                corners[k].1
+            } else {
+                corners[k].0
+            },
+            half: behind[k].0,
+            ext: behind[k].1,
+            gaps: vec![],
+            axis,
+            wall: behind[k].2,
+        };
+        let mut sides = [side(0), side(1), side(2), side(3)];
         for o in &l.openings {
             let wall = &l.walls[o.wall];
             let (dx, dy) = (wall.b.0 - wall.a.0, wall.b.1 - wall.a.1);
@@ -554,10 +624,11 @@ pub(crate) fn rooms(st: &super::PStorey) -> Vec<Room> {
                 continue;
             }
             let (p0, p1) = (wall.at(o.along), wall.at(o.along + o.width));
-            let horiz = dy.abs() < EPS;
-            let line = if horiz { wall.a.1 } else { wall.a.0 };
-            for sd in sides.iter_mut() {
-                if sd.horiz != horiz || (sd.line - line).abs() > EPS {
+            let d = (dx / len, dy / len);
+            for (k, sd) in sides.iter_mut().enumerate() {
+                let t = dirs[k];
+                let off = (wall.a.0 - corners[k].0) * t.1 - (wall.a.1 - corners[k].1) * t.0;
+                if (d.0 * t.1 - d.1 * t.0).abs() > 1e-6 || off.abs() > EPS {
                     continue;
                 }
                 let (a, b) = (sd.s_of(p0), sd.s_of(p1));

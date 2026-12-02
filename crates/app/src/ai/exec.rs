@@ -189,7 +189,10 @@ fn add_frame(m: &mut Model, level: i64, f: &ddc_geom::steel::lattice::Frame, joi
     let ids = m.add_steel_frame(level, f)?;
     let mut keys = steel_keys(&ids);
     if joints {
-        keys.extend(m.connect_steel_frame(&ids)?.into_iter().map(|i| ("steel_conn", i)));
+        let (conns, skips) = m.connect_steel_frame_report(&ids)?;
+        let rep = ddc_geom::steel::lattice::joint_report(f);
+        m.record_joint_report(&ids, &rep, conns.len(), &skips)?;
+        keys.extend(conns.into_iter().map(|i| ("steel_conn", i)));
     }
     Ok(keys)
 }

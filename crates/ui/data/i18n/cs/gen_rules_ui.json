@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Přidat sprinklery a nábytek do otevřeného modelu podle pravidel generátoru",
  "api.cmd.compare_variants": "Vytvořit a porovnat různé varianty projektu",
  "api.cmd.conflicts": "Najít konflikt zadání a opravy pravidel, které jej řeší",
  "api.cmd.explain": "Vysvětlit prvek nebo hodnocení pravidly, která za nimi stojí",

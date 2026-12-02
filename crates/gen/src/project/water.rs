@@ -188,7 +188,7 @@ fn wet_rooms(p: &GProject, k: usize) -> Vec<(Room, Vec<usize>)> {
     let mut out: Vec<(Room, Vec<usize>)> = rooms.into_iter().map(|r| (r, vec![])).collect();
     let margin = rule("services.water.wet_margin");
     for (i, f) in st.layout.fixtures.iter().enumerate() {
-        if !svc::svc_ports(f).iter().any(|c| c.sys != SvcSys::Power) {
+        if !svc::svc_ports(f).iter().any(|c| !matches!(c.sys, SvcSys::Power | SvcSys::Heat)) {
             continue;
         }
         if let Some(r) = out.iter_mut().find(|r| svc::inside(f.at, &svc::grow(&r.0.clear, margin))) {
@@ -883,7 +883,7 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
     let n_st = p.storeys.len();
     let rooms: Vec<Vec<(Room, Vec<usize>)>> = (0..n_st).map(|k| wet_rooms(p, k)).collect();
     // water connectors of fixtures that stand in no room get no service; they are counted
-    let water_ports = |k: usize, i: usize| svc::svc_ports(&p.storeys[k].layout.fixtures[i]).iter().filter(|c| c.sys != SvcSys::Power).count();
+    let water_ports = |k: usize, i: usize| svc::svc_ports(&p.storeys[k].layout.fixtures[i]).iter().filter(|c| !matches!(c.sys, SvcSys::Power | SvcSys::Heat)).count();
     let all_ports: usize = (0..n_st).map(|k| (0..p.storeys[k].layout.fixtures.len()).map(|i| water_ports(k, i)).sum::<usize>()).sum();
     let placed: usize = (0..n_st).map(|k| rooms[k].iter().map(|(_, fx)| fx.iter().map(|&i| water_ports(k, i)).sum::<usize>()).sum::<usize>()).sum();
     let unplaced = all_ports - placed;
@@ -928,7 +928,7 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
     for k in (0..n_st).rev() {
         let e = p.storeys[k].elevation;
         for (room, fx) in &rooms[k] {
-            let total: usize = fx.iter().map(|&i| svc::svc_ports(&p.storeys[k].layout.fixtures[i]).iter().filter(|c| c.sys != SvcSys::Power).count()).sum();
+            let total: usize = fx.iter().map(|&i| svc::svc_ports(&p.storeys[k].layout.fixtures[i]).iter().filter(|c| !matches!(c.sys, SvcSys::Power | SvcSys::Heat)).count()).sum();
             for &i in fx {
                 lu += norms().lu(p.storeys[k].layout.fixtures[i].family);
             }
@@ -1111,7 +1111,7 @@ fn high_chase(st: &super::PStorey, fx: &[usize], rc: f64, rh: f64, high: SvcSys)
 }
 
 fn design_room(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[usize], cl: &Cluster, pk: &Peak) -> RoomDesign {
-    let total: usize = fx.iter().map(|&i| svc::svc_ports(&p.storeys[k].layout.fixtures[i]).iter().filter(|c| c.sys != SvcSys::Power).count()).sum();
+    let total: usize = fx.iter().map(|&i| svc::svc_ports(&p.storeys[k].layout.fixtures[i]).iter().filter(|c| !matches!(c.sys, SvcSys::Power | SvcSys::Heat)).count()).sum();
     let m = space.mark();
     let d = design_room_in(space, p, k, room, fx, cl, pk, false);
     if d.served >= total {

@@ -211,7 +211,7 @@ impl Plan {
     }
 }
 
-fn sprinklers(p: &mut GProject) {
+pub(super) fn sprinklers(p: &mut GProject) {
     let n = p.storeys.len();
     // a main or riser is sized for the heaviest class it feeds; the ordinary class until then
     let q_base = Hazard::class(super::fire_check::ORDINARY).flow();

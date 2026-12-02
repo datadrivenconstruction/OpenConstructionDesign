@@ -47,13 +47,13 @@ static PARAMS: [ParamDef; 38] = [
     p("deck_z", ParamKind::Length, 1.0, 40.0, 6.0, "Deck height of the arch bridge on its piers, m"),
     p("reach", ParamKind::Length, 2.0, 60.0, 25.0, "Cantilever of the ring past its front columns, m"),
     p("backspan", ParamKind::Length, 1.0, 40.0, 9.0, "Back-span of the ring from the front to the back columns, >= reach / 4, m"),
-    p("detail", ParamKind::Count, 1.0, 3.0, 1.0, "Lattice levels of the tower: 1 its lattice of rolled members; 2 every long member a lattice; 3 the chords of those laced too. Levels 2-3 are reported (counts, plates, rivets, preliminary check) and size the members; the model gets the level-1 members and, from level 2, also plates and bolts at every free node (see joints), railings, stairs and lift guides in the legs, the top cabin with mast and the masonry piers as footings"),
+    p("detail", ParamKind::Count, 1.0, 3.0, 1.0, "Lattice levels of the tower: 1 its lattice of rolled members; 2 every long member a lattice; 3 the chords of those laced too. Levels 2-3 are reported (counts, plates, rivets, preliminary check) and size the members; the model gets the level-1 members and, from level 2, also plates and bolts at every free node (see joints; any kind), railings, stairs and lift guides in the legs, the top cabin with mast and the masonry piers as footings"),
     p("profile", ParamKind::Points, 2.0, 64.0, 0.0, "Tower outline as [[height, half-width], ...] in m, heights rising; replaces the built-in curve"),
     p("approach", ParamKind::Choice(&APPROACHES), 0.0, 0.0, 0.0, "What leads onto the arch bridge deck at each end: auto (ramps at the rule slope with landings, stairs where they would be longer than the rule allows), ramps, stairs or nothing"),
     p("outfit", ParamKind::Choice(&OUTFITS), 0.0, 0.0, 0.0, "truss_hall: frame = the structure only; hangar = also the roof cladding over the top chords and a sliding door across the gable at y = 0 on its track beam, crane runway beams on corbels with overhead cranes, a two-storey office and workshop annex of rooms behind the far gable"),
     p("rules", ParamKind::Rules, 0.0, 0.0, 0.0, "Overrides of steel.* rules, e.g. {\"steel.lat.setback\": 0.8}"),
     p("service", ParamKind::Choice(&SERVICES), 0.0, 0.0, 0.0, "What the lattice tower carries: lattice (a plain tower, the default), power_line (cross-arms with insulator strings, for a transmission or high-voltage tower)"),
-    p("joints", ParamKind::Choice(&JOINTS), 0.0, 0.0, 0.0, "Connections when the frame lands in the model: auto (a lattice tower at detail 2 or 3 gets plates and bolts at every free node, other frames none), all (every free node of any frame), none"),
+    p("joints", ParamKind::Choice(&JOINTS), 0.0, 0.0, 0.0, "Connections when the frame lands in the model: auto (any frame at detail 2 or 3 gets plates and bolts at every free node it can take; nodes left out are listed in the frame's joint findings), all (every free node of any frame), none"),
     p("tower_height", ParamKind::Length, 0.0, 400.0, 0.0, "Lattice tower height, m (0: 300)"),
     p("base_width", ParamKind::Length, 0.0, 200.0, 0.0, "Lattice tower footprint side at the ground, m (0: 125)"),
     p("platform_1", ParamKind::Length, 0.0, 400.0, 0.0, "Lattice tower first platform floor, m (0: scaled from 57.6 of 300)"),
@@ -350,13 +350,13 @@ pub fn build_steel(params: &J, seed: u64) -> Result<(Frame, Vec<(&'static str, f
 }
 
 /// Whether the frame lands with a connection at every free node: `joints` all or none, or by
-/// default (auto) a lattice tower at detail 2 or 3, so one call builds the tower with its joints.
+/// default (auto) any frame at detail 2 or 3, so one call builds the frame with its joints.
 pub fn joints(params: &J) -> Result<bool, GenError> {
     let a = Args::new(&PARAMS, params)?;
     Ok(match a.choice("joints") {
         "all" => true,
         "none" => false,
-        _ => a.choice("kind") == "lattice_tower_300" && a.choice("service") == "lattice" && a.count("detail") >= 2,
+        _ => a.count("detail") >= 2,
     })
 }
 
@@ -498,9 +498,8 @@ fn build_all(params: &J, seed: u64) -> Result<Built, GenError> {
     if !errs.is_empty() {
         return Err(GenError::Infeasible(errs.join("; ")));
     }
-    let (js, rep) = lattice::joints(&f, 0.0);
-    let fast = lattice::fasteners(&f, &js, true);
-    let rivets: usize = fast.iter().map(|s| s.items.len()).sum();
+    let rep = lattice::joint_report(&f);
+    let rivets = rep.rivets;
     let len: f64 = f.members.iter().map(|m| f.length(m)).sum();
     let mut metrics = vec![
         ("members", f.members.len() as f64),

@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Generator qoidalari bo'yicha ochiq modelga sprinklerlar va mebel qo'shish",
  "api.cmd.compare_variants": "Loyihaning turli variantlarini qurish va solishtirish",
  "api.cmd.conflicts": "Topshiriq ziddiyatini va uni hal qiluvchi qoida tuzatishlarini topish",
  "api.cmd.explain": "Elementni yoki bahoni ularning ortidagi qoidalar bilan tushuntirish",

@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Añadir rociadores y mobiliario al modelo abierto según las reglas del generador",
  "api.cmd.compare_variants": "Crear y comparar variantes distintas de un proyecto",
  "api.cmd.conflicts": "Encontrar el conflicto del encargo y las correcciones de reglas que lo resuelven",
  "api.cmd.explain": "Explicar un elemento o la puntuación según las reglas que hay detrás",

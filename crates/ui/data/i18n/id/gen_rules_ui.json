@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Tambahkan sprinkler dan perabot ke model terbuka menurut aturan generator",
  "api.cmd.compare_variants": "Buat dan bandingkan varian berbeda dari proyek",
  "api.cmd.conflicts": "Temukan konflik brief dan perbaikan aturan yang menyelesaikannya",
  "api.cmd.explain": "Jelaskan elemen atau skor berdasarkan aturan di baliknya",

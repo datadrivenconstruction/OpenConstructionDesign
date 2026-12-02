@@ -20,3 +20,4 @@ mod e2e_ai_geo_g4;
 mod e2e_ai_scenarios;
 mod e2e_ai_scenarios_timing;
 mod e2e_mep_us_gate;
+mod e2e_uq;

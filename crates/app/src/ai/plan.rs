@@ -502,6 +502,8 @@ pub enum PlanOp {
     Project(super::project_plan::ProjectOp),
     /// A process plant from a brief: its elements and pipes, brought in place on each compile.
     Plant(super::plant_plan::PlantOp),
+    /// Generator systems on the open model's semantics, brought in place on each compile.
+    Services(super::project_plan::services::ServicesOp),
     /// Sheets of a drawing set: tags first, then the planned sheets on the tagged model.
     /// The flag: sheet words in Russian.
     DrawingSet(ddc_io::sheets::DsetOptions, ddc_ui::Lang),
@@ -554,6 +556,7 @@ impl PlanOp {
             | PlanOp::Mep(_)
             | PlanOp::Project(_)
             | PlanOp::Plant(_)
+            | PlanOp::Services(_)
             | PlanOp::DrawingSet(..)
             | PlanOp::Tool(_) => vec![],
         }
@@ -899,6 +902,7 @@ pub fn named_keys(op: &PlanOp, sets: &Sets) -> Vec<ElKey> {
             | PlanOp::WallType(_)
             | PlanOp::Project(_)
             | PlanOp::Plant(_)
+            | PlanOp::Services(_)
             | PlanOp::DrawingSet(..)
             | PlanOp::Tool(_) => {}
             PlanOp::Mep(m) => names.extend(m.elements()),
@@ -1083,6 +1087,7 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
         PlanOp::Mep(m) => super::mep_plan::compile(cx, m, &mut out)?,
         PlanOp::Project(p) => super::project_plan::compile(cx, p, &mut out)?,
         PlanOp::Plant(p) => super::plant_plan::compile(cx, p, &mut out)?,
+        PlanOp::Services(p) => super::project_plan::services::compile(cx, p, &mut out)?,
         PlanOp::DrawingSet(o, lang) => {
             let lv = ddc_io::sheets::tag_levels(&cx.ed.model).map_err(|e| e.0)?;
             let prefix = crate::sheet_view::mark_prefix(*lang);
