@@ -1,0 +1,13 @@
+{
+ "fam_part.title": "Family part sizes",
+ "fam_part.apply": "Apply",
+ "fam_part.close": "Close",
+ "fam_part.back": "Back",
+ "fam_part.done": "Family part changed",
+ "fam_part.ask_scope": "The family has {n} instances. Apply the change to all of them, or only to this one as a new type?",
+ "fam_part.all": "All instances",
+ "fam_part.this_one": "Only this one, as a new type:",
+ "fam_part.ask_driven": "This size is the formula {formula} of {params}. Keep the formula and change the parameter, or replace the formula with the number?",
+ "fam_part.change_param": "Keep the formula, change the parameter",
+ "fam_part.fix_number": "Replace with the number"
+}

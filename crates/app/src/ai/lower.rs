@@ -113,6 +113,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::TimelineFamily { .. } => return Err("a timeline family has no v1 form yet".into()),
         ToolAct::ElemSet { .. } => return Err("an element parameter edit has no v1 form yet".into()),
         ToolAct::ElemType { .. } => return Err("an element type change has no v1 form yet".into()),
+        ToolAct::FamilyPart { .. } => return Err("a family part size has no v1 form yet".into()),
     })
 }
 

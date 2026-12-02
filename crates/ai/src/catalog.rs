@@ -879,8 +879,10 @@ fn add_param() -> Schema {
 pub const ELEM_DESCRIBE: &str = "elem_describe";
 pub const ELEM_SET: &str = "elem_set";
 pub const ELEM_SET_TYPE: &str = "elem_set_type";
+pub const FAMILY_PART_SET: &str = "family_part_set";
 const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind, as the properties panel lists it: name, kind (length, angle, area, volume, number, int, yesno, text, material, choice, type), unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts.";
 const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason.";
+const FAMILY_PART_SET_HELP: &str = "Plan: change one size of a part of the family of a component (ref comp:ID, or the door or window that holds it): argument arg (0-based) of clause (rect, z, ...) of solid part, as family_read shows the text, to value (metres, or with a unit such as 900mm). Two answers come from the person, never guessed: when the family has other instances, scope all changes every instance and scope this_as_new_type with new_type_name moves only this one to a new type; when the size is a parameter formula, driven change_param keeps the formula and changes the parameter, driven fix_number replaces it with the number. Without an answer the call is refused with needs_confirmation naming the question to ask.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
 fn elem_ref() -> Schema {
@@ -900,6 +902,21 @@ fn elem_set() -> Schema {
         ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(400))),
         ("scope", opt(enum_(&["auto", "all", "new_type"]))),
         ("new_type_name", opt(desc("Name of the new type for scope new_type", str_max(120)))),
+    ])
+}
+
+fn family_part_set() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("ref", elem_ref()),
+        ("part", desc("Solid name in the family text, such as Board", str_max(120))),
+        ("clause", desc("Clause of the solid holding the size, such as rect or z", str_max(40))),
+        ("arg", desc("0-based argument index in the clause", int_range(0, 16))),
+        ("value", desc("New size in metres, or with a unit such as 900mm", str_max(80))),
+        ("scope", opt(enum_(&["all", "this_as_new_type"]))),
+        ("new_type_name", opt(desc("Name of the new type for scope this_as_new_type", str_max(120)))),
+        ("driven", opt(enum_(&["change_param", "fix_number"]))),
     ])
 }
 
@@ -2118,6 +2135,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
+    propose(FAMILY_PART_SET, FAMILY_PART_SET_HELP, family_part_set).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites),
@@ -2468,6 +2486,7 @@ mod tests {
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
+            "family_part_set",
             // a mass edit replaces the mass's form
             "edit_mass",
             // the selection is replaced by one instance of the new family
@@ -2642,6 +2661,7 @@ mod tests {
             "set_material",
             "elem_set",
             "elem_set_type",
+            "family_part_set",
             "measure_save",
             "edit_mass",
             "mass_to_family",
@@ -2891,6 +2911,8 @@ mod tests {
         ok("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "EI60", "scope": "new_type", "new_type_name": "W EI60" }));
         ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "type": "C 400x400" }));
         ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "new_type_name": "C 400x400 b" }));
+        ok("family_part_set", json!({ "title": "t", "ref": "comp:4", "part": "Board", "clause": "rect", "arg": 2, "value": "0.9" }));
+        ok("family_part_set", json!({ "title": "t", "ref": "comp:4", "part": "Board", "clause": "z", "arg": 1, "value": "45mm", "scope": "this_as_new_type", "new_type_name": "B", "driven": "fix_number" }));
         ok("discard_option", json!({ "id": 3 }));
     }
 
@@ -2902,6 +2924,7 @@ mod tests {
         bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire" }));
         bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "x", "scope": "some" }));
         bad("elem_set_type", json!({ "title": "t", "type": "A" }));
+        bad("family_part_set", json!({ "title": "t", "ref": "comp:4", "part": "B", "clause": "z", "arg": 1, "value": "1", "driven": "guess" }));
         bad("discard_option", json!({}));
         bad("load_requirements", json!({ "text": "t", "rows": [{ "category": "door" }] }));
         bad("requirements_report", json!({ "limit": 500 }));

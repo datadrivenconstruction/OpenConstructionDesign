@@ -119,6 +119,14 @@ pub enum ToolAct {
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     /// Another type for one element, or with `new_name` a copy of its type for it alone.
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    /// One size of a family part from instance `inst` (`family_part`), value in metres.
+    FamilyPart {
+        inst: i64,
+        dim: ddc_model::PartDim,
+        value: f64,
+        scope: ddc_model::PartScope,
+        driven: ddc_model::Driven,
+    },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -144,6 +152,14 @@ pub enum ToolStep {
     },
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    /// One size of a family part from instance `inst` (`family_part`), value in metres.
+    FamilyPart {
+        inst: i64,
+        dim: ddc_model::PartDim,
+        value: f64,
+        scope: ddc_model::PartScope,
+        driven: ddc_model::Driven,
+    },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -348,6 +364,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 (Some(t), None) => crate::elem::api::set_type(m, table, *id, *t)?,
                 (None, None) => return Err(Error::Invalid("no type to set".into())),
             }
+            Ok(vec![])
+        }
+        ToolStep::FamilyPart { inst, dim, value, scope, driven } => {
+            m.family_part_set(*inst, dim, *value, scope, *driven)?;
             Ok(vec![])
         }
     }
@@ -621,6 +641,10 @@ pub fn compile_tool(
         ToolAct::ElemType { table, id, to, new_name } => {
             cx.declared.insert((table.to_string(), *id));
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
+        }
+        ToolAct::FamilyPart { inst, dim, value, scope, driven } => {
+            cx.declared.insert(("comp".to_string(), *inst));
+            ToolStep::FamilyPart { inst: *inst, dim: dim.clone(), value: *value, scope: scope.clone(), driven: *driven }
         }
     };
     step(cx, s, out)

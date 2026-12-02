@@ -51,6 +51,26 @@ fn rooms_with_fixtures() -> (Editor, i64) {
     (ed, panel)
 }
 
+/// `walls()` with two instances of a shelf whose width is a type parameter; the first one's id.
+fn shelves() -> (Editor, i64) {
+    const SHELF: &str = "ddcf 2
+family Shelf
+category furniture
+host floor
+param W length type 600mm
+type \"A\" W=600mm
+extrude Body rect(0, 0, W, 300mm) z(0, 400mm) show(3d, elev)
+extrude Top rect(0, 0, W, 300mm) z(400mm, 420mm) show(3d, elev)
+";
+    let mut ed = walls();
+    let m = &mut ed.model;
+    let f = m.load_family(SHELF).unwrap();
+    let ct = m.comp_type_id(f, "A").unwrap().unwrap();
+    let a = m.add_component(&ddc_model::CompSpec::at(ed.level, ct, 2.0, 2.0)).unwrap();
+    m.add_component(&ddc_model::CompSpec::at(ed.level, ct, 4.0, 2.0)).unwrap();
+    (ed, a)
+}
+
 /// The project of `base` and the values of the placeholders such as `{wall1}`.
 pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
     let mut extra = BTreeMap::new();
@@ -63,6 +83,11 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
             (ed, 0)
         }
         "mep" => rooms_with_fixtures(),
+        "shelf" => {
+            let (ed, a) = shelves();
+            extra.insert("shelf", a.to_string());
+            (ed, 0)
+        }
         "mass" => {
             let (ed, plain, tl) = masses();
             extra.insert("mass", plain.to_string());

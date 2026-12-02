@@ -101,6 +101,7 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("apply_fix", "e2e_ai_flow: Cap::Check"),
     ("define_rule", "e2e_ai_checks"),
     ("ops_propose", "e2e_ai_mcp"),
+    ("family_part_set", "ai_contract: family_part_* cases, one journal row each; undo in ddc_model family_part"),
     ("define_family", "e2e_ai_geometry: a_rural_toilet_is_defined_placed_and_applied"),
     ("create_geometry", "e2e_ai_geometry: a_rural_toilet_is_defined_placed_and_applied"),
     ("run_script", "e2e_ai_script: a_script_is_a_draft_and_its_rerun_touches_only_its_own"),

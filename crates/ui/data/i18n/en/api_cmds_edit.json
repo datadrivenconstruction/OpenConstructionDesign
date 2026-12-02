@@ -25,5 +25,6 @@
   "api.cmd.make_family": "Make a component family from the target; the target becomes one instance",
   "api.cmd.elem_describe": "List every parameter of one element with kind, unit and value",
   "api.cmd.elem_set": "Set one parameter of one element",
-  "api.cmd.elem_set_type": "Give one element another type or a copy of its type"
+  "api.cmd.elem_set_type": "Give one element another type or a copy of its type",
+  "api.cmd.family_part_set": "Change one size of a family part"
 }

@@ -22,7 +22,7 @@ const LENGTH_FIELDS: [&str; 6] = ["width", "height", "sill", "length", "thicknes
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 52] = [
+pub const HANDLERS: [(&str, Handler); 53] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -49,6 +49,7 @@ pub const HANDLERS: [(&str, Handler); 52] = [
     ("set_material", super::modify_cmds::set_material),
     (ddc_ai::catalog::ELEM_SET, super::elem_tools::elem_set),
     (ddc_ai::catalog::ELEM_SET_TYPE, super::elem_tools::elem_set_type),
+    (ddc_ai::catalog::FAMILY_PART_SET, super::elem_tools::family_part_set),
     (ddc_ai::catalog::MEASURE_SAVE, super::form_cmds::measure_save),
     (ddc_ai::catalog::EDIT_MASS, super::form_cmds::edit_mass),
     (ddc_ai::catalog::MASS_TO_FAMILY, super::form_cmds::mass_to_family),
