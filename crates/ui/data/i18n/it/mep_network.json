@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Tratta {run}: isolamento {value} mm, richiesto almeno {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Tratta {run}: pendenza {value} %, richiesto almeno {limit} % ({cite}).",
  "mep.issue.rule_speed": "Tratta {run}: velocità {value} m/s, ammesso al massimo {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Tratta {run}: asse del tubo dalla parete {value} mm, richiesto almeno {limit} mm ({cite}).",
+ "mep.issue.run_close": "Tratta {run}: solo {gap} mm liberi fino alla tratta {other} accanto; distanziarle.",
  "mep.issue.slope_low": "La tratta {run} ha una pendenza del {pct} %, il valore di riferimento è almeno del {min} %.",
  "mep.issue.slope_reverse": "La tratta {run} ha la pendenza nel verso sbagliato: l'uscita è stata assunta nell'estremità aperta più bassa della sezione maggiore."
 }

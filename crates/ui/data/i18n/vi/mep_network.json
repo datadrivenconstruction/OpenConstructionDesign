@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Tuyến {run}: cách nhiệt {value} mm, yêu cầu tối thiểu {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Tuyến {run}: độ dốc {value} %, yêu cầu tối thiểu {limit} % ({cite}).",
  "mep.issue.rule_speed": "Tuyến {run}: vận tốc {value} m/s, cho phép tối đa {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Tuyến {run}: trục ống đến tường {value} mm, yêu cầu tối thiểu {limit} mm ({cite}).",
+ "mep.issue.run_close": "Tuyến {run}: chỉ còn {gap} mm trống tới tuyến {other} bên cạnh; hãy tách chúng ra.",
  "mep.issue.slope_low": "Tuyến {run} có độ dốc {pct} %, giá trị tham khảo tối thiểu là {min} %.",
  "mep.issue.slope_reverse": "Tuyến {run} dốc ngược chiều; lấy đầu hở thấp nhất của tiết diện lớn nhất làm đầu ra."
 }

@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Leitung {run}: Dämmung {value} mm, gefordert mindestens {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Leitung {run}: Gefälle {value} %, gefordert mindestens {limit} % ({cite}).",
  "mep.issue.rule_speed": "Leitung {run}: Geschwindigkeit {value} m/s, zulässig höchstens {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Leitung {run}: Rohrachse zur Wand {value} mm, gefordert mindestens {limit} mm ({cite}).",
+ "mep.issue.run_close": "Leitung {run}: nur {gap} mm Platz zur Leitung {other} daneben; Abstand vergrößern.",
  "mep.issue.slope_low": "Leitung {run} hat {pct} % Gefälle, der Richtwert liegt bei mindestens {min} %.",
  "mep.issue.slope_reverse": "Leitung {run} hat das Gefälle in die falsche Richtung; als Ablauf gilt das tiefste offene Ende des größten Querschnitts."
 }

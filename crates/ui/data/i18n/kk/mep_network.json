@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Желі {run}: оқшаулау {value} mm, кемінде талап етіледі {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Желі {run}: еңіс {value} %, кемінде талап етіледі {limit} % ({cite}).",
  "mep.issue.rule_speed": "Желі {run}: жылдамдық {value} m/s, ең көп рұқсат етіледі {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Желі {run}: құбыр осінен қабырғаға дейін {value} mm, кемінде талап етіледі {limit} mm ({cite}).",
+ "mep.issue.run_close": "Желі {run}: көрші {other} желісіне дейін бос орын небәрі {gap} мм; алшақтатыңыз.",
  "mep.issue.slope_low": "{run} желісінің еңісі {pct} %, анықтамалық мән кемінде {min} %.",
  "mep.issue.slope_reverse": "{run} желісінің еңісі кері бағытта: ең үлкен қиманың ең төменгі ашық ұшы шығыс ретінде алынды."
 }
