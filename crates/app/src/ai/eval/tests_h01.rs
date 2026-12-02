@@ -38,7 +38,6 @@ fn sway_mm() -> f64 {
 
 #[test]
 fn h01_tower_by_the_recipe_passes_every_oracle() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let c = Case::load(&case::evals_dir().join("cases").join("H01_lattice_tower_300.toml")).unwrap();
     let tool = |name: &str, args: serde_json::Value| vec![Script::Tool { name: name.into(), args }];
     let p = ScriptedProvider::new(vec![
@@ -63,7 +62,6 @@ fn h01_tower_by_the_recipe_passes_every_oracle() {
 /// Russian with the sway number, and every oracle of the case passes on what the tools build.
 #[test]
 fn h11_russian_tower_by_the_recipe_passes_every_oracle() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let c = Case::load(&case::evals_dir().join("cases").join("H11_ru_lattice_tower.toml")).unwrap();
     let tool = |name: &str, args: serde_json::Value| vec![Script::Tool { name: name.into(), args }];
     let p = ScriptedProvider::new(vec![
@@ -90,7 +88,6 @@ fn h11_russian_tower_by_the_recipe_passes_every_oracle() {
 /// oracle of the case on what the tools build.
 #[test]
 fn t01_owner_tower_at_full_detail_passes_every_oracle() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let c = Case::load(&case::evals_dir().join("cases").join("T01_tower_owner.toml")).unwrap();
     let tool = |name: &str, args: serde_json::Value| vec![Script::Tool { name: name.into(), args }];
     let mut params = tower_params();
