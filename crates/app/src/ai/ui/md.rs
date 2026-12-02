@@ -843,7 +843,16 @@ fn spans_ui(ui: &mut Ui, cx: &Cx<'_>, spans: &[Span], role: Role, color: Color32
         let bold = spans.iter().all(|s| s.bold || s.text.trim().is_empty());
         let font = th.font(if bold { Role::BodyStrong } else { role });
         ui.with_layout(egui::Layout::top_down(ddc_ui::i18n::text_align()), |ui| {
-            ddc_ui::widgets::text::state_label(ui, &whole, font, color);
+            let room = ui.available_width();
+            let wide = |w: &str| {
+                ui.painter().layout_no_wrap(w.to_owned(), font.clone(), color).size().x > room
+            };
+            // a name longer than a line may break after its separators
+            let whole: Vec<String> = whole
+                .split(' ')
+                .map(|w| if wide(w) { w.replace('_', "_ ").replace('/', "/ ") } else { w.to_string() })
+                .collect();
+            ddc_ui::widgets::text::state_label(ui, &whole.join(" "), font, color);
         });
         return;
     }

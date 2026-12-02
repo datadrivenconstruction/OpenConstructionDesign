@@ -976,7 +976,7 @@ pub fn actions(
     } else {
         ui.ctx().data_mut(|d| d.insert_temp(ask_id.with("seen"), false));
         // at the narrowest panel "show all" takes the next line instead of leaving the panel
-        ui.horizontal_wrapped(|ui| {
+        kit::row_wrapped(ui, |ui| {
             let why = reason_text
                 .as_ref()
                 .map(|(t, _)| t.clone())
@@ -1012,7 +1012,7 @@ pub fn actions(
             }
         });
         // looking comes on a row of its own: nothing in it decides anything
-        ui.horizontal_wrapped(|ui| {
+        kit::row_wrapped(ui, |ui| {
             show_all_button(ui, st, cx, acts);
             if Button::quiet(&cat.t("ai.plan.show_build")).small().show(ui, th).clicked() {
                 let groups = super::provenance::reveal_groups(cat, &st.log, super::provenance::Prov::of(plan));

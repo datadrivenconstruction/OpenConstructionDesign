@@ -177,6 +177,16 @@ pub fn row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.allocate_ui_with_layout(size, ddc_ui::i18n::layout_dir(), add).inner
 }
 
+/// As `row`, going on in the next line when it is full.
+pub fn row_wrapped<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    if !ddc_ui::i18n::rtl() {
+        return ui.horizontal_wrapped(add).inner;
+    }
+    let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+    let layout = ddc_ui::i18n::layout_dir().with_main_wrap(true);
+    ui.allocate_ui_with_layout(size, layout, add).inner
+}
+
 /// Smallest side of a click target.
 pub const TARGET: f32 = 32.0;
 

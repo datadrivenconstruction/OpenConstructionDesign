@@ -249,9 +249,7 @@ pub(super) fn actions(
     let at = if fresh { st.asks.at.min(asks.len().saturating_sub(1)) } else { 0 };
     let last = at + 1 >= asks.len();
     let mut send = None;
-    let layout = ddc_ui::i18n::layout_dir().with_main_wrap(true);
-    let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-    ui.allocate_ui_with_layout(size, layout, |ui| {
+    kit::row_wrapped(ui, |ui| {
         let label = if last { cat.t("ai.ask.send") } else { cat.t("onb.next") };
         let b = if main { Button::primary(&label) } else { Button::secondary(&label) };
         if b.enabled(!last || !ready.is_empty()).show(ui, th).clicked() {
