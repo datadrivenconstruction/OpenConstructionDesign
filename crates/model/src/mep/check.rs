@@ -786,7 +786,8 @@ impl Model {
         let profile = self.mep_profile()?;
         for r in &mut runs {
             let s = &specs[&r.run];
-            run_checks(r, s, sys.kind, &profile, &mut issues);
+            run_checks(r, s, sys.kind, &mut issues);
+            country_checks(r, s, sys.kind, &profile, &mut issues);
         }
         if sys.kind == SystemKind::HotWater {
             for cold in self.mep_systems()?.iter().filter(|c| c.kind == SystemKind::ColdWater) {
@@ -849,24 +850,47 @@ fn root_scores(
         .collect()
 }
 
-fn run_checks(
-    r: &mut MepRunFlow,
+/// Findings by the verified numbers of the project country. A broken one stands in for the
+/// guideline remark of the same run.
+fn country_checks(
+    r: &MepRunFlow,
     s: &RunSpec,
     kind: SystemKind,
     profile: &MepProfile,
     out: &mut Vec<MepIssue>,
 ) {
-    let area = s.section.inner().area();
     if s.section.domain == Domain::Pipe {
-        out.extend(under(
-            r.run,
-            s,
-            "mep.issue.rule_insulation",
-            profile.insulation(kind),
-            s.section.insulation * 1000.0,
-            0.5,
-        ));
+        let (rule, mm) = (profile.insulation(kind), s.section.insulation * 1000.0);
+        out.extend(under(r.run, s, "mep.issue.rule_insulation", rule, mm, 0.5));
     }
+    if kind == SystemKind::Sanitary {
+        let rule = profile.claim(DRAIN_SLOPE);
+        let broken = min_slope(&s.points)
+            .and_then(|pct| under(r.run, s, "mep.issue.rule_slope", rule, pct, 0.01));
+        if let Some(b) = broken {
+            out.retain(|i| !matches!(i, MepIssue::SlopeLow { run, .. } if *run == r.run));
+            out.push(b);
+        }
+    }
+    if matches!(kind, SystemKind::ColdWater | SystemKind::HotWater) {
+        let limit = profile.claim(WATER_SPEED).and_then(|x| x.of_run(s).map(|l| (x, l)));
+        if let (Some((x, limit)), Some(value)) = (limit, r.speed) {
+            if value > limit + 0.005 {
+                out.retain(|i| !matches!(i, MepIssue::Undersized { run, .. } if *run == r.run));
+                out.push(MepIssue::RuleFail {
+                    run: r.run,
+                    rule: "mep.issue.rule_speed",
+                    value,
+                    limit,
+                    cite: x.cite(),
+                });
+            }
+        }
+    }
+}
+
+fn run_checks(r: &mut MepRunFlow, s: &RunSpec, kind: SystemKind, out: &mut Vec<MepIssue>) {
+    let area = s.section.inner().area();
     match kind {
         SystemKind::SupplyAir | SystemKind::ReturnAir | SystemKind::ExhaustAir => {
             let v = r.flow / 3600.0 / area;
@@ -901,11 +925,7 @@ fn run_checks(
         SystemKind::Sanitary => {
             let min = min_fall(kind, s);
             if let Some(pct) = min_slope(&s.points) {
-                let rule = profile.claim(DRAIN_SLOPE);
-                let broken = under(r.run, s, "mep.issue.rule_slope", rule, pct, 0.01);
-                if broken.is_some() {
-                    out.extend(broken);
-                } else if pct + 1e-6 < min {
+                if pct + 1e-6 < min {
                     out.push(MepIssue::SlopeLow {
                         run: r.run,
                         pct,
@@ -931,23 +951,13 @@ fn run_checks(
         _ => {
             let v = r.flow / 1000.0 / area;
             r.speed = Some(v);
-            let drinking = matches!(kind, SystemKind::ColdWater | SystemKind::HotWater);
-            let rule = profile.claim(WATER_SPEED).filter(|_| drinking);
-            match rule.and_then(|x| x.of_run(s).map(|l| (x, l))) {
-                Some((x, limit)) if v > limit + 0.005 => out.push(MepIssue::RuleFail {
-                    run: r.run,
-                    rule: "mep.issue.rule_speed",
-                    value: v,
-                    limit,
-                    cite: x.cite(),
-                }),
-                _ if v > WATER_MAX => out.push(MepIssue::Undersized {
+            if v > WATER_MAX {
+                out.push(MepIssue::Undersized {
                     run: r.run,
                     speed: v,
                     limit: WATER_MAX,
                     suggest: suggest(s, r.flow / 1000.0 / WATER_MAX),
-                }),
-                _ => {}
+                });
             }
         }
     }
