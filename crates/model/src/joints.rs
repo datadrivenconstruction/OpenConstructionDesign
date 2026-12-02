@@ -321,6 +321,44 @@ impl Built {
     }
 }
 
+/// Writes one joint with its frames taken from the instances' current placement.
+fn insert_joint(db: &Connection, s: &JointSpec) -> Result<(i64, Inv), Error> {
+    if s.b == Some(s.a) {
+        return bad("a joint needs two different components");
+    }
+    check_limits(s.kind, s.rot, s.slide)?;
+    let f = JFrame::new(s.frame.o, s.frame.z, s.frame.x)
+        .ok_or_else(|| Error::Invalid("joint frame: zero axis".into()))?;
+    let (pa, _) = pose(db, s.a)?;
+    let fa = f.moved(&Pose::IDENTITY, &pa);
+    let fb = match s.b {
+        Some(b) => f.moved(&Pose::IDENTITY, &pose(db, b)?.0),
+        None => f,
+    };
+    let n: i64 = db.query_row("SELECT count(*) FROM asm_joint", [], |r| r.get(0))?;
+    let name = match s.name.trim() {
+        "" => format!("{} {}", s.kind.name(), n + 1),
+        t => t.to_string(),
+    };
+    db.execute(
+        "INSERT INTO asm_joint(name, kind, a, b, fa, fb, rot_lo, rot_hi, slide_lo, slide_hi)          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+        params![
+            name,
+            s.kind.name(),
+            s.a,
+            s.b,
+            frame_text(&fa),
+            frame_text(&fb),
+            s.rot.map(|l| l.0),
+            s.rot.map(|l| l.1),
+            s.slide.map(|l| l.0),
+            s.slide.map(|l| l.1),
+        ],
+    )?;
+    let id = db.last_insert_rowid();
+    Ok((id, Inv::default().delete("asm_joint", "id", id)))
+}
+
 /// Deletes the joints of an instance being deleted; the returned undo puts them back.
 pub(crate) fn detach(db: &Connection, comp: i64) -> Result<Inv, Error> {
     let inv = Inv::default().restore_where(
@@ -356,42 +394,9 @@ impl Model {
     }
 
     pub fn joint_add(&mut self, s: &JointSpec) -> Result<i64, Error> {
-        if s.b == Some(s.a) {
-            return bad("a joint needs two different components");
-        }
-        check_limits(s.kind, s.rot, s.slide)?;
-        let f = JFrame::new(s.frame.o, s.frame.z, s.frame.x)
-            .ok_or_else(|| Error::Invalid("joint frame: zero axis".into()))?;
         self.op("joint_add", |db| {
-            let (pa, _) = pose(db, s.a)?;
-            let fa = f.moved(&Pose::IDENTITY, &pa);
-            let fb = match s.b {
-                Some(b) => f.moved(&Pose::IDENTITY, &pose(db, b)?.0),
-                None => f,
-            };
-            let n: i64 = db.query_row("SELECT count(*) FROM asm_joint", [], |r| r.get(0))?;
-            let name = match s.name.trim() {
-                "" => format!("{} {}", s.kind.name(), n + 1),
-                t => t.to_string(),
-            };
-            db.execute(
-                "INSERT INTO asm_joint(name, kind, a, b, fa, fb, rot_lo, rot_hi, slide_lo, slide_hi) \
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
-                params![
-                    name,
-                    s.kind.name(),
-                    s.a,
-                    s.b,
-                    frame_text(&fa),
-                    frame_text(&fb),
-                    s.rot.map(|l| l.0),
-                    s.rot.map(|l| l.1),
-                    s.slide.map(|l| l.0),
-                    s.slide.map(|l| l.1),
-                ],
-            )?;
-            let id = db.last_insert_rowid();
-            Ok((id, id, Inv::default().delete("asm_joint", "id", id)))
+            let (id, inv) = insert_joint(db, s)?;
+            Ok((id, id, inv))
         })
     }
 
@@ -485,6 +490,214 @@ impl Model {
                 )?;
             }
             Ok((d.value, id, inv))
+        })
+    }
+}
+
+/// A connector matched to another: where instance `b` goes so its connector meets `a`'s.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatePlan {
+    /// The instance that moves.
+    pub comp: i64,
+    pub pose: Pose,
+    pub elev: f64,
+    /// World point where the two connectors meet.
+    pub at: [f64; 3],
+    /// Unit axis out of `a`'s connector (`b`'s ends up opposed to it).
+    pub axis: [f64; 3],
+    /// Angle `b` turns by, degrees.
+    pub turn_deg: f64,
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+fn unit(v: (f64, f64, f64)) -> Option<[f64; 3]> {
+    let n = (v.0 * v.0 + v.1 * v.1 + v.2 * v.2).sqrt();
+    (n > 1e-12 && n.is_finite()).then(|| [v.0 / n, v.1 / n, v.2 / n])
+}
+
+/// Rotation turning unit `u` onto unit `v` the short way; a half turn goes about the vertical
+/// (the x axis when `u` is vertical). Returns it with its angle in degrees.
+fn turn_onto(u: [f64; 3], v: [f64; 3]) -> ([[f64; 3]; 3], f64) {
+    let c = dot(u, v).clamp(-1.0, 1.0);
+    let mut k = cross(u, v);
+    let sin = dot(k, k).sqrt();
+    let angle;
+    if sin < 1e-9 {
+        if c > 0.0 {
+            return ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], 0.0);
+        }
+        k = if u[2].abs() < 1.0 - 1e-9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] };
+        angle = std::f64::consts::PI;
+    } else {
+        k = [k[0] / sin, k[1] / sin, k[2] / sin];
+        angle = sin.atan2(c);
+    }
+    let (s, c) = angle.sin_cos();
+    let t = 1.0 - c;
+    let r = [
+        [c + k[0] * k[0] * t, k[0] * k[1] * t - k[2] * s, k[0] * k[2] * t + k[1] * s],
+        [k[1] * k[0] * t + k[2] * s, c + k[1] * k[1] * t, k[1] * k[2] * t - k[0] * s],
+        [k[2] * k[0] * t - k[1] * s, k[2] * k[1] * t + k[0] * s, c + k[2] * k[2] * t],
+    ];
+    (r, angle.to_degrees())
+}
+
+fn dn_text(size: f64) -> String {
+    format!("DN{}", (size * 1000.0).round())
+}
+
+impl Model {
+    fn mate_port(&self, comp: i64, name: &str) -> Result<crate::WorldPort, Error> {
+        let ports = self.component_ports(Some(comp))?;
+        if let Some(p) = ports.iter().find(|p| p.name == name) {
+            return Ok(p.clone());
+        }
+        let have: Vec<&str> = ports.iter().map(|p| p.name.as_str()).collect();
+        bad(if have.is_empty() {
+            format!("component {comp} has no connectors")
+        } else {
+            format!("component {comp} has no connector {name}; it has {}", have.join(", "))
+        })
+    }
+
+    /// The types of `comp`'s family whose connector `name` has `size`: the hint of a mismatch.
+    fn mate_size_hint(&self, comp: i64, name: &str, size: f64) -> String {
+        let hint = || -> Result<String, Error> {
+            let family: i64 = self.db.query_row(
+                "SELECT t.family FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.id=?1",
+                [comp],
+                |r| r.get(0),
+            )?;
+            let fam = ddc_geom::component::Family::parse(&self.family_def(family)?)
+                .map_err(|e| Error::Invalid(e.to_string()))?;
+            let mut fits = vec![];
+            for (id, tname) in self.comp_types(family)? {
+                let Ok(res) = fam.resolve(&self.comp_type_values(id)?, &[]) else { continue };
+                let Ok(ports) = fam.ports(&res) else { continue };
+                if ports.iter().any(|p| p.name == name && (p.size - size).abs() < 5e-4) {
+                    fits.push(tname);
+                }
+            }
+            Ok(if fits.is_empty() {
+                format!(
+                    "no type of its family has {name} at {}: add a reducer or change the size parameter",
+                    dn_text(size)
+                )
+            } else {
+                format!("types with {name} at {}: {}", dn_text(size), fits.join(", "))
+            })
+        };
+        hint().unwrap_or_default()
+    }
+
+    /// Checks that connector `b.1` of instance `b.0` fits connector `a.1` of `a.0` (same kind,
+    /// system and size) and finds the placement of `b` that joins them, axes opposed.
+    pub fn mate_solve(&self, a: (i64, &str), b: (i64, &str)) -> Result<MatePlan, Error> {
+        if a.0 == b.0 {
+            return bad("a component cannot be mated to itself");
+        }
+        let (pa, pb) = (self.mate_port(a.0, a.1)?, self.mate_port(b.0, b.1)?);
+        if pa.domain != pb.domain {
+            return bad(format!(
+                "{}/{} is a {} connector, {}/{} a {} one: they do not mate",
+                a.0,
+                a.1,
+                pa.domain.name(),
+                b.0,
+                b.1,
+                pb.domain.name()
+            ));
+        }
+        if let (Some(x), Some(y)) = (pa.system, pb.system) {
+            if x != y {
+                return bad(format!(
+                    "{}/{} carries {x:?}, {}/{} carries {y:?}: the systems differ",
+                    a.0, a.1, b.0, b.1
+                ));
+            }
+        }
+        if (pa.size - pb.size).abs() > 5e-4 {
+            let hint = self.mate_size_hint(b.0, b.1, pa.size);
+            return bad(format!(
+                "sizes differ: {}/{} is {}, {}/{} is {}; {hint}",
+                a.0,
+                a.1,
+                dn_text(pa.size),
+                b.0,
+                b.1,
+                dn_text(pb.size)
+            ));
+        }
+        let (Some(da), Some(db_)) = (unit(pa.dir), unit(pb.dir)) else {
+            return bad("a connector has no direction");
+        };
+        let (pose_b, elev) = pose(&self.db, b.0)?;
+        let (r, deg) = turn_onto(db_, [-da[0], -da[1], -da[2]]);
+        let rel = [pb.at.0 - pose_b.t[0], pb.at.1 - pose_b.t[1], pb.at.2 - pose_b.t[2]];
+        let spin = [dot(r[0], rel), dot(r[1], rel), dot(r[2], rel)];
+        let at = [pa.at.0, pa.at.1, pa.at.2];
+        let mut rot = [[0.0; 3]; 3];
+        for (i, row) in rot.iter_mut().enumerate() {
+            for (j, v) in row.iter_mut().enumerate() {
+                *v = (0..3).map(|l| r[i][l] * pose_b.r[l][j]).sum();
+            }
+        }
+        Ok(MatePlan {
+            comp: b.0,
+            pose: Pose { t: [at[0] - spin[0], at[1] - spin[1], at[2] - spin[2]], r: rot },
+            elev,
+            at,
+            axis: da,
+            turn_deg: deg,
+        })
+    }
+
+    /// Moves and turns instance `b` so its connector meets `a`'s, and ties the two with a rigid
+    /// joint when `a` can take joints, in one undo step. Returns the plan and the joint id.
+    pub fn mate_connectors(
+        &mut self,
+        a: (i64, &str),
+        b: (i64, &str),
+    ) -> Result<(MatePlan, Option<i64>), Error> {
+        let plan = self.mate_solve(a, b)?;
+        let tied = self
+            .joints()?
+            .iter()
+            .any(|j| (j.a == a.0 && j.b == Some(b.0)) || (j.a == b.0 && j.b == Some(a.0)));
+        if tied {
+            return bad(format!("components {} and {} are already tied by a joint", a.0, b.0));
+        }
+        let (yaw, tilt) = split_rotation(&plan.pose.r);
+        let x = cross(plan.axis, if plan.axis[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] });
+        self.op("mate_connectors", |db| {
+            let mut inv = Inv::default().restore(db, "comp", "id", b.0)?;
+            db.execute(
+                "UPDATE comp SET x=?2, y=?3, z=?4, rotation=?5, tilt=?6 WHERE id=?1",
+                params![b.0, plan.pose.t[0], plan.pose.t[1], plan.pose.t[2] - plan.elev, yaw, tilt_text(tilt)],
+            )?;
+            let mut joint = None;
+            if pose(db, a.0).is_ok() {
+                let spec = JointSpec {
+                    name: String::new(),
+                    kind: JointKind::Rigid,
+                    a: a.0,
+                    b: Some(b.0),
+                    frame: JFrame { o: plan.at, z: plan.axis, x },
+                    rot: None,
+                    slide: None,
+                };
+                let (id, _) = insert_joint(db, &spec)?;
+                inv = inv.delete("asm_joint", "id", id);
+                joint = Some(id);
+            }
+            Ok(((plan.clone(), joint), b.0, inv))
         })
     }
 }

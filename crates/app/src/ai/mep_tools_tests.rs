@@ -77,3 +77,47 @@ fn system_kinds_parse_and_unknown_is_refused() {
     assert_eq!(kind_of("power").unwrap(), SystemKind::Power);
     assert!(kind_of("steam").is_err());
 }
+
+fn fitting(name: &str, port: &str, at: &str, dir: &str) -> String {
+    format!(
+        "family {name}\ncategory equipment\nhost floor\nparam PipeD length type 80mm\n\
+         type \"DN80\" PipeD=80mm\ntype \"DN100\" PipeD=100mm\n\
+         extrude Body rect(-100mm, -100mm, 100mm, 100mm) z(0, 400mm)\n\
+         connector {port} pipe cold_water at({at}) dir({dir}) size(PipeD)\n"
+    )
+}
+
+fn placed(m: &mut ddc_model::Model, lv: i64, family: &str, ty: &str, x: f64, y: f64, turn: f64) -> i64 {
+    let f = m.family_id(family).unwrap().unwrap();
+    let ct = m.comp_type_id(f, ty).unwrap().unwrap();
+    let mut s = ddc_model::CompSpec::at(lv, ct, x, y);
+    s.rotation = turn;
+    m.add_component(&s).unwrap()
+}
+
+#[test]
+fn pump_discharge_mates_valve_inlet_at_equal_dn_and_refuses_another_with_a_size_hint() {
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    m.load_family(&fitting("Pump", "Discharge", "100mm, 0, 300mm", "1, 0, 0")).unwrap();
+    m.load_family(&fitting("Valve", "Inlet", "-100mm, 0, 200mm", "-1, 0, 0")).unwrap();
+    let pump = placed(&mut m, lv, "Pump", "DN80", 2.0, 3.0, 0.5);
+    let valve = placed(&mut m, lv, "Valve", "DN80", 7.0, -1.0, 1.2);
+    let big = placed(&mut m, lv, "Valve", "DN100", 9.0, 9.0, 0.0);
+    let port = |m: &ddc_model::Model, c: i64| m.component_ports(Some(c)).unwrap().remove(0);
+
+    let e = m.mate_connectors((pump, "Discharge"), (big, "Inlet")).unwrap_err().to_string();
+    assert!(e.contains("DN80") && e.contains("DN100") && e.contains("types with Inlet at DN80: DN80"), "{e}");
+    let e = m.mate_connectors((pump, "Discharge"), (valve, "Outlet")).unwrap_err().to_string();
+    assert!(e.contains("no connector Outlet") && e.contains("Inlet"), "{e}");
+    assert!(m.joints().unwrap().is_empty(), "a refusal changes nothing");
+
+    let (_, joint) = m.mate_connectors((pump, "Discharge"), (valve, "Inlet")).unwrap();
+    assert!(joint.is_some());
+    let (a, b) = (port(&m, pump), port(&m, valve));
+    let d = |p: (f64, f64, f64), q: (f64, f64, f64)| ((p.0 - q.0).powi(2) + (p.1 - q.1).powi(2) + (p.2 - q.2).powi(2)).sqrt();
+    assert!(d(a.at, b.at) < 1e-9, "{a:?} {b:?}");
+    let dot = a.dir.0 * b.dir.0 + a.dir.1 * b.dir.1 + a.dir.2 * b.dir.2;
+    assert!((dot + 1.0).abs() < 1e-9, "axes must be opposed: {dot}");
+    assert_eq!(m.joints().unwrap().len(), 1);
+}
