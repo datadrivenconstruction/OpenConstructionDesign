@@ -152,7 +152,9 @@ impl Executor for Chat {
         let mut c = cfg(provider.clone());
         let n = calls.len() as u32;
         c.limits.max_steps = c.limits.max_steps.max(n + 1);
-        c.limits.max_tool_calls = c.limits.max_tool_calls.max(n);        let mut s = start(&mut ed, c);
+        // the turn ends at the cap without sending the last result back: one call of headroom
+        c.limits.max_tool_calls = c.limits.max_tool_calls.max(n + 1);
+        let mut s = start(&mut ed, c);
         turn(&mut s, &mut ed, "go", ddc_ai::Mode::Propose);
         let results = tool_results(&provider);
         assert_eq!(results.len(), calls.len(), "{results:?}");
