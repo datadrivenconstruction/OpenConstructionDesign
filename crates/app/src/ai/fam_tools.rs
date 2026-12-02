@@ -11,11 +11,12 @@ use ddc_ai::CallCx;
 use ddc_model::Model;
 use serde_json::{json, Value as J};
 
-pub const HANDLERS: [(&str, Handler); 4] = [
+pub const HANDLERS: [(&str, Handler); 5] = [
     ("family_reference", family_reference),
     ("family_read", family_read),
     ("family_validate", family_validate),
     ("family_draft", family_draft),
+    ("family_quick", super::quick_family::family_quick),
 ];
 
 /// The definition text of a project family by name.
@@ -83,6 +84,7 @@ pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let (rounds, tokens) = if d.is_ok() { before } else { (repair.rounds, repair.tokens) };
     c.fam_repair = book;
     let d = d?;
+    c.keep_draft(&d.name, &d.text);
     c.send(FromWorker::FamilyDraft {
         name: d.name.clone(),
         text: d.text.clone(),

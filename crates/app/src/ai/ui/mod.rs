@@ -191,6 +191,10 @@ pub enum Entry {
 /// What the frame decided; run after the draw.
 pub enum Action {
     Send(String, Mode),
+    /// The same text as a quick family: one request first, the normal chat if that fails.
+    QuickFamily(String),
+    /// The connection id of the quick family; empty: the chat's own.
+    SetQuickProfile(String),
     Retry,
     /// Skip the automatic wait and resend now.
     RetryNow,
@@ -472,6 +476,10 @@ pub struct PanelUi {
     pub cursor_moved: bool,
     pub pinned: Vec<ElKey>,
     pending: Option<(String, Mode)>,
+    /// The pending turn starts with the quick family.
+    quick: bool,
+    /// `Prefs::ai_quick_profile`.
+    pub quick_profile: String,
     last: Option<(String, Mode)>,
     again: bool,
     first_frame: first_frame::FirstFrame,
@@ -601,6 +609,7 @@ impl PanelUi {
             .iter()
             .position(|p| p.id == app.prefs.ai_profile)
             .unwrap_or(0);
+        self.quick_profile = app.prefs.ai_quick_profile.clone();
         self.open = app.prefs.ai_panel_open;
         self.propose = true;
         self.preview_on = true;
@@ -1057,10 +1066,17 @@ impl PanelUi {
         }
         let point = self.point.take_block();
         let text = text + &crate::ai::attach::context_block(&files, &self.attach.req);
+        let quick = self.quick;
+        let cheap = self.profiles.iter().find(|x| x.id == self.quick_profile && x.id != p.id);
+        let link = cheap.and_then(|x| connect::quick_link(&app.ed.model, x, self.once_host.as_deref()));
+        if quick && cheap.is_some() && link.is_none() {
+            self.log.push(Entry::Note("ai.quick.note_current"));
+        }
         let r = with_session(|s| {
             s.as_mut().map(|u| {
                 u.set_attachments(files, facts);
                 u.set_point(point);
+                u.set_quick(link, quick);
                 u.set_limits(connect::turn_limits(&app.ed.model), connect::reach_of(&app.ed.model));
                 u.send_turn(&app.ed, text, view, mode)
             })
@@ -1073,6 +1089,7 @@ impl PanelUi {
             }
             Some(Ok(())) => {
                 self.pending = None;
+                self.quick = false;
                 self.starting = false;
                 stream_status::push(
                     &mut self.stream,
@@ -1085,7 +1102,7 @@ impl PanelUi {
         }
     }
 
-    fn submit(&mut self, app: &mut EditorApp, text: String, mode: Mode) {
+    fn submit(&mut self, app: &mut EditorApp, text: String, mode: Mode, quick: bool) {
         let text = text.trim().to_string();
         if text.is_empty() {
             return;
@@ -1104,6 +1121,7 @@ impl PanelUi {
         self.first_frame.turn_started(first_frame::pose_of(&app.view.camera));
         self.last = Some((text.clone(), mode));
         self.pending = Some((text, mode));
+        self.quick = quick;
         self.retry.reset();
         self.dispatch(app);
     }
@@ -1333,7 +1351,13 @@ impl PanelUi {
 
     fn run(&mut self, app: &mut EditorApp, a: Action) {
         match a {
-            Action::Send(text, mode) => self.submit(app, text, mode),
+            Action::Send(text, mode) => self.submit(app, text, mode, false),
+            Action::QuickFamily(text) => self.submit(app, text, Mode::Propose, true),
+            Action::SetQuickProfile(id) => {
+                self.quick_profile = id.clone();
+                app.prefs.ai_quick_profile = id;
+                app.prefs.save();
+            }
             Action::Retry => {
                 self.retry.reset();
                 self.resend(app);
@@ -1726,11 +1750,11 @@ impl PanelUi {
             }
             Action::AskFix(text) => {
                 self.tab = 0;
-                self.submit(app, text, Mode::Propose);
+                self.submit(app, text, Mode::Propose, false);
             }
             Action::AskExplain(text) => {
                 self.tab = 0;
-                self.submit(app, text, Mode::ReadOnly);
+                self.submit(app, text, Mode::ReadOnly, false);
             }
             Action::Command(id) => {
                 app.run(id);
@@ -2140,7 +2164,7 @@ pub fn ask(app: &mut EditorApp, text: &str) {
         st.tab = 0;
         st.use_selection |= sel;
         let mode = palette_rows::ask_mode(sel, st.propose);
-        st.submit(app, text.to_string(), mode);
+        st.submit(app, text.to_string(), mode, false);
     });
 }
 
@@ -2194,7 +2218,7 @@ fn h_explain(a: &mut EditorApp) {
         st.set_open(a, true);
         st.tab = 0;
         st.use_selection = true;
-        st.submit(a, text, Mode::ReadOnly);
+        st.submit(a, text, Mode::ReadOnly, false);
     });
 }
 
@@ -2205,7 +2229,7 @@ fn h_fix(a: &mut EditorApp) {
         st.watch_project(a);
         st.set_open(a, true);
         st.tab = 0;
-        st.submit(a, text, Mode::Propose);
+        st.submit(a, text, Mode::Propose, false);
     });
 }
 

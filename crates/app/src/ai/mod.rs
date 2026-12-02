@@ -14,6 +14,7 @@ pub mod dset_tool;
 pub mod eval;
 pub mod exec;
 pub mod fam_tools;
+pub mod quick_family;
 pub mod fix;
 pub mod fmt;
 pub mod freeze;

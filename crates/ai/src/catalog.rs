@@ -1159,7 +1159,8 @@ fn load_family() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("def", desc("Family definition text", str_())),
+        ("def", opt(desc("Family definition text; not needed with draft", str_()))),
+        ("draft", opt(desc("The draft_id of a family_quick or family_draft reply: its checked text is loaded", str_max(MAX_FAMILY_NAME)))),
         (
             "place",
             opt(desc(
@@ -1998,7 +1999,15 @@ fn family_draft() -> Schema {
     ])
 }
 
-const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. To make a family from a phrase or a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.";
+fn family_quick() -> Schema {
+    obj(vec![
+        ("brief", desc("What the family is: overall sizes, parts, materials, what should vary", str_())),
+        ("base_family", opt(desc("A project family to change", str_max(MAX_FAMILY_NAME)))),
+        ("target", opt(desc("References of the elements the family is for", arr_max(str_(), 40)))),
+    ])
+}
+
+const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. To make a family from a phrase, call family_quick first and pass its draft_id here as draft: the text is not sent again. If that fails, or from a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.";
 
 // A slice, not a fixed-size array: the count can never drift from the entries.
 static CATALOG: &[ToolSpec] = &[
@@ -2051,7 +2060,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item(),
     propose("add_param", "Plan: add a parameter.", add_param).plan_item(),
-    propose("load_family", LOAD_FAMILY_HELP, load_family).plan_item().at_version(2),
+    propose("load_family", LOAD_FAMILY_HELP, load_family).plan_item().at_version(3),
     propose("define_family", DEFINE_FAMILY_HELP, define_family).plan_item(),
     propose("create_geometry", CREATE_GEOMETRY_HELP, create_geometry).plan_item(),
     propose("run_script", RUN_SCRIPT_HELP, run_script).at_version(2),
@@ -2154,6 +2163,7 @@ static CATALOG: &[ToolSpec] = &[
     read("family_reference", "The family definition text reference: statements, units, the findings codes. Read it once before the first family_draft.", no_args),
     read("family_validate", "Check a family definition text without keeping it: returns the report with stable codes and line numbers.", family_text_only),
     draft("family_draft", "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. Nothing reaches the project until the person loads the draft.", family_draft),
+    draft("family_quick", "Make a family from a brief at low cost: one separate model request writes the text, the program checks it and it becomes a draft as with family_draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.", family_quick),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
 
@@ -2660,7 +2670,7 @@ mod tests {
         for n in writes {
             assert_eq!(spec(n).access, Access::Propose, "{n}");
         }
-        let drafts = ["family_draft"];
+        let drafts = ["family_draft", "family_quick"];
         for n in drafts {
             assert_eq!(spec(n).access, Access::Draft, "{n}");
         }

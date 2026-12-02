@@ -945,7 +945,13 @@ fn add_param(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 }
 
 fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let def = a["def"].as_str().ok_or("def must be text")?.to_string();
+    let def = match (a["def"].as_str(), a["draft"].as_str()) {
+        (Some(d), None) => d.to_string(),
+        (None, Some(id)) => c
+            .kept_draft(id)
+            .ok_or_else(|| CmdError::wire(ErrorCode::NotFound, format!("no checked draft {}", fmt::text(id))))?,
+        _ => return Err(CmdError::wire(ErrorCode::InvalidArgs, "give either def or draft")),
+    };
     if !a["place"].is_null() {
         return place_family(c, a, &def, cx);
     }

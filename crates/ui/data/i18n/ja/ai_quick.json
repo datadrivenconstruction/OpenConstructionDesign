@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "クイックファミリ: 長いチャットの代わりにモデルへの短いリクエスト 1 回で作成",
+ "ai.quick.create": "このテキストからファミリを作成",
+ "ai.quick.model": "クイックファミリ用のモデル",
+ "ai.quick.same": "チャットと同じ",
+ "ai.quick.note_current": "選択したクイックファミリ用モデルはこのプロジェクトで使えないため、チャットのモデルを使います。",
+ "ai.quick.done": "ファミリ {name} の下書きができました。「適用」を押すと読み込まれます。",
+ "ai.quick.fallback": "クイック作成に失敗しました: {why}。通常の方法で続けます。",
+ "ai.quick.why.cancelled": "停止されました",
+ "ai.quick.why.no_answer": "モデルから応答がありませんでした",
+ "ai.quick.why.cut": "応答が長すぎて途中で切れました",
+ "ai.quick.why.invalid": "1 回の修正後もファミリにエラーが残りました",
+ "ai.quick.why.not_here": "ブラウザでは使えません",
+ "api.cmd.family_quick": "説明文からモデルへのリクエスト 1 回でファミリを作成"
+}

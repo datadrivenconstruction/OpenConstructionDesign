@@ -5300,7 +5300,12 @@
         "additionalProperties": false,
         "properties": {
           "def": {
-            "description": "Family definition text",
+            "description": "Family definition text; not needed with draft",
+            "type": "string"
+          },
+          "draft": {
+            "description": "The draft_id of a family_quick or family_draft reply: its checked text is loaded",
+            "maxLength": 80,
             "type": "string"
           },
           "place": {
@@ -5353,8 +5358,7 @@
           }
         },
         "required": [
-          "title",
-          "def"
+          "title"
         ],
         "type": "object"
       },
@@ -5454,10 +5458,10 @@
           }
         ]
       },
-      "summary": "Plan: load a family definition. To make a family from a phrase or a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.",
+      "summary": "Plan: load a family definition. To make a family from a phrase, call family_quick first and pass its draft_id here as draft: the text is not sent again. If that fails, or from a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.",
       "surface": "all",
       "text": "api.cmd.load_family",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -16835,6 +16839,96 @@
       "summary": "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. Nothing reaches the project until the person loads the draft.",
       "surface": "all",
       "text": "api.cmd.family_draft",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "family_quick",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "base_family": {
+            "description": "A project family to change",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "brief": {
+            "description": "What the family is: overall sizes, parts, materials, what should vary",
+            "type": "string"
+          },
+          "target": {
+            "description": "References of the elements the family is for",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "type": "array"
+          }
+        },
+        "required": [
+          "brief"
+        ],
+        "type": "object"
+      },
+      "kind": "session",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Make a family from a brief at low cost: one separate model request writes the text, the program checks it and it becomes a draft as with family_draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.",
+      "surface": "all",
+      "text": "api.cmd.family_quick",
       "version": 1
     },
     {

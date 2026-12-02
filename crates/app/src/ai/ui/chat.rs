@@ -219,6 +219,42 @@ fn mode_chip(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         });
 }
 
+/// The quick family: make one from the text in the field, and which connection writes it.
+fn quick_menu(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, icons: &mut IconCache, can_send: bool, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let resp = widgets::icon_button(ui, icons, th, "context-menu", false, &cat.t("ai.quick.tip"));
+    egui::Popup::menu(&resp)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+        .show(|ui| {
+            ui.set_max_width(MODE_MENU_W.min(ui.ctx().screen_rect().width() - 2.0 * space::MD));
+            let label = cat.t("ai.quick.create");
+            if Button::primary(&label)
+                .small()
+                .enabled(can_send)
+                .tooltip(&cat.t("ai.quick.tip"), "")
+                .show(ui, th)
+                .clicked()
+            {
+                st.recall.reset();
+                acts.push(Action::QuickFamily(std::mem::take(&mut st.input)));
+                st.focus_input = true;
+            }
+            ui.label(
+                RichText::new(cat.t("ai.quick.model"))
+                    .font(th.font(Role::Caption))
+                    .color(th.c("text.secondary")),
+            );
+            let mut rows = vec![(String::new(), cat.t("ai.quick.same"))];
+            rows.extend(st.profiles.iter().enumerate().filter(|(i, _)| *i != st.profile).map(|(_, p)| (p.id.clone(), p.name.clone())));
+            for (id, name) in rows {
+                let b = if id == st.quick_profile { Button::secondary(&name) } else { Button::quiet(&name) };
+                if b.small().show(ui, th).clicked() {
+                    acts.push(Action::SetQuickProfile(id));
+                }
+            }
+        });
+}
+
 /// The conversation: log and cards scrolling, the plan's actions and (with `with_composer`) the
 /// composer pinned under them. The build tab leaves the composer out while its brief asks.
 #[allow(clippy::too_many_arguments)]
@@ -1226,6 +1262,9 @@ fn composer(
                 acts.push(Action::AttachReference);
             }
             mode_chip(ui, st, cx, acts);
+            if !cfg!(target_arch = "wasm32") && mode_of(st) == Mode::Propose {
+                quick_menu(ui, st, cx, icons, can_send, acts);
+            }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if f.busy || st.starting {

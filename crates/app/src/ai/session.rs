@@ -159,6 +159,8 @@ pub enum ToWorker {
     SetReference(Vec<ddc_ai::ImageData>),
     /// The `point_ctx` block of the next turn (from `point::message` without the text); `None` clears it.
     SetPoint(Option<String>),
+    /// The cheaper connection of the quick family, and whether the next turn starts with one.
+    SetQuick(Option<ddc_ai::family_quick::Link>, bool),
     /// Attached files and the requirements the person confirmed; replaces the last ones.
     SetAttachments(Vec<Arc<super::attach::AttachData>>, Vec<ddc_io::attach::facts::Fact>),
     /// The person corrected one drafted value on the card; only the draft changes.
@@ -553,6 +555,14 @@ pub struct Core {
     pub fam_repair: ddc_ai::family_repair::RepairBook,
     /// Set while an external agent's `family_draft` runs: the draft is queued for the person.
     pub fam_from_agent: bool,
+    /// Where the quick family goes: the chat's own connection and the cheaper one, if chosen.
+    pub quick: super::quick_family::Links,
+    /// The next turn was asked for with the quick family button.
+    pub quick_next: bool,
+    /// Requests a tool made itself, until the conversation takes them.
+    pub side: Vec<ddc_ai::family_quick::SideStep>,
+    /// Texts of checked family drafts by id, for `load_family` with `draft`.
+    pub fam_drafts: BTreeMap<String, String>,
     /// Values the `measure` tool returned this turn, each with its source.
     pub measured: Vec<(f64, &'static str)>,
     /// What read tools saw since the last item: it joins the next item of this turn.
@@ -1576,6 +1586,7 @@ impl Core {
         };
         self.turn_t0 = Some(Instant::now());
         self.partial_begin();
+        let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose;
         let res = {
             let mut on_event = turn_events(
                 self.tx.clone(),
@@ -1583,7 +1594,10 @@ impl Core {
                 self.step_link.clone(),
                 &mut last,
             );
-            conv.run_turn(text, note, mode, &mut *self, &mut on_event)
+            match quick.then(|| super::quick_family::turn(self, conv, &text, &mut on_event)).flatten() {
+                Some(end) => Ok(end),
+                None => conv.run_turn(text, note, mode, &mut *self, &mut on_event),
+            }
         };
         self.after_turn(res, kept, last);
     }
@@ -1809,6 +1823,10 @@ impl Core {
             ToWorker::SetPoint(block) => {
                 self.point = block;
             }
+            ToWorker::SetQuick(link, next) => {
+                self.quick.cheap = link;
+                self.quick_next = next;
+            }
             ToWorker::SetAttachments(files, facts) => {
                 self.attachments = files;
                 self.requirements = facts;
@@ -1924,6 +1942,10 @@ impl ToolHost for Core {
         self.partial_tick(cx.cancel.is_cancelled());
         out
     }
+
+    fn take_side_steps(&mut self) -> Vec<ddc_ai::family_quick::SideStep> {
+        std::mem::take(&mut self.side)
+    }
 }
 
 struct WorkerInit {
@@ -1962,6 +1984,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
     };
     let mut gens: Vec<&'static dyn Generator> = ddc_gen::registry().to_vec();
     gens.extend(cfg.extra_generators.iter().copied());
+    let quick_of = super::quick_family::Links::new(cfg.provider.clone(), cfg.profile.clone());
     let mut conv = Conversation::new(
         cfg.provider,
         cfg.profile.clone(),
@@ -2019,6 +2042,10 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         critic_left: 0,
         fam_repair: Default::default(),
         fam_from_agent: false,
+        quick: quick_of,
+        quick_next: false,
+        side: Vec::new(),
+        fam_drafts: Default::default(),
         measured: Vec::new(),
         reads: Default::default(),
         last_mode: None,
@@ -2552,6 +2579,11 @@ impl UiSession {
 
     pub fn set_reference(&mut self, images: Vec<ddc_ai::ImageData>) {
         self.send(ToWorker::SetReference(images));
+    }
+
+    /// Goes before the turn on the same channel.
+    pub fn set_quick(&mut self, cheap: Option<ddc_ai::family_quick::Link>, next: bool) {
+        self.send(ToWorker::SetQuick(cheap, next));
     }
 
     /// Goes before the turn on the same channel; the block is used by that turn only.

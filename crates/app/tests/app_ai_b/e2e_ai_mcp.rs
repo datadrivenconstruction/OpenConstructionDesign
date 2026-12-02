@@ -950,6 +950,8 @@ param Width length type 1200mm
 type \"B\" Width=1200mm
 extrude Top rect(0, 0, Width, 400mm) z(0, 40mm)
 ";
+    let (no, refused) = r.call("family_quick", json!({ "brief": "a desk" }));
+    assert!(refused && no.to_string().contains("not_allowed"), "an agent never spends the person's key: {no}");
     let (bad, bad_err) = r.call("family_draft", json!({ "text": text.replace("z(0, 40mm)", "z(0, Thick)") }));
     let bad = match bad.as_str() {
         Some(t) => serde_json::from_str(t).unwrap_or(bad.clone()),
