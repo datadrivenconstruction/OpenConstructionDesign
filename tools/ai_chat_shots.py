@@ -44,8 +44,5 @@ run("ru_1600_narrow", "1600x1000", "ru", "light", 1, MAIN, 280)
 run("de_1280_narrow", "1280x800", "de", "dark", 1, EMPTY + demo("ask-long") + demo("steps"), 280)
 run("ru_1920_wide", "1920x1080", "ru", "light", 1, EMPTY + demo("ask") + demo("steps"), 640)
 
-run("ru_1600_settings_open", "1600x1000", "ru", "light", 1, "click 1389,878
-frames 10
-shot NAME.png
-")
+run("ru_1600_settings_open", "1600x1000", "ru", "light", 1, "tap 1389,878\nframes 10\nshot NAME.png\n")
 run("en_1280_dark_grow", "1280x800", "en", "dark", 1, demo("grow") + STREAM)
