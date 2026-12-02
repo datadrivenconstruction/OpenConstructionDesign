@@ -271,6 +271,7 @@ pub fn register(app: &mut crate::shell::EditorApp) {
     app.register_command("mgr.phases", |_| open_window());
     app.register_command("mgr.schedules", |_| crate::schedule::multi_ui::open_window());
     app.register_command("mgr.project_params", |_| crate::params_ui::open_window());
+    app.register_command("mgr.scope", |_| crate::scope_ui::open_window());
     app.register_command("mod.demolish", |app| {
         let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
         demolish_selected(&mut app.ed, ru);
