@@ -11,10 +11,6 @@ use crate::provider::{ChatRequest, Flow, Provider, ProviderError, StreamEvent};
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
-
-const LIST_TIMEOUT: Duration = Duration::from_secs(8);
-const MAX_LIST_BODY: u64 = 4 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalKind {
@@ -97,7 +93,9 @@ pub fn list_models(base_url: &str, guard: &EgressGuard) -> Result<Vec<ModelInfo>
 
 fn get_models(url: &str, guard: &EgressGuard) -> Result<Vec<ModelInfo>, ProviderError> {
     guard.check(url)?;
-    let agent = ureq::AgentBuilder::new().timeout(LIST_TIMEOUT).build();
+    let agent = ureq::AgentBuilder::new()
+        .timeout(crate::limits::LIST_MODELS_TIMEOUT.dur())
+        .build();
     let resp = match agent.get(url).call() {
         Ok(r) => r,
         Err(ureq::Error::Status(code, _)) => {
@@ -115,7 +113,7 @@ fn get_models(url: &str, guard: &EgressGuard) -> Result<Vec<ModelInfo>, Provider
     };
     let mut raw = Vec::new();
     resp.into_reader()
-        .take(MAX_LIST_BODY)
+        .take(crate::limits::MODELS_BODY.n())
         .read_to_end(&mut raw)
         .map_err(|e| ProviderError::Network(e.to_string()))?;
     let doc: serde_json::Value = serde_json::from_slice(&raw)
@@ -176,11 +174,16 @@ impl Provider for AutoToolsProvider {
     fn list_model_infos(&self) -> Result<Vec<ModelInfo>, ProviderError> {
         self.native.list_model_infos()
     }
+
+    fn balance(&self) -> Result<Option<crate::provider::Balance>, ProviderError> {
+        self.native.balance()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
     use crate::profile::build_provider;
     use crate::provider::{FinishReason, Message, Role, ToolSchema};
     use std::io::Write;
