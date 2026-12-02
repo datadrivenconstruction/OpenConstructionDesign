@@ -229,11 +229,59 @@ impl Model {
     /// all of the frame `ids`; nodes shared with other members, and nodes a connection cannot be
     /// built on, are left to the person.
     pub fn connect_steel_frame(&mut self, ids: &SteelFrameIds) -> Result<Vec<i64>, Error> {
+        Ok(self.connect_steel_frame_report(ids)?.0)
+    }
+
+    /// [`Self::connect_steel_frame`] with the nodes left without a connection: coordinate and
+    /// reason each.
+    pub fn connect_steel_frame_report(&mut self, ids: &SteelFrameIds) -> Result<(Vec<i64>, Vec<crate::ConnSkip>), Error> {
         let ours: std::collections::HashSet<(&str, i64)> = (ids.columns.iter().map(|&i| ("column", i)))
             .chain(ids.beams.iter().map(|&i| ("beam", i)))
             .chain(ids.braces.iter().map(|&i| ("brace", i)))
             .collect();
-        self.connect_members_of(&ours)
+        self.connect_members_report(&ours)
+    }
+
+    /// Saves the frame's joint report as properties of its first member (`steel_frame.*`), so
+    /// schedules and `why` read the numbers the generator's metrics carry; skipped nodes go in
+    /// as findings with coordinate and reason, plus the connections the model really got.
+    pub fn record_joint_report(
+        &mut self,
+        ids: &SteelFrameIds,
+        rep: &ddc_geom::steel::lattice::JointReport,
+        conns: usize,
+        skips: &[crate::ConnSkip],
+    ) -> Result<(), Error> {
+        let Some((kind, id)) = ids
+            .columns
+            .first()
+            .map(|&i| ("col", i))
+            .or_else(|| ids.beams.first().map(|&i| ("beam", i)))
+            .or_else(|| ids.braces.first().map(|&i| ("brace", i)))
+        else {
+            return Ok(());
+        };
+        let n = |v: usize| (rusqlite::types::Value::Integer(v as i64), "");
+        let mut finds: Vec<String> = skips
+            .iter()
+            .map(|s| format!("({:.3}, {:.3}, {:.3}) {}", s.at[0], s.at[1], s.at[2], s.reason))
+            .collect();
+        finds.sort();
+        let text = (rusqlite::types::Value::Text(finds.join("
+")), "");
+        let sets = [
+            ("steel_frame.joints", n(rep.joints)),
+            ("steel_frame.rivets", n(rep.rivets)),
+            ("steel_frame.rivet_findings", n(rep.findings.len())),
+            ("steel_frame.connections", n(conns)),
+            ("steel_frame.skipped_nodes", n(skips.len())),
+            ("steel_frame.skipped", text),
+        ];
+        let w: Vec<_> = sets
+            .iter()
+            .map(|(k, (v, u))| crate::PropWrite { kind, id, key: k, value: Some((v.clone(), u)) })
+            .collect();
+        self.set_props(&w)
     }
 
     fn level_named(&self, name: &str) -> Result<bool, Error> {
