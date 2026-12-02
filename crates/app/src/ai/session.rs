@@ -153,6 +153,9 @@ pub enum ToWorker {
     SetChecked(Vec<(u32, bool)>),
     SetVariant(u32),
     AllowLarge(bool),
+    /// A run without a window: offers `undo_last`, says whether the plan is applied at the end,
+    /// and which last change is the assistant's own (read from the live project).
+    SetRun { apply: bool, own: Result<(i64, String), String> },
     /// The limits of the next turn and the mode the plan caps follow; sent before each turn.
     SetLimits(Limits, ddc_ai::limits::Reach),
     /// Images the person attached for comparison (a picture, or the first page of a PDF).
@@ -338,6 +341,8 @@ pub enum FromWorker {
     Found(super::view_tools::Found),
     /// Information requirements the assistant read, or its report offered for saving.
     Req(ReqOffer),
+    /// `undo_last` was called for the journal step `seq` (only a run without a window offers it).
+    UndoAsked { seq: i64 },
 }
 
 /// What `load_requirements` and `requirements_report` hand the person; nothing is stored or
@@ -433,6 +438,8 @@ pub enum UiEvent {
     View(super::view_tools::ViewCmd),
     Found(super::view_tools::Found),
     Req(ReqOffer),
+    /// `undo_last` was called for the journal step `seq` (only a run without a window offers it).
+    UndoAsked(i64),
 }
 
 pub struct Done {
@@ -566,6 +573,11 @@ pub struct Core {
     pub side: Vec<ddc_ai::family_quick::SideStep>,
     /// Texts of checked family drafts by id, for `load_family` with `draft`.
     pub fam_drafts: BTreeMap<String, String>,
+    /// Set by `SetRun`: whether the run applies its plan by itself.
+    pub run_apply: Option<bool>,
+    pub run_own: Result<(i64, String), String>,
+    /// The language of the last request in the person's own words.
+    pub run_lang: &'static str,
     /// Values the `measure` tool returned this turn, each with its source.
     pub measured: Vec<(f64, &'static str)>,
     /// What read tools saw since the last item: it joins the next item of this turn.
@@ -1584,7 +1596,20 @@ impl Core {
     fn turn(&mut self, text: String, view: ViewCtx, mode: Mode, conv: &mut Conversation) {
         self.set_view(view);
         self.last_mode = Some(mode);
-        let note = format!("{} {}", self.context_note(), self.depth_note(&text));
+        let run = match self.run_apply {
+            Some(true) => " run=command_line: the program applies the plan when you finish and reports the real result; describe the change itself, never write that it is not applied or waits for a decision",
+            Some(false) => " run=command_line: the plan is only shown, not applied",
+            None => "",
+        };
+        if text != crate::ai::ui::connect::CONTINUE_TEXT {
+            self.run_lang = super::run_end::answer_language(&text);
+        }
+        let note = format!(
+            "{} {} answer_language={}{run}",
+            self.context_note(),
+            self.depth_note(&text),
+            self.run_lang
+        );
         let mut last = None;
         self.critic_cycles = 0;
         self.critic_left = 0;
@@ -1875,6 +1900,11 @@ impl Core {
                 self.attachments = files;
                 self.requirements = facts;
             }
+            ToWorker::SetRun { apply, own } => {
+                conv.set_undo_tool(true);
+                self.run_apply = Some(apply);
+                self.run_own = own;
+            }
             ToWorker::SetLimits(l, reach) => {
                 self.max_chars = l.max_result_chars;
                 conv.set_limits(l);
@@ -1990,6 +2020,24 @@ impl ToolHost for Core {
     fn take_side_steps(&mut self) -> Vec<ddc_ai::family_quick::SideStep> {
         std::mem::take(&mut self.side)
     }
+
+    fn undo_last(&mut self) -> ToolOutcome {
+        if !self.plan.items.is_empty() {
+            return ToolOutcome::error("the plan has items: drop them first, then undo");
+        }
+        match self.run_own.clone() {
+            Ok((seq, what)) => {
+                self.send(FromWorker::UndoAsked { seq });
+                let end = if self.run_apply == Some(true) {
+                    "the program takes it back when you finish and lists what came back"
+                } else {
+                    "not done in this run: it needs --apply and --out"
+                };
+                ToolOutcome::ok(json!({"undo": "queued", "change": fmt::text(&what), "note": end}).to_string())
+            }
+            Err(e) => ToolOutcome::error(e),
+        }
+    }
 }
 
 struct WorkerInit {
@@ -2090,6 +2138,9 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         quick_next: false,
         side: Vec::new(),
         fam_drafts: Default::default(),
+        run_apply: None,
+        run_own: Err("undo is not available here".into()),
+        run_lang: "the language of the request",
         measured: Vec::new(),
         reads: Default::default(),
         last_mode: None,
@@ -2657,6 +2708,11 @@ impl UiSession {
     pub fn set_limits(&mut self, l: Limits, reach: ddc_ai::limits::Reach) {
         self.live.set(l.clone());
         self.send(ToWorker::SetLimits(l, reach));
+    }
+
+    /// A run without a window (`headless`): see `ToWorker::SetRun`.
+    pub fn set_run(&mut self, apply: bool, own: Result<(i64, String), String>) {
+        self.send(ToWorker::SetRun { apply, own });
     }
 
     pub fn allow_large(&mut self, on: bool) {
@@ -3529,6 +3585,7 @@ impl UiSession {
                 queued,
             }),
             FromWorker::Req(offer) => self.events.push_back(UiEvent::Req(offer)),
+            FromWorker::UndoAsked { seq } => self.events.push_back(UiEvent::UndoAsked(seq)),
         }
     }
 
