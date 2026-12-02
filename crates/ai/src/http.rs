@@ -1089,6 +1089,56 @@ mod tests {
     }
 
     #[test]
+    fn a_blocks_profile_sends_key_version_cached_tools_and_reads_tool_calls() {
+        let srv = serve(
+            response("200 OK", "", include_bytes!("../tests/data/blocks_tools.sse")),
+            0,
+        );
+        let mut pf = fake::profile();
+        pf.protocol = Protocol::ContentBlocks;
+        pf.auth = AuthKind::Header { name: "x-api-key".to_string() };
+        pf.extra_headers = vec![("x-api-version".to_string(), "2023-06-01".to_string())];
+        pf.model = "m-1".to_string();
+        pf.base_url = srv.base.clone();
+        let p = build_provider(&pf, Some(Secret::new(KEY)), EgressGuard::default()).unwrap();
+        let msgs = vec![
+            Message::text(Role::System, "be brief"),
+            Message::text(Role::User, "find doors"),
+            Message { role: Role::Assistant, parts: vec![Part::ToolCall { id: "c0".into(), name: "find_x".into(), args: serde_json::json!({"q": 1}) }] },
+            Message { role: Role::Tool, parts: vec![Part::ToolResult { id: "c0".into(), content: "none".into(), images: vec![], is_error: false }] },
+        ];
+        let tools = one_tool();
+        let req = ChatRequest { model: &pf.model, messages: &msgs, tools: &tools, max_output_tokens: 100, temperature: None };
+        let mut events = Vec::new();
+        let r = p.stream(&req, &mut |e| {
+            events.push(e);
+            Flow::Continue
+        });
+        assert_eq!(r, Ok(()));
+        let raw = srv.seen.lock().unwrap()[0].clone();
+        let head = raw.split_once("\r\n\r\n").unwrap().0.to_ascii_lowercase();
+        assert!(head.starts_with("post /v1/messages "), "{head}");
+        assert!(head.contains(&format!("x-api-key: {KEY}")));
+        assert!(head.contains("x-api-version: 2023-06-01"));
+        assert!(!head.contains("authorization:"));
+        let body: J = serde_json::from_str(&wire_body(&srv)).unwrap();
+        assert_eq!(body["model"], "m-1");
+        assert_eq!(body["tools"][0]["input_schema"]["type"], "object");
+        assert_eq!(body["tools"][0]["cache_control"]["type"], "ephemeral");
+        assert_eq!(body["system"][0]["cache_control"]["type"], "ephemeral");
+        let blocks: Vec<&str> = body["messages"].as_array().unwrap().iter()
+            .flat_map(|m| m["content"].as_array().unwrap().iter().map(|b| b["type"].as_str().unwrap_or("")))
+            .collect();
+        assert_eq!(blocks, ["text", "tool_use", "tool_result"]);
+        let started: Vec<&str> = events.iter().filter_map(|e| match e {
+            StreamEvent::ToolStart { name, .. } => Some(name.as_str()),
+            _ => None,
+        }).collect();
+        assert_eq!(started, ["query_elements", "get_context"]);
+        assert_eq!(events.last(), Some(&StreamEvent::Finish(FinishReason::ToolCalls)));
+    }
+
+    #[test]
     fn statuses_map_to_typed_errors() {
         let cases: Vec<(Vec<u8>, ProviderError)> = vec![
             (response("401 Unauthorized", "", b"no"), ProviderError::Auth),
