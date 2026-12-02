@@ -52,7 +52,7 @@ jobs:
           $deps = "$PWD\target\debug\deps"
           Set-Content C:\cmd.txt @"
           .symopt+0x10
-          sxn -c2 ".symopt-0x4;.echo CRASHHERE;.exr -1;r;u @rip L3;k 60;.echo ALLTHREADS;~*k 30;.echo MODULES;lm;.kill;q" av
+          sxd -c2 ".symopt-0x4;.echo CRASHHERE;.exr -1;r;u @rip L3;k 60;.echo ALLTHREADS;~*k 30;.echo MODULES;lm;.kill;q" av
           g
           "@
           cd crates\render
