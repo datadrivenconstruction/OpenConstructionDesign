@@ -101,14 +101,14 @@ fn no_args() -> Schema {
 
 fn title() -> Schema {
     desc(
-        "Short plan item title, shown to the person",
+        "Item title, shown to the person",
         str_max(MAX_TITLE_CHARS),
     )
 }
 
 fn why() -> Schema {
     opt(desc(
-        "Optional one-sentence reason for this change, shown in the history",
+        "One-sentence reason, for the history",
         str_max(MAX_WHY_CHARS),
     ))
 }
@@ -2348,7 +2348,7 @@ static CATALOG: &[ToolSpec] = &[
     read("family_reference", "Family text reference: statements, units, findings codes. Read once first.", no_args),
     read("family_validate", "Check a definition: report with codes and lines.", family_text_only),
     draft("family_draft", "Offer a checked draft to the family editor; after a refusal send only patch lines. Only the person loads it.", family_draft).at_version(2),
-    draft("family_quick", "Make a family from a brief at low cost: one separate model request writes the text, the program checks it and it becomes a draft as with family_draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.", family_quick),
+    draft("family_quick", "Make a family from a brief at low cost: one separate model request, checked, kept as a draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.", family_quick),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
 

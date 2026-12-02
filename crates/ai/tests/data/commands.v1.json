@@ -2495,12 +2495,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -4015,12 +4015,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -4197,7 +4197,7 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -4206,7 +4206,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -4338,12 +4338,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -4493,12 +4493,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -4797,12 +4797,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -4982,12 +4982,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5115,12 +5115,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5267,7 +5267,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -5275,7 +5275,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5443,12 +5443,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5570,12 +5570,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5706,12 +5706,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5847,12 +5847,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5943,12 +5943,12 @@
             "type": "integer"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -6884,12 +6884,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -6979,12 +6979,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7123,12 +7123,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7268,12 +7268,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7523,12 +7523,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7652,12 +7652,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7784,12 +7784,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7865,7 +7865,7 @@
         "additionalProperties": false,
         "properties": {
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           }
@@ -8210,7 +8210,7 @@
             "type": "integer"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -8234,7 +8234,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -8869,7 +8869,7 @@
             "type": "number"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -8878,7 +8878,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -8987,12 +8987,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -10062,12 +10062,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -10290,7 +10290,7 @@
             "type": "object"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -10317,7 +10317,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -10460,12 +10460,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -10654,12 +10654,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -10852,12 +10852,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -11055,12 +11055,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -11254,12 +11254,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -11474,12 +11474,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -11669,12 +11669,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -11866,12 +11866,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12051,12 +12051,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12241,12 +12241,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12432,12 +12432,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12566,12 +12566,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12705,12 +12705,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12834,12 +12834,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -13296,7 +13296,7 @@
             "type": "object"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -13336,7 +13336,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -13473,12 +13473,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -13673,7 +13673,7 @@
             "type": "array"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -13683,7 +13683,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -13848,12 +13848,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14029,12 +14029,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14176,7 +14176,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -14186,7 +14186,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14317,7 +14317,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -14327,7 +14327,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14486,12 +14486,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -14649,7 +14649,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -14659,7 +14659,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14849,12 +14849,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14984,12 +14984,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -15170,12 +15170,12 @@
             ]
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -15640,12 +15640,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -16675,12 +16675,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -16771,12 +16771,12 @@
             "type": "integer"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -16917,7 +16917,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -16936,7 +16936,7 @@
             "type": "integer"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -17047,7 +17047,7 @@
             "type": "array"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -17060,7 +17060,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -17151,7 +17151,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -17169,7 +17169,7 @@
             "type": "integer"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -17494,12 +17494,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -18236,7 +18236,7 @@
           }
         ]
       },
-      "summary": "Make a family from a brief at low cost: one separate model request writes the text, the program checks it and it becomes a draft as with family_draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.",
+      "summary": "Make a family from a brief at low cost: one separate model request, checked, kept as a draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.",
       "surface": "all",
       "text": "api.cmd.family_quick",
       "version": 1
