@@ -2324,7 +2324,7 @@ pub(super) fn compile_delete(
 }
 
 /// The category of a new type; the type tables' own names (`wall_type`, `member_type`) count.
-fn type_cat(w: &str) -> Option<&'static str> {
+pub(super) fn type_cat(w: &str) -> Option<&'static str> {
     let w = w.trim();
     let base = w.strip_suffix("_type").unwrap_or(w);
     match base {
