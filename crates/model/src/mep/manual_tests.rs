@@ -1202,3 +1202,31 @@ fn a_manual_route_goes_round_equipment() {
     let p = m.mep_run(run).unwrap().pts();
     assert!(p.windows(2).all(|w| !bodies[0].1.hit(w[0], w[1], 0.1)), "{p:?}");
 }
+
+#[test]
+fn a_drain_laid_by_hand_gets_the_least_fall_of_the_country() {
+    for (c, kind, want) in [
+        ("", SystemKind::Sanitary, 0.0),
+        ("us", SystemKind::Sanitary, 2.0833),
+        ("at", SystemKind::Sanitary, 1.0),
+        ("us", SystemKind::ColdWater, 0.0),
+    ] {
+        let (mut m, l) = model();
+        m.set_mep_country(c).unwrap();
+        let s = m.add_mep_system("S", kind).unwrap();
+        let run = m
+            .mep_route(&RouteSpec {
+                from: RouteEnd::Free { x: 0.0, y: 0.0 },
+                to: RouteEnd::Free { x: 6.0, y: 4.0 },
+                z: 1.0,
+                slope: 0.0,
+                level: l,
+                system: Some(s),
+                template: Some(RunSpec::pipe(0, l, PipeMaterial::Pvc, 50, vec![]).unwrap()),
+            })
+            .unwrap();
+        let p = m.mep_run(run).unwrap().points;
+        let fall = (p[0].2 - p[p.len() - 1].2) / 10.0 * 100.0;
+        assert!(close(fall, want, 0.01), "{c} {kind:?}: {fall}");
+    }
+}

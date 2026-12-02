@@ -723,7 +723,9 @@ impl Model {
         let d = v(port.dir).normalized();
         let stub = (port.size * 3.0).max(0.1);
         let fall = if kinds.get(&main.system) == Some(&SystemKind::Sanitary) {
-            WASTE_FALL
+            self.mep_profile()?
+                .drain_fall(SystemKind::Sanitary, &spec, WASTE_FALL * 100.0)
+                / 100.0
         } else {
             0.0
         };
@@ -1049,6 +1051,7 @@ impl Model {
         spec.slope = 0.0;
         spec.caps = (false, false);
         spec.points.clear();
+        let slope = self.mep_profile()?.drain_fall(kind, &spec, r.slope);
         let min_leg = spec.min_leg();
         // the departure fits an elbow; otherwise a horizontal port always yields a too-short segment
         let stub = min_leg.max(0.15);
@@ -1057,7 +1060,7 @@ impl Model {
         let mut paths = vec![];
         for corner in [(b1.x, a1.y), (a1.x, b1.y)] {
             let plan = plan_clean(&[(a1.x, a1.y), corner, (b1.x, b1.y)]);
-            let mid = routed_points(&plan, r.z, r.slope, a.z, b.z, min_leg);
+            let mid = routed_points(&plan, r.z, slope, a.z, b.z, min_leg);
             let mut pts: Vec<V3> = vec![];
             if a.dir.is_some() {
                 pts.push(a.at);
