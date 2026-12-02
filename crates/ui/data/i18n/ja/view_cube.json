@@ -25,6 +25,7 @@
  "view_cube.pane.menu": "表示スタイルとレイアウト",
  "view_cube.menu.style": "表示スタイル",
  "view_cube.menu.layout": "レイアウト",
+ "view_cube.menu.detail": "詳細レベル",
  "view_cube.menu.off": "1 画面に戻す",
  "view_cube.detail.template": "ビューテンプレートに従う",
  "view_cube.detail.plan": "平面図のビューテンプレートで設定",
