@@ -1164,5 +1164,16 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "check_layout_reads_only",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "check_layout",
+    "args": {}
+   }
+  ],
+  "writes": false
  }
 ]
