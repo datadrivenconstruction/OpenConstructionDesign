@@ -65,6 +65,11 @@ impl PureRun {
         self.core.plan.compiled(self.head)
     }
 
+    /// Who an Apply of the items says set the values, as the chat's and an agent's Apply do.
+    pub fn src_kind(&self) -> ddc_model::SrcKind {
+        super::src_kind(&self.core.plan.items)
+    }
+
     pub fn items(&self) -> usize {
         self.core.plan.items.len()
     }
