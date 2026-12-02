@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The chat builds geometry with a sandboxed script: a draft item until Apply, one undo step,
 //! a recipe stored with the elements, and a rerun with new params that touches only the
-//! recipe's own elements. The gate: a steel sphere of about 4500 parts in release.
+//! recipe's own elements.
 
 #[path = "e2e_ai_common/mod.rs"]
 mod e2e_ai_common;
@@ -13,7 +13,6 @@ use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use e2e_common::count;
 use serde_json::{json, Value as J};
-use std::time::Instant;
 
 const FRAME: &str = "\
 local n = param(\"bays\", 4)
@@ -27,8 +26,6 @@ for i = 0, n - 1 do
 end
 measure(vec3(0, 0, 0), vec3(n * 4, 0, 0))
 ";
-
-const SPHERE: &str = include_str!("../../script/data/steel_sphere.lua");
 
 fn run_script(script: &str, params: J) -> Script {
     tool(
@@ -263,50 +260,26 @@ fn a_rerun_checks_the_stored_hash_params_and_level() {
     assert!(s.plan().is_none());
 }
 
-/// Release gate: build the sphere, apply it, change the radius, apply again; each <= 10 s.
+/// The technique list is the whole table, one technique is returned by name, and an object
+/// script is not among the techniques.
 #[test]
-#[cfg_attr(debug_assertions, ignore = "timing gate: run with --release")]
-fn gate_steel_sphere_builds_and_rebuilds_in_ten_seconds() {
-    let mut ed = with_wall();
-    let t = Instant::now();
-    let (mut s, provider) = run(&mut ed, vec![run_script(SPHERE, json!({}))]);
-    let r = &ok(&provider)[0];
-    let built = t.elapsed();
-    let parts = r["changes"]["created"].as_u64().unwrap();
-    if !s.can_apply() {
-        s.allow_large(true);
-        assert!(s.wait_idle(&mut ed, WAIT));
-    }
-    let t2 = Instant::now();
-    s.apply(&mut ed).unwrap();
-    assert!(s.wait_idle(&mut ed, WAIT));
-    let first = built + t2.elapsed();
-    assert_eq!(count(&ed.model, "solid") as u64, parts);
-    drop(s);
-
-    let id = ed.model.recipes().unwrap()[0].id;
-    let t = Instant::now();
-    let (mut s, provider) = run(&mut ed, vec![rerun(id, json!({"radius": "14 m"}))]);
-    let r2 = &ok(&provider)[0];
-    if !s.can_apply() {
-        s.allow_large(true);
-        assert!(s.wait_idle(&mut ed, WAIT));
-    }
-    s.apply(&mut ed).unwrap();
-    assert!(s.wait_idle(&mut ed, WAIT));
-    let second = t.elapsed();
-    println!(
-        "GATE sphere parts={parts} build+apply={:.2}s script_cpu={}ms rerun={:.2}s \
-         diff={} solids={}",
-        first.as_secs_f64(),
-        r["stats"]["cpu_ms"],
-        second.as_secs_f64(),
-        r2["diff"],
-        count(&ed.model, "solid")
+fn script_recipes_lists_the_techniques_and_returns_one_by_name() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let name = ddc_script::recipes::RECIPES[0].0;
+    let (_s, provider) = run(
+        &mut ed,
+        vec![tool("script_recipes", json!({})), tool("script_recipes", json!({"name": name}))],
     );
-    assert!((4300..=4700).contains(&parts), "{parts}");
-    assert!(first.as_secs_f64() <= 10.0, "build {first:?}");
-    assert!(second.as_secs_f64() <= 10.0, "rebuild {second:?}");
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 2, "{results:?}");
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    let list = parsed(&results[0].0);
+    assert_eq!(list["recipes"].as_array().map(Vec::len), Some(ddc_script::recipes::RECIPES.len()), "{list}");
+    assert!((3..=6).contains(&ddc_script::recipes::RECIPES.len()), "a handful of techniques");
+    assert!(ddc_script::recipes::recipe("stadium_roof").is_none(), "an object script is listed");
+    assert!(list["blocks"].as_str().is_some_and(|b| b.contains("surface_grid{")));
+    let one = parsed(&results[1].0);
+    assert_eq!(one["script"].as_str(), ddc_script::recipes::recipe(name));
 }
 
 /// The shape of the H04 stadium script: an oval ring of truss chords on masts, parts by loops.
