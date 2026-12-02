@@ -152,12 +152,10 @@ mod tests {
     #[test]
     fn mode_is_stored_in_the_project_and_the_old_switch_maps() {
         let m = Model::open(":memory:").unwrap();
+        assert_eq!(read(&m), Autonomy::Auto, "a new project applies alone");
+        m.set_ai_policy("ai.tier3", "off").unwrap();
         assert_eq!(read(&m), Autonomy::Ask);
-        m.set_ai_policy("ai.tier3", "on").unwrap();
-        assert_eq!(read(&m), Autonomy::Small);
-        set(&m, Autonomy::Auto).unwrap();
-        assert_eq!(read(&m), Autonomy::Auto);
-        set(&m, Autonomy::Ask).unwrap();
-        assert_eq!(read(&m), Autonomy::Ask, "the new setting wins over the old one");
+        set(&m, Autonomy::Small).unwrap();
+        assert_eq!(read(&m), Autonomy::Small, "the new setting wins over the old one");
     }
 }

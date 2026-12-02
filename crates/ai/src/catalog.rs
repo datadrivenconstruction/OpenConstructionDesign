@@ -2227,11 +2227,11 @@ impl TierPolicy {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Autonomy {
     /// Every plan waits for the person's Apply.
-    #[default]
     Ask,
     /// Small plans without deletions or type/level changes apply alone; the rest ask.
     Small,
     /// Every plan applies alone, as one undo step. A mass delete still asks.
+    #[default]
     Auto,
 }
 
@@ -2247,19 +2247,19 @@ impl Autonomy {
         }
     }
 
-    /// A missing or unknown value is `Ask`.
+    /// A missing or unknown value is the default, `Auto`.
     pub fn from_setting(value: Option<&str>) -> Autonomy {
         let v = value.map(|v| v.trim().to_ascii_lowercase());
         Autonomy::ALL.into_iter().find(|a| Some(a.key()) == v.as_deref()).unwrap_or_default()
     }
 
-    /// `ai.autonomy`, else the older `ai.tier3` ("on" meant the assistant may apply by itself,
-    /// read as the cautious `Small`).
+    /// `ai.autonomy`, else the older `ai.tier3` when the project set it ("off" asked for
+    /// confirmation), else the default.
     pub fn from_settings(autonomy: Option<&str>, legacy_tier3: Option<&str>) -> Autonomy {
-        match autonomy {
-            Some(_) => Autonomy::from_setting(autonomy),
-            None if legacy_tier3 == Some("on") => Autonomy::Small,
-            None => Autonomy::Ask,
+        match (autonomy, legacy_tier3) {
+            (Some(_), _) => Autonomy::from_setting(autonomy),
+            (None, Some("off")) => Autonomy::Ask,
+            (None, _) => Autonomy::default(),
         }
     }
 }
@@ -2982,15 +2982,17 @@ mod tests {
 
     #[test]
     fn autonomy_setting_reads_three_modes_and_the_old_tier3() {
-        assert_eq!(Autonomy::from_setting(None), Autonomy::Ask);
-        assert_eq!(Autonomy::from_setting(Some("yes")), Autonomy::Ask);
+        assert_eq!(Autonomy::default(), Autonomy::Auto);
+        assert_eq!(Autonomy::from_setting(None), Autonomy::Auto);
+        assert_eq!(Autonomy::from_setting(Some("yes")), Autonomy::Auto);
         for a in Autonomy::ALL {
             assert_eq!(Autonomy::from_setting(Some(a.key())), a);
         }
-        assert_eq!(Autonomy::from_settings(None, Some("on")), Autonomy::Small);
+        assert_eq!(Autonomy::from_settings(None, Some("on")), Autonomy::Auto);
         assert_eq!(Autonomy::from_settings(None, Some("off")), Autonomy::Ask);
+        assert_eq!(Autonomy::from_settings(None, None), Autonomy::Auto);
         assert_eq!(Autonomy::from_settings(Some("ask"), Some("on")), Autonomy::Ask);
-        assert_eq!(Autonomy::from_settings(Some("auto"), None), Autonomy::Auto);
+        assert_eq!(Autonomy::from_settings(Some("small"), None), Autonomy::Small);
     }
 
     #[test]
