@@ -327,7 +327,7 @@ pub(super) fn dialog(
     if !connect || pending.is_some() || above.is_some() {
         egui::TopBottomPanel::bottom("ddc.ai.composer_panel")
             .frame(Frame::new().inner_margin(Margin {
-                top: space::XS as i8,
+                top: if pending.is_some() { 0 } else { space::XS as i8 },
                 bottom: space::XS as i8,
                 ..Margin::ZERO
             }))
@@ -335,10 +335,7 @@ pub(super) fn dialog(
             .resizable(false)
             .show_inside(ui, |ui| {
                 if let Some(p) = pending {
-                    kit::card(ui, cx.th, |ui| {
-                        ui.set_width(ui.available_width());
-                        plan_card::actions(ui, st, cx, p, f, acts);
-                    });
+                    plan_foot(ui, cx.th, |ui| plan_card::actions(ui, st, cx, p, f, acts));
                     ui.add_space(space::XS);
                 }
                 // an AI tab's own row (quick requests) sits between the card and the composer
@@ -367,7 +364,9 @@ pub(super) fn dialog(
             // a draft is read from its headline down: only the conversation follows its end
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
-                .stick_to_bottom(pending.is_none())
+                .stick_to_bottom(
+                    pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
+                )
                 .kit_show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     body(ui, st, cx, icons, state, f, acts, hot);
@@ -474,8 +473,21 @@ fn body(
         acts,
         hot,
     );
+    let mut ask_top = None;
     let asks = !f.busy && !st.starting && !super::asks::waiting(&st.log).is_empty();
     if asks {
+        // new questions open at the sentence before the first one
+        let seen = egui::Id::new("ddc.ai.ask_top");
+        let key = egui::Id::new(match st.log.last() {
+            Some(Entry::Assistant(t)) => (st.log.len(), t.as_str()),
+            _ => (st.log.len(), ""),
+        });
+        if ui.data(|d| d.get_temp::<egui::Id>(seen)) != Some(key) {
+            ui.data_mut(|d| d.insert_temp(seen, key));
+            let lead = 4.0 * ui.text_style_height(&egui::TextStyle::Body);
+            let top = ui.cursor().min - egui::vec2(0.0, lead);
+            ask_top = Some(egui::Rect::from_min_size(top, egui::vec2(1.0, 1.0)));
+        }
         super::asks::card(ui, st, cx, mode_of(st), acts);
     } else if state == PanelState::Idle && f.plan.is_none() {
         follow_ups(ui, st, cx, acts);
@@ -515,7 +527,7 @@ fn body(
         acts.push(Action::OpenSettings);
     }
     // asked last: a scroll area that ends first (rows, proposals) would take the request
-    if let Some(r) = card_top {
+    if let Some(r) = card_top.or(ask_top) {
         let now = egui::style::ScrollAnimation::none();
         ui.scroll_to_rect_animation(r, Some(egui::Align::TOP), now);
     }
@@ -695,7 +707,14 @@ fn prompt_row(
     let pad = space::XS;
     let wrap = (ui.available_width() - icon - space::SM - 2.0 * pad).max(1.0);
     let (font, ink) = (th.font(Role::Label), th.c("text.secondary"));
-    let galley = ui.painter().layout(text.to_string(), font, ink, wrap);
+    let shown = if ddc_ui::rtl::contains_rtl(text) {
+        ddc_ui::rtl::display_wrapped(text, ddc_ui::i18n::rtl(), wrap, |t| {
+            ui.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), ink).size().x)
+        })
+    } else {
+        text.to_string()
+    };
+    let galley = ui.painter().layout(shown, font, ink, wrap);
     let h = (galley.size().y + 2.0 * pad).max(th.d().row);
     let size = egui::vec2(ui.available_width(), h);
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
@@ -724,8 +743,12 @@ fn suggestions(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     let room = ui.clip_rect().height();
-    let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
-    widgets::empty_state(ui, th, Some((&mut *icons, "spark")), &cat.t("ai.state.idle"), &hint, None);
+    if room < SHORT_ROOM {
+        widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), &cat.t("ai.start.hint"));
+    } else {
+        let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
+        widgets::empty_state(ui, th, Some((&mut *icons, "spark")), &cat.t("ai.state.idle"), &hint, None);
+    }
     ui.vertical_centered(|ui| {
         if Button::secondary(&cat.t("ai.start.attach"))
             .small()
@@ -1291,7 +1314,7 @@ fn composer(
                     .desired_width(f32::INFINITY)
                     .margin(composer_margin())
                     .frame(false)
-                    .hint_text(RichText::new(hint).color(th.c("text.secondary")))
+                    .hint_text(RichText::new(ddc_ui::rtl::display(&hint).into_owned()).color(th.c("text.secondary")))
                     .font(th.font(Role::Body))
                     .return_key(Some(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter))),
             );
@@ -1451,7 +1474,8 @@ fn status_line(
         let line = stream_status::row_text(&row, &|k, a| cat.tf(k, a));
         let made = stream_status::made_text(cat, &row.made);
         stream_status::with_made(line, &row, &made, &cat.t("ai.stream.sep"))
-    } else if state != PanelState::Idle {
+    } else if !matches!(state, PanelState::Idle | PanelState::Error) {
+        // a failure is told in full by its own card
         cat.t(logic::state_key(state))
     } else {
         String::new()
@@ -1514,7 +1538,7 @@ fn status_line(
             }
         } else {
             // the greeting is the empty panel's own title; idle, the line stays quiet
-            if state != PanelState::Idle {
+            if !status_text.is_empty() {
                 elided_caption(ui, th, &status_text, layout.status_room, "text.secondary");
             }
             if row.incomplete {
@@ -1556,8 +1580,24 @@ fn status_line(
     }
 }
 
+/// The end of the plan card: always in view, joined to the list that scrolls above it.
+fn plan_foot(ui: &mut Ui, th: &ddc_ui::Theme, add: impl FnOnce(&mut Ui)) {
+    let r = th.radius("lg").round().clamp(0.0, 255.0) as u8;
+    let gutter = ui.spacing().scroll.allocated_width();
+    Frame::new()
+        .fill(th.c("bg.panel"))
+        .stroke(egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.subtle")))
+        .corner_radius(egui::CornerRadius { nw: 0, ne: 0, sw: r, se: r })
+        .inner_margin(Margin::same(space::MD as i8))
+        .outer_margin(Margin { right: gutter as i8, ..Margin::ZERO })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        });
+}
+
 /// Room a small button takes beyond its label, and the caret's width in the status text.
-const BUTTON_PAD: f32 = 16.0;
+const BUTTON_PAD: f32 = 24.0;
 const CARET_W: f32 = 10.0;
 
 /// Where the status row's parts go: the usage text beside them when all fit, otherwise on a row
