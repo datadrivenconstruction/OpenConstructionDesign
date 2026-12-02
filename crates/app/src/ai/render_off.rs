@@ -480,6 +480,12 @@ pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, S
     let (legend, cut) = rq::build_legend(items);
     let mut app = app_for(ed, &rs);
     app.view3d = true;
+    // one component asked for alone: its host and the rest of the model stay out of the picture
+    if let Some([key]) = refs.as_deref() {
+        if let Some(id) = key.strip_prefix("comp:").and_then(|s| s.parse::<i64>().ok()) {
+            app.plan.b.vis.isolate(&app.ed, &[Sel::Comp(id)]);
+        }
+    }
     let want = rq::size_3d(req.max_px);
     let marks = legend.clone();
     let req = req.clone();
@@ -514,6 +520,49 @@ pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, S
         },
         legend_scope: format!("walls on level {level}"),
     })
+}
+
+/// Four tiles of equal size laid out 2 x 2, row by row.
+pub fn tile_2x2(tiles: &[Vec<u8>; 4], (w, h): (u32, u32)) -> Vec<u8> {
+    let (w, h) = (w as usize, h as usize);
+    let mut out = vec![0u8; w * 2 * h * 2 * 4];
+    for (n, t) in tiles.iter().enumerate() {
+        let (ox, oy) = ((n % 2) * w, (n / 2) * h);
+        for y in 0..h {
+            let (src, dst) = (y * w * 4, ((oy + y) * w * 2 + ox) * 4);
+            out[dst..dst + w * 4].copy_from_slice(&t[src..src + w * 4]);
+        }
+    }
+    out
+}
+
+/// One contact sheet of component `id` alone, its host and everything else hidden: front,
+/// side, back and a three-quarter view in a 2 x 2 image no wider than `max_px`.
+pub fn part_sheet(src: &Editor, units: Units, id: i64, max_px: u32) -> Result<ImageData, String> {
+    let rs = gpu()?;
+    let ed = copy_of(src, units)?;
+    let q = ed.model.component_quantities(id).map_err(|e| e.to_string())?;
+    let [a, z] = q.bbox.map(|p| Vec3::new(p.0 as f32, p.1 as f32, p.2 as f32));
+    let target = Aabb { min: a, max: z };
+    let mut app = app_for(ed, &rs);
+    app.view3d = true;
+    app.plan.b.vis.isolate(&app.ed, &[Sel::Comp(id)]);
+    let want = rq::size_3d((max_px / 2).max(16));
+    let mut tiles: Vec<Vec<u8>> = vec![];
+    let mut dim = want;
+    for name in super::part_look::SHEET_VIEWS {
+        let (yaw, pitch, ortho) = rq::preset(name).ok_or("sheet view")?;
+        let req = Render3d { target: Target::All, yaw: Some(yaw), pitch: Some(pitch), ortho, max_px: want.0 };
+        let (rgba, d) = capture(&rs, &mut app, want, |app, _, i, r| {
+            if i >= 1 {
+                app.view.camera = rq::camera_for(&req, &target, (r.width() as u32, r.height() as u32));
+            }
+        })?;
+        dim = d;
+        tiles.push(rgba);
+    }
+    let tiles: [Vec<u8>; 4] = tiles.try_into().map_err(|_| "four views expected".to_string())?;
+    image(&tile_2x2(&tiles, dim), (dim.0 * 2, dim.1 * 2))
 }
 
 /// What a pose image carries besides the drawing: elements shown selected, and numbered

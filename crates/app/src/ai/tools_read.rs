@@ -593,8 +593,14 @@ fn render_sheet(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 
 fn render_3d(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     use super::{render_off, render_req as rq, verify_view as vv};
+    let mut req = rq::parse_3d(a)?;
+    super::part_look::resolve_refs(&mut req, &c.plan.slots)?;
+    if let Some(id) = super::part_look::single_comp(&req, &c.plan.slots)? {
+        if super::part_look::wants_sheet(&req) {
+            return look_at_part(c, &req, id);
+        }
+    }
     let acc = vv::access(c)?;
-    let req = rq::parse_3d(a)?;
     let r = render_off::view3d(&c.ed, c.view.units, &req)?;
     let (images, facts) = vv::deliver(acc, r.out.image.clone())?;
     audit_render(c, "render_3d", images.first().unwrap_or(&r.out.image), images.is_empty());
@@ -610,6 +616,43 @@ fn render_3d(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         reply: o.finish(),
         images,
     })
+}
+
+/// `render_3d` of one component with no camera: the part alone, host and neighbours hidden, as
+/// one 2 x 2 sheet (front, side, back, 3/4) plus the facts a model without vision reads.
+fn look_at_part(c: &mut Core, req: &super::render_req::Render3d, id: i64) -> Result<Done, String> {
+    use super::{render_off, verify_view as vv};
+    let report = super::part_look::report(&c.ed, id)?;
+    let mut images = vec![];
+    let mut note = None;
+    if !c.images {
+        note = Some("no picture: this model does not read images; the part facts describe it".to_string());
+    } else {
+        match vv::access(c) {
+            Err(e) => note = Some(e),
+            Ok(acc) => match render_off::part_sheet(&c.ed, c.view.units, id, req.max_px.min(1024)) {
+                Err(e) => note = Some(format!("no picture: {e}")),
+                Ok(img) => {
+                    let (shown, facts) = vv::deliver(acc, img.clone())?;
+                    audit_render(c, "render_3d", shown.first().unwrap_or(&img), shown.is_empty());
+                    images = shown;
+                    let mut o = out(c);
+                    o.put("view", &facts);
+                    o.put("sheet", &json!("front, side, back and 3/4 of this part alone, 2 x 2; host and other elements hidden"));
+                    o.put("width", &json!(img.width));
+                    o.put("height", &json!(img.height));
+                    o.put("part", &report);
+                    return Ok(Done { reply: o.finish(), images });
+                }
+            },
+        }
+    }
+    let mut o = out(c);
+    if let Some(n) = note {
+        o.put("picture", &json!(n));
+    }
+    o.put("part", &report);
+    Ok(Done { reply: o.finish(), images })
 }
 
 /// Card of an element without a query row (shaft, grid, steel connection, a type): the columns

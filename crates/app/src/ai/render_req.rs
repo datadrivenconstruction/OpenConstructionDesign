@@ -212,7 +212,7 @@ pub fn parse_3d(a: &J) -> Result<Render3d, String> {
 }
 
 /// (yaw, pitch, ortho) in degrees.
-fn preset(name: &str) -> Option<(f64, f64, bool)> {
+pub fn preset(name: &str) -> Option<(f64, f64, bool)> {
     Some(match name {
         "iso" => (-126.0, 34.0, false),
         "top" => (-90.0, 89.0, true),

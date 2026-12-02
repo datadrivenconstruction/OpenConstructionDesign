@@ -70,6 +70,7 @@ pub mod plant_tools;
 pub mod norm_tools;
 pub mod qrel;
 pub mod qspatial;
+pub mod part_look;
 pub mod render_off;
 pub mod render_req;
 pub mod rel_value;
