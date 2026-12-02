@@ -12,7 +12,7 @@
     {"name": "modify", "about": "move, copy, rotate, mirror, scale, array, walls, levels, grids, rooms, footings, terrain, material looks, types, params, tracing, mass history steps, mass to family, plan from a picture",
      "tools": ["move_elements", "copy_elements", "rotate_elements", "mirror_elements", "scale_elements",
                "array_elements", "offset_wall", "split_wall", "pin_elements", "flip_openings", "join_elements",
-               "create_level", "edit_level", "delete_level", "place_rooms", "place_footings", "create_terrain", "set_material", "create_grids",
+               "create_level", "edit_level", "delete_level", "set_value_source", "place_rooms", "place_footings", "create_terrain", "set_material", "create_grids",
                "create_type", "add_param", "edit_wall_type", "copy_types_from", "underlay_trace", "edit_mass", "mass_to_family", "make_family", "plan_from_image"]},
     {"name": "view", "about": "select similar, isolate, colour by a property, reset the view",
      "tools": ["select_similar", "isolate_elements", "color_by", "reset_view"]},

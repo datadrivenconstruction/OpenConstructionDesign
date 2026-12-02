@@ -764,6 +764,21 @@ fn edit_level() -> Schema {
     ])
 }
 
+fn set_value_source() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("ref", desc("The row that holds the value: wall:5, level:2, a type row", str_max(80))),
+        ("name", desc("The value: a parameter or property name", str_max(80))),
+        ("url", opt(desc("Link to the source document", str_max(2000)))),
+        ("page", opt(desc("Page in the source", int_range(1, 100_000)))),
+        ("quote", opt(desc("The words of the source that give the value, at most 300 characters", str_max(300)))),
+        ("confidence", opt(desc("How sure the value is, 0..1", num()))),
+        ("attachment", opt(desc("Id of a document attached to the project", int()))),
+        ("clear", opt(desc("true removes the source", bool_()))),
+    ])
+}
+
 fn delete_level() -> Schema {
     obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
 }
@@ -2075,6 +2090,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
+    propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -2423,6 +2439,7 @@ mod tests {
             "join_elements",
             "edit_level",
             "delete_level",
+            "set_value_source",
             // a material change replaces the look of what is there
             "set_material",
             // a mass edit replaces the mass's form
@@ -2570,6 +2587,7 @@ mod tests {
             "create_level",
             "edit_level",
             "delete_level",
+            "set_value_source",
             "place_rooms",
             "place_footings",
             "create_terrain",
