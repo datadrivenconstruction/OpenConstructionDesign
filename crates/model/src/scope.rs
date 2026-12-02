@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 use crate::ops::Inv;
 use crate::{Error, Model};
 
+mod doc;
 mod resolve;
 pub use resolve::{Effective, Found, Known, KnownLayer};
 
