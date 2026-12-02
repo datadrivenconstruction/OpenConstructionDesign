@@ -103,6 +103,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         }
         ToolAct::DeleteLevel { .. } => return Err("deleting a level has no v1 form yet".into()),
         ToolAct::PlaceRooms { .. } => return Err("automatic rooms have no v1 form yet".into()),
+        ToolAct::CreateRoom(_) => return Err("a room build has no v1 form yet".into()),
         ToolAct::FootingsUnderColumns { .. } => {
             return Err("footings under columns have no v1 form yet".into())
         }

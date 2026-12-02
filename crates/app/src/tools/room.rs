@@ -33,7 +33,7 @@ fn next_free(used: &[String]) -> String {
 }
 
 /// First free positive integer among the level's room numbers.
-fn next_number(m: &Model, level: i64) -> Result<String, Error> {
+pub(crate) fn next_number(m: &Model, level: i64) -> Result<String, Error> {
     Ok(next_free(&numbers(m, level)?))
 }
 

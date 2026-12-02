@@ -16,5 +16,6 @@ mod e2e_ai_create_more;
 mod e2e_ai_h12_hospital;
 mod e2e_ai_layers;
 mod e2e_ai_levels;
+mod e2e_ai_room;
 mod e2e_ai_station;
 mod e2e_ai_trees;
