@@ -1,7 +1,7 @@
 # Timing measurements and heavy test matrices: they run in the non-blocking `timing and heavy` job
 # of the CI and in the nightly run, never in the required gate. The tests themselves are unchanged.
 # One line per filter: <crate> <substring of the full test name>. See tools/ci_tiers.py.
-# Whole units of tools/ci_shard.py (qa, layout, ai_tower, app_ai_b, frame budgets) are in HEAVY_UNITS.
+# Whole units of tools/ci_shard.py (qa, layout, app_ai_b, frame budgets) are in HEAVY_UNITS.
 
 # 2026-12-01: wall-clock budgets that a shared runner cannot hold.
 ddc-app conflict_check_budget
@@ -19,3 +19,9 @@ ddc-app e2e_ai_tool_fuzz::
 ddc-io mutated_fixtures_never_panic
 ddc-io patch_big_
 ddc-io corpus_500_mutations_never_panic
+
+# 2026-12-02: a 10000-wall wall-clock measurement; 61 s on the runner.
+ddc-io ten_thousand_walls_timing
+
+# 2026-12-02: 360 s on its own; the family fuzz reports in the full run.
+ddc-app family_fuzz_fast

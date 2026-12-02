@@ -96,7 +96,7 @@ impl Command {
     }
 
     pub fn validate(&self, args: &J) -> Result<(), CmdError> {
-        catalog::validate(self.spec, args).map_err(|e| CmdError::from_text(&e))
+        catalog::validate(self.spec, args).map_err(|e| CmdError::invalid(self.spec, args, &e))
     }
 }
 
@@ -182,6 +182,10 @@ pub struct CmdError {
     pub refs: Vec<String>,
     /// The typed refusal when the failing side named one; otherwise `refusal()` derives it.
     pub refusal: Option<Refusal>,
+    /// What to change, more exact than the refusal's generic advice (`contract::repair`).
+    pub hint: Option<String>,
+    /// The call's arguments with that change made, when it can be made mechanically.
+    pub suggested: Option<J>,
 }
 
 impl ErrorCode {
@@ -257,6 +261,8 @@ impl CmdError {
             path: None,
             message,
             refusal: None,
+            hint: None,
+            suggested: None,
         }
     }
 
@@ -278,6 +284,16 @@ impl CmdError {
             r = r.arg("path", p.clone());
         }
         r
+    }
+
+    /// A schema failure of `args`, with the hint and the corrected arguments the schema allows.
+    pub fn invalid(spec: &ToolSpec, args: &J, err: &str) -> CmdError {
+        let mut e = CmdError::from_text(err);
+        if let Some(r) = crate::contract::repair(&(spec.input)(), args, err) {
+            e.hint = Some(r.hint);
+            e.suggested = r.args;
+        }
+        e
     }
 
     /// How a handler names its failure: `code: message`, which `from_text` reads back exactly.
@@ -343,6 +359,16 @@ impl CmdError {
             s.push_str(&format!(",\"refs\":{}", json!(self.refs)));
         }
         let r = refusal::to_wire(&self.refusal(), "en");
+        // the flat contract the model acts on: what failed, where, and what to send instead
+        s.push_str(&format!(",\"reason\":{}", J::String(self.message.clone())));
+        if let Some(p) = &self.path {
+            s.push_str(&format!(",\"field\":{}", J::String(p.clone())));
+        }
+        let hint = self.hint.clone().unwrap_or_else(|| r["try"].as_str().unwrap_or_default().to_string());
+        s.push_str(&format!(",\"hint\":{}", J::String(hint)));
+        if let Some(a) = &self.suggested {
+            s.push_str(&format!(",\"suggested_args\":{a}"));
+        }
         s.push_str(&format!(",\"refused\":{r}"));
         s.push('}');
         s
@@ -560,6 +586,8 @@ pub fn error_of(out: &ToolOutcome) -> Option<CmdError> {
             .get("refused")
             .and_then(|r| refusal::from_json(r, &known_command))
             .or_else(|| v["status"].as_str().and_then(status_refusal).map(refusal::of)),
+        hint: v["hint"].as_str().map(str::to_string),
+        suggested: v.get("suggested_args").filter(|a| a.is_object()).cloned(),
     })
 }
 

@@ -107,3 +107,7 @@ mod geo_receipt_tests;
 #[cfg(all(test, feature = "generator"))]
 #[path = "menu_tests.rs"]
 mod menu_tests;
+
+#[cfg(test)]
+#[path = "refusal_contract_tests.rs"]
+mod refusal_contract_tests;

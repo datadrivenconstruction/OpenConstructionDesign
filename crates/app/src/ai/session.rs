@@ -1519,7 +1519,7 @@ impl Core {
             return CmdError::new(ErrorCode::NotAllowed, "not_allowed").outcome();
         }
         if let Err(e) = catalog::validate(spec, args) {
-            return CmdError::from_text(&e).outcome();
+            return CmdError::invalid(spec, args, &e).outcome();
         }
         let Some(run) = handler(name) else {
             return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
