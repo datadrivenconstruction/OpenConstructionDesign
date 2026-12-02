@@ -17,8 +17,6 @@ use crate::{Error, Model};
 const AIR_MAX: f64 = 8.0;
 /// Domestic water velocity guideline, m/s; not applied to fire networks.
 const WATER_MAX: f64 = 1.5;
-/// Manning roughness for gravity-flow calculation.
-const MANNING_N: f64 = 0.013;
 /// Voltage for current from load, V.
 const VOLTS: f64 = 230.0;
 /// Approximate conduit current: up to 25 mm and larger, A.
@@ -424,11 +422,7 @@ pub(super) fn min_fall(kind: SystemKind, s: &RunSpec) -> f64 {
     }
 }
 
-/// Capacity of a half-full pipe (Manning), l/s.
-fn half_full_capacity(d: f64, slope_pct: f64) -> f64 {
-    let a = std::f64::consts::PI * d * d / 8.0;
-    a * (d / 4.0).powf(2.0 / 3.0) * (slope_pct / 100.0).sqrt() / MANNING_N * 1000.0
-}
+use ddc_geom::mep::drain_capacity as half_full_capacity;
 
 /// Part of a run's axis between two of its points, going from `a` to `b`.
 fn path_between(pts: &[V3], a: V3, b: V3) -> Vec<V3> {

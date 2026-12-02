@@ -311,3 +311,10 @@ fn degenerate_direction_gives_a_finite_frame() {
     assert!(m.positions.iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.z.is_finite()));
     assert!(sweep(Shape::Round { d: 0.1 }, &[], 8).positions.is_empty());
 }
+
+#[test]
+fn one_drain_capacity_for_generator_and_router() {
+    // 100 mm plastic drain at 2 % runs about 3.65 l/s half full
+    assert!((super::drain_capacity(0.1, 2.0) - 3.65).abs() < 0.05);
+    assert!(super::drain_capacity(0.1, 2.0) > super::drain_capacity(0.1, 1.0));
+}

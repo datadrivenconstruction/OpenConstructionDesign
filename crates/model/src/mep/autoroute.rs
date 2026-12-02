@@ -66,7 +66,6 @@ fn route_table() -> &'static RouteTable {
 }
 /// Simultaneity of drains: Q = K * sqrt(sum of fixture flows), l/s.
 const DRAIN_K: f64 = 0.5;
-const MANNING_N: f64 = 0.013;
 const ROUND_DUCT_MM: [u32; 12] = duct_sizing::ROUND_MM;
 /// Devices per circuit at most.
 const PER_CIRCUIT: usize = 8;
@@ -304,11 +303,7 @@ fn layer_drop(kind: SystemKind) -> f64 {
     }
 }
 
-/// Half-full capacity of a drain (Manning), l/s.
-fn drain_capacity(d: f64, pct: f64) -> f64 {
-    let a = std::f64::consts::PI * d * d / 8.0;
-    a * (d / 4.0).powf(2.0 / 3.0) * (pct / 100.0).sqrt() / MANNING_N * 1000.0
-}
+use ddc_geom::mep::drain_capacity;
 
 /// What flows downstream of a piece: summed flow, largest single flow, largest port, devices.
 #[derive(Clone, Copy, Debug, Default)]

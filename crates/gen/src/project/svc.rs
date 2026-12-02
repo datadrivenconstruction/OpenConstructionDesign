@@ -1959,14 +1959,7 @@ pub(crate) fn supply_pipe(q: f64) -> (PipeMaterial, u32) {
     (PipeMaterial::Steel, rule("services.main_dn_max") as u32)
 }
 
-/// Manning roughness of PVC pipe.
-const N_PVC: f64 = 0.013;
-
-/// Half-full capacity of a drain by Manning with the model's roughness, l/s.
-pub(crate) fn drain_capacity(id: f64, pct: f64) -> f64 {
-    let a = std::f64::consts::PI * id * id / 8.0;
-    a * (id / 4.0).powf(2.0 / 3.0) * (pct / 100.0).sqrt() / N_PVC * 1000.0
-}
+pub(crate) use ddc_geom::mep::drain_capacity;
 
 /// Drain DN for a design flow at its fall: the smallest plastic size from `min` up that runs
 /// it half full.
