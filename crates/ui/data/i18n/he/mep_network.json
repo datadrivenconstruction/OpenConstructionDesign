@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "קו {run}: בידוד {value} mm, נדרש לפחות {limit} mm ({cite}).",
  "mep.issue.rule_slope": "קו {run}: שיפוע {value} %, נדרש לפחות {limit} % ({cite}).",
  "mep.issue.rule_speed": "קו {run}: מהירות {value} m/s, מותר לכל היותר {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "קו {run}: מציר הצינור לקיר {value} mm, נדרש לפחות {limit} mm ({cite}).",
+ "mep.issue.run_close": "קו {run}: רק {gap} מ\"מ פנויים עד הקו הסמוך {other}; הרחיקו אותם.",
  "mep.issue.slope_low": "קו {run} משופע ב-{pct} %, ערך ההנחיה הוא לפחות {min} %.",
  "mep.issue.slope_reverse": "קו {run} משופע בכיוון הפוך, תוך לקיחת הקצה הפתוח הנמוך ביותר של החתך הגדול ביותר כיציאה."
 }

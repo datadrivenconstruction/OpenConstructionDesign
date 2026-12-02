@@ -201,3 +201,44 @@ fn water_speed_is_judged_by_each_country() {
     assert!(matches!(speed_findings("", 9.0)[..], [MepIssue::Undersized { .. }]));
     assert!(matches!(speed_findings("us", 9.0)[..], [MepIssue::Undersized { .. }]));
 }
+
+#[test]
+fn runs_side_by_side_need_room_and_crossings_do_not_count() {
+    let close = |pts: Vec<(f64, f64, f64)>| {
+        let first = vec![(0.0, 0.0, 2.5), (4.0, 0.0, 2.5)];
+        let (mut m, _, a) = one(SystemKind::ColdWater, PipeMaterial::Copper, 20, first);
+        let l = m.level_list().unwrap()[0].0;
+        let h = m.add_mep_system("H", SystemKind::Heating).unwrap();
+        m.add_mep_run(&RunSpec::pipe(h, l, PipeMaterial::Steel, 20, pts).unwrap()).unwrap();
+        let c = m.mep_check(h).unwrap();
+        let hit = |i: &&MepIssue| matches!(i, MepIssue::RunClose { other, .. } if *other == a);
+        c.issues.iter().filter(hit).count()
+    };
+    assert_eq!(close(vec![(0.0, 0.04, 2.5), (4.0, 0.04, 2.5)]), 1);
+    assert_eq!(close(vec![(0.0, 0.2, 2.5), (4.0, 0.2, 2.5)]), 0);
+    assert_eq!(close(vec![(2.0, -2.0, 2.55), (2.0, 2.0, 2.55)]), 0);
+}
+
+#[test]
+fn a_russian_pipe_keeps_off_the_wall_and_the_base_claims_nothing() {
+    use crate::{LayerSpec, WallSpec};
+    for (c, y, n) in [("ru", 0.11, 1), ("ru", 0.16, 0), ("", 0.11, 0), ("de", 0.11, 0)] {
+        let pts = vec![(1.0, y, 1.0), (4.0, y, 1.0)];
+        let (mut m, s, _) = one(SystemKind::ColdWater, PipeMaterial::Steel, 20, pts);
+        let l = m.level_list().unwrap()[0].0;
+        let layer = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let wt = m.add_wall_type("W200", &[layer]).unwrap();
+        let wall = WallSpec {
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            level: l,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        };
+        m.add_wall(&wall).unwrap();
+        m.set_mep_country(c).unwrap();
+        assert_eq!(fails(&m, s, "mep.issue.rule_wall").len(), n, "{c} {y}");
+    }
+}

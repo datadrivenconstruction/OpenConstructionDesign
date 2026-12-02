@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Traseu {run}: izolație {value} mm, se cere cel puțin {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Traseu {run}: pantă {value} %, se cere cel puțin {limit} % ({cite}).",
  "mep.issue.rule_speed": "Traseu {run}: viteză {value} m/s, se admite cel mult {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Traseu {run}: axa țevii până la perete {value} mm, se cere cel puțin {limit} mm ({cite}).",
+ "mep.issue.run_close": "Traseu {run}: doar {gap} mm liberi până la traseul vecin {other}; depărtați-le.",
  "mep.issue.slope_low": "Traseul {run} are o pantă de {pct} %, valoarea orientativă este de cel puțin {min} %.",
  "mep.issue.slope_reverse": "Traseul {run} are panta în sens greșit; ca ieșire s-a luat capătul deschis cel mai jos al secțiunii celei mai mari."
 }

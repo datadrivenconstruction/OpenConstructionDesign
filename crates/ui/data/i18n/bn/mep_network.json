@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "রান {run}: নিরোধক {value} mm, প্রয়োজন কমপক্ষে {limit} mm ({cite}).",
  "mep.issue.rule_slope": "রান {run}: ঢাল {value} %, প্রয়োজন কমপক্ষে {limit} % ({cite}).",
  "mep.issue.rule_speed": "রান {run}: বেগ {value} m/s, অনুমোদিত সর্বোচ্চ {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "রান {run}: পাইপের অক্ষ থেকে দেয়াল {value} mm, প্রয়োজন কমপক্ষে {limit} mm ({cite}).",
+ "mep.issue.run_close": "রান {run}: পাশের রান {other} পর্যন্ত ফাঁকা মাত্র {gap} মিমি; দূরে সরান.",
  "mep.issue.slope_low": "রান {run}-এর ঢাল {pct} %, নির্দেশক মান কমপক্ষে {min} %।",
  "mep.issue.slope_reverse": "রান {run} উল্টো দিকে ঢালু, বৃহত্তম সেকশনের সবচেয়ে নিচের খোলা প্রান্তকে আউটলেট ধরে।"
 }

@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Trasa {run}: izolacija {value} mm, traži se najmanje {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Trasa {run}: nagib {value} %, traži se najmanje {limit} % ({cite}).",
  "mep.issue.rule_speed": "Trasa {run}: brzina {value} m/s, dopušteno najviše {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Trasa {run}: os cijevi do zida {value} mm, traži se najmanje {limit} mm ({cite}).",
+ "mep.issue.run_close": "Trasa {run}: samo {gap} mm slobodno do susjedne trase {other}; razmaknite ih.",
  "mep.issue.slope_low": "Trasa {run} ima nagib {pct} %, orijentacijska vrijednost je najmanje {min} %.",
  "mep.issue.slope_reverse": "Trasa {run} ima nagib u krivom smjeru: za izlaz uzima se najniži otvoreni kraj najvećeg presjeka."
 }
