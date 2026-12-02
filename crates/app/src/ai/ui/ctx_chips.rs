@@ -253,7 +253,7 @@ fn chip(
 ) -> Option<Ev> {
     let (th, cat) = (cx.th, cx.cat);
     let (fill, ink) = if c.on {
-        (th.c("bg.sunken"), th.c("text.primary"))
+        (Color32::TRANSPARENT, th.c("text.primary"))
     } else {
         (Color32::TRANSPARENT, th.c("text.secondary"))
     };

@@ -837,6 +837,16 @@ fn spans_ui(ui: &mut Ui, cx: &Cx<'_>, spans: &[Span], role: Role, color: Color32
         });
         return;
     }
+    // right-to-left lines are wrapped and ordered as a whole: one style, letters joined
+    let whole = plain(spans);
+    if ddc_ui::rtl::contains_rtl(&whole) {
+        let bold = spans.iter().all(|s| s.bold || s.text.trim().is_empty());
+        let font = th.font(if bold { Role::BodyStrong } else { role });
+        ui.with_layout(egui::Layout::top_down(ddc_ui::i18n::text_align()), |ui| {
+            ddc_ui::widgets::text::state_label(ui, &whole, font, color);
+        });
+        return;
+    }
     let mut job = LayoutJob::default();
     for s in spans {
         let (font_id, bg) = if s.code {
