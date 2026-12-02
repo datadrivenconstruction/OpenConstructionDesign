@@ -878,7 +878,25 @@ mod tests {
         })
         .unwrap();
         let theirs = encode_png(&shot.rgba, dim.0, dim.1).unwrap();
+        if img.bytes[..] != theirs[..] {
+            save_difference("headless_plan_matches_window", &img.bytes, &theirs, dim.0 as usize);
+        }
         assert_eq!(fnv1a(&img.bytes), fnv1a(&theirs), "same pixels as the screenshot path");
+    }
+
+    /// Both pictures into `target/test-images` (kept by CI) and the first differing pixels to the log.
+    fn save_difference(name: &str, ours: &[u8], theirs: &[u8], w: usize) {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/test-images");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (who, png) in [("ours", ours), ("theirs", theirs)] {
+            std::fs::write(dir.join(format!("{name}_{}_{who}.png", std::process::id())), png).unwrap();
+        }
+        let (a, b) = (ddc_io_png(ours), ddc_io_png(theirs));
+        let off: Vec<usize> = (0..a.len().min(b.len()) / 4).filter(|i| a[i * 4..i * 4 + 4] != b[i * 4..i * 4 + 4]).collect();
+        println!("{} of {} pixels differ ({} and {} bytes)", off.len(), a.len() / 4, a.len(), b.len());
+        for i in off.iter().take(12) {
+            println!("  ({}, {}) {:?} {:?}", i % w, i / w, &a[i * 4..i * 4 + 4], &b[i * 4..i * 4 + 4]);
+        }
     }
 
     #[test]

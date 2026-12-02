@@ -59,3 +59,10 @@ runs:
       if: inputs.shard != ''
       shell: bash
       run: python tools/ci_shard.py run ${{ inputs.crate }} ${{ inputs.shard }} --tier ${{ inputs.tier }}
+    - name: pictures of failed tests
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-images-${{ inputs.crate }}-${{ runner.os }}-${{ strategy.job-index }}
+        path: target/test-images
+        if-no-files-found: ignore
