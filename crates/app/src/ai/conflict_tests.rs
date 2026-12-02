@@ -202,7 +202,9 @@ fn conflict_check_budget() {
     let ch = changes(&[("wall", &changed), ("wall_qty", &changed)]);
     let mut best = std::time::Duration::MAX;
     let mut n = 0;
-    for _ in 0..3 {
+    // the test binary runs other heavy tests on every core: the least of many samples is the
+    // cost of the check itself, a slower check raises every sample
+    for _ in 0..25 {
         let t = std::time::Instant::now();
         n = conflicts(&items, &ch, &|_, _| false).len();
         best = best.min(t.elapsed());
