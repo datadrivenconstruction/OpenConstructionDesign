@@ -1263,6 +1263,7 @@ impl EditorApp {
         crate::annot_text::window(ctx, &mut self.ed, self.sh.cat.lang);
         crate::drafting_view::window(self, ctx);
         crate::params_ui::window(ctx, &mut self.ed, &mut self.sh.toasts, ru);
+        crate::scope_ui::window(ctx, &mut self.ed, ru);
         crate::view_gfx_ui::frame(self, ctx);
         crate::range_ui::frame(self, ctx);
         crate::find_replace::frame(self, ctx);

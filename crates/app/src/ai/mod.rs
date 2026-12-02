@@ -52,6 +52,7 @@ pub mod room_cmd;
 mod room_fixed;
 pub mod scene_cmd;
 pub mod form_cmds;
+pub mod scope_tools;
 pub mod mcp_bridge;
 pub mod mep_gate;
 pub mod mep_plan;

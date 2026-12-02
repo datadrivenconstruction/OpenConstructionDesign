@@ -1,0 +1,12 @@
+[
+ {
+  "id": "mgr.scope",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "manage",
+  "surfaces": [],
+  "stage": "Mx",
+  "group": "project"
+ }
+]

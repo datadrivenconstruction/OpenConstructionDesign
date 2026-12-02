@@ -82,6 +82,10 @@ impl PureRun {
 
 #[cfg(test)]
 impl PureRun {
+    pub fn core_mut(&mut self) -> &mut Core {
+        &mut self.core
+    }
+
     /// A scratch copy of `ed`'s project, as a unit test calls catalog tools on it.
     pub fn of_editor(ed: &crate::editor::Editor, tag: &str) -> PureRun {
         use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
