@@ -28,7 +28,7 @@ impl Curve {
     pub fn usage(self) -> &'static str {
         match self {
             Curve::Ellipse => "ellipse(cx, cy, rx, ry)",
-            Curve::Superellipse => "superellipse(cx, cy, rx, ry, n), n from 1 to 20, 2 is an ellipse",
+            Curve::Superellipse => "superellipse(cx, cy, rx, ry, n), n from 1.2 to 20, 2 is an ellipse",
             Curve::Egg => "egg(cx, cy, width, length, k), k from -0.4 to 0.4, above 0 narrows towards +y",
             Curve::Rrect => "rrect(x0, y0, x1, y1, r)",
         }
@@ -80,7 +80,7 @@ impl Curve {
         }
         match self {
             Curve::Superellipse => {
-                if !(1.0..=20.0).contains(&v[4]) {
+                if !(1.2..=20.0).contains(&v[4]) {
                     return Err(bad());
                 }
                 let p = |x: f64| x.signum() * x.abs().powf(2.0 / v[4]);

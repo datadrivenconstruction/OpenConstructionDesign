@@ -48,8 +48,10 @@ fn volume(body: &str) -> f64 {
 fn outline_areas_match_the_formulas() {
     close(volume("extrude A ellipse(0, 0, 200mm, 100mm) z(0, 1m)"), PI * 0.02, 1e-3);
     close(volume("extrude A superellipse(0, 0, 200mm, 100mm, 2) z(0, 1m)"), PI * 0.02, 1e-3);
-    // n = 1 is a rhombus
-    close(volume("extrude A superellipse(0, 0, 200mm, 100mm, 1) z(0, 1m)"), 0.04, 1e-3);
+    // area 4 rx ry G(1 + 1/n)^2 / G(1 + 2/n), G the gamma function
+    close(volume("extrude A superellipse(0, 0, 200mm, 100mm, 4) z(0, 1m)"), 3.70815 * 0.02, 2e-3);
+    volume("extrude A superellipse(0, 0, 200mm, 100mm, 1.2) z(0, 1m)");
+    assert!(refused("extrude A superellipse(0, 0, 200mm, 100mm, 1) z(0, 1m)").contains("from 1.2"));
     close(volume("extrude A rrect(0, 0, 400mm, 200mm, 50mm) z(0, 1m)"), 0.08 - (4.0 - PI) * 0.0025, 1e-3);
     close(volume("extrude A egg(0, 0, 300mm, 400mm, 0) z(0, 1m)"), PI * 0.03, 1e-3);
     let b = built("extrude A egg(0, 0, 300mm, 400mm, 0.2) z(0, 1m)", Lod::Fine);
