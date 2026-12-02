@@ -94,7 +94,6 @@ jobs:
           - {crate: ddc-ai}
           - {crate: ddc-cli}
           - {crate: ddc-script}
-          - {crate: bigfile-bench}
           - {crate: ddc-app, shard: 1/8}
           - {crate: ddc-app, shard: 2/8}
           - {crate: ddc-app, shard: 3/8}
@@ -189,6 +188,7 @@ jobs:
           - {crate: ddc-model}
           - {crate: ddc-render}
           - {crate: ddc-io, features: link}
+          - {crate: bigfile-bench}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/crate-test
