@@ -22,7 +22,7 @@ const LENGTH_FIELDS: [&str; 6] = ["width", "height", "sill", "length", "thicknes
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 52] = [
+pub const HANDLERS: [(&str, Handler); 53] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
