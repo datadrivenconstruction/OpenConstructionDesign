@@ -8,7 +8,7 @@
 //! walls of a level") is a table read: any insert or edit in that table touches it.
 
 use super::sets::{table_of, Key};
-use crate::query::Expr;
+use crate::query::{Expr, Op};
 use ddc_model::{Changes, ElKey};
 use rusqlite::Connection;
 use std::cell::RefCell;
@@ -142,9 +142,13 @@ impl ReadSet {
         }
         let mut fields = vec![];
         compared(e, &mut fields);
-        for f in fields {
+        for (f, named) in fields {
             match f.as_str() {
-                "level" => self.table("level"),
+                "level" => match named.map(|n| levels_named(conn, &n)) {
+                    // names are unique: only a change of these rows moves the hits
+                    Some(ids) if !ids.is_empty() => ids.into_iter().for_each(|id| self.row("level", id)),
+                    _ => self.table("level"),
+                },
                 // a type named in a filter: renaming another type may bring new hits
                 "type" => TYPE_TABLES.iter().for_each(|t| self.table(*t)),
                 f if BUILTIN.contains(&f) => {}
@@ -287,15 +291,32 @@ fn cats_of(e: &Expr) -> Option<BTreeSet<&'static str>> {
     }
 }
 
-/// Fields a filter compares; a bare word is matched against type, name and mark.
-fn compared(e: &Expr, out: &mut Vec<String>) {
+/// Fields a filter compares, with the value when the test is for equality; a bare word is
+/// matched against type, name and mark.
+fn compared(e: &Expr, out: &mut Vec<(String, Option<String>)>) {
     match e {
-        Expr::Cmp { key, .. } => out.push(crate::query::canon(key)),
-        Expr::Text(_) => out.extend(["type".to_string(), "name".to_string()]),
+        Expr::Cmp { key, op, val } => {
+            let same = matches!(op, Op::Eq | Op::Ne);
+            out.push((crate::query::canon(key), same.then(|| val.clone())));
+        }
+        Expr::Text(_) => out.extend([("type".to_string(), None), ("name".to_string(), None)]),
         Expr::And(v) | Expr::Or(v) => v.iter().for_each(|x| compared(x, out)),
         Expr::Not(x) => compared(x, out),
         Expr::Cat(_) => {}
     }
+}
+
+/// Levels with this full name, as the query resolves one (`Env::resolve`); none when the value is
+/// an ordinal or an elevation, which any level can come to match.
+fn levels_named(conn: &Connection, name: &str) -> Vec<i64> {
+    let want = name.trim().to_lowercase();
+    let read = || -> rusqlite::Result<Vec<(i64, String)>> {
+        conn.prepare("SELECT id, name FROM level")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect()
+    };
+    let all = read().unwrap_or_default();
+    all.into_iter().filter(|(_, n)| n.trim().to_lowercase() == want).map(|(id, _)| id).collect()
 }
 
 /// Element, type and level tables: rows people edit. Other tables hold derived data, rebuilt
